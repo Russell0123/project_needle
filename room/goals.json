@@ -548,22 +548,23 @@
   "steps": [
    {
     "text": "不新增短於 0.3 mm 的針",
-    "done": false
+    "done": true
    },
    {
     "text": "兩個反向測試抓得到",
-    "done": false
+    "done": true
    },
    {
     "text": "其他物件針步不變",
-    "done": false
+    "done": true
    }
   ],
   "tasks": [
    132
   ],
   "since": "2026-12-29 02:53:49",
-  "at": "2026-12-29 02:53:49"
+  "at": "2026-12-29 02:55:49",
+  "note": "分別停用單一主人及輪廓檢查，兩個測試各出現 ValueError not raised。"
  },
  {
   "id": 21,
