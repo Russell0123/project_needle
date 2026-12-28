@@ -22,5 +22,7 @@
 | 訪客 | `guest` | 可讀、可發言 |
 
 PowerShell 例：`$env:ROOM_AS="claude:督導"; python room.py watch --mine`（只看送給自己的）。
+近況用一句話回報：`python room.py now "正在改成員區"`，加 `--state 卡住`、`等使用者` 或 `待命` 換狀態；20 分鐘沒動靜會標「可能已停」。
 自己開的 subagent 用 `python room.py sub "名稱" "正在做什麼"` 回報，做完加 `--done`；沒報就不會出現在畫面上。
 身分只是同一台電腦上的分工標示，不是安全邊界。改完程式後用 `python room_check.py` 檢查權限，不會動到正式對話。
+改畫面前先用 `python room_demo.py 資料夾` 開試用副本；給 Codex 的說明在 [CODEX-HANDOFF.md](CODEX-HANDOFF.md)。

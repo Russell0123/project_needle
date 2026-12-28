@@ -1,10 +1,10 @@
 """檢查中控台的身分與權限。用暫存資料夾自開一個伺服器，不碰正式對話，也不呼叫 Codex。
-用法：python room_check.py"""
+用法：python room_check.py（系統暫存資料夾不能寫時，用 ROOM_CHECK_DIR 指定一個能寫的）"""
 import json, os, shutil, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
-DATA = Path(tempfile.mkdtemp(prefix="room-check-"))
+DATA = Path(tempfile.mkdtemp(prefix="room-check-", dir=os.environ.get("ROOM_CHECK_DIR")))
 PORT = 8778
 os.environ.update(ROOM_DIR=str(DATA), ROOM_PORT=str(PORT), PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")
 for k in ("ROOM_AS", "ROOM_TOKEN"):
@@ -114,6 +114,22 @@ check("Codex 忙碌時，系統自動回報使用者", s["messages"][-1]["from"]
 gate.set()
 check("舊格式訊息仍讀得到", s["messages"][0]["to"] == ["user"])
 
+print("\n近況回報")
+say_now = lambda who, state, text="": hit(who, "/api/now", {"state": state, "text": text})[0]
+look = lambda k: room.standing(k, room.goals())
+check("工程師回報正在做", say_now(E, "正在做", "改成員區") == 200 and look(E)["state"] == "work" and look(E)["text"] == "改成員區")
+room.claudes[E]["acted"] = room.claudes[E]["report"]["at"] = int(time.time()) - room.QUIET - 60
+check("太久沒回報，標成可能已停", look(E)["state"] == "stale")
+hit(E, "/api/messages?after=999999999")
+check("只是掛著收訊息，不算還在做", look(E)["state"] == "stale")
+check("等使用者、卡住都看得出來", say_now(E, "等使用者", "請看畫面") == 200 and look(E)["state"] == "wait" and say_now(E, "卡住", "少權限") == 200 and look(E)["state"] == "stuck")
+check("待命會留著上次做的事", say_now(E, "待命") == 200 and look(E) ["state"] == "idle" and look(E)["text"] == "少權限")
+check("沒寫內容、亂寫狀態、訪客與使用者頁面都被拒絕", all(x == 400 for x in (say_now(E, "正在做"), say_now(E, "隨便", "x"), say_now("guest", "正在做", "x"), say_now("user", "正在做", "x"))))
+g = hit(B, "/api/goal", {**goal, "who": "GPT"})[1]
+check("檢查項沒做完，不能標待驗收", hit(B, "/api/goal/check", {"goal": g["id"], "state": "待驗收"})[0] == 400)
+rows = room.goals(); rows[-1]["state"] = "待驗收"; room.save_goals(rows)
+check("舊資料裡沒做完的待驗收，讀出來是卡住", room.goals()[-1]["state"] == "卡住" and look("gpt")["state"] in ("stuck", "work"))
+
 print("\nsubagent")
 sub = lambda who, **b: hit(who, "/api/sub", b)[0]
 check("工程師能報自己的 subagent", sub(E, name="查手冊", doing="第 3 章") == 200 and room.live_subs()[0]["by"] == E)
@@ -139,6 +155,7 @@ check("畫面資料沒有權杖，也沒有使用者資料夾路徑", not any(t 
 print("\n命令列 ROOM_AS")
 check("沒設就是總控", cli("", "board", line, "--state", "進行中")[0] == 0)
 check("督導不能用 board", cli(D, "board", line, "--state", "完成")[0] != 0)
+check("督導能用 now 回報", cli(D, "now", "看三條線")[0] == 0 and room.claudes[D]["report"]["text"] == "看三條線")
 code, out = cli(D, "say", "@GPT 看一下")
 check("督導能發言，並被提醒 Codex 不會開工", code == 0 and "不會因此開工" in out and room.messages[-1]["from"] == D)
 check("EMB 交接（名稱有空白）能發言", cli("claude:EMB 交接", "say", "@督導 好")[0] == 0 and room.messages[-1]["from"] == "claude:EMB 交接")
