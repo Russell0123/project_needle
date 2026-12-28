@@ -5,7 +5,8 @@
 - 歷程與來源：[教學線](../../docs/needlelearn/README.md)、[50 集目錄](../../docs/needlelearn/sources/Needle-Bilibili-50.csv)。
 - 課程整理工具與時間碼測資歸本線；共用既有入口 `needlelearn.py` 與 `extension/`。不改 Studio。
 - 公開字幕抽查 5 集無結果。公開音軌資訊存在，直接請求素材回 403；正式課程無已核對內容。自製 8 秒短片同檔實測 SenseVoice 4/6、Whisper base 3/6，畫面辨識讀到未朗讀的 0.42 mm（測試值）。
-- **下一步**：取得創作者提供字幕／合法素材或由使用者授權分頁，以第 14 集短段核對。先驗一項操作的語音、畫面與時間碼，再批次；只留必要中間檔。正式分頁擷取由本人授權。
+- **下一步**：依 [查證清單](cards/README.md) 由 Claude 到播放器核對指定畫面，記錄集數、時間碼及觀察。暫停擴充錄製工具與 Needle-Timed，完整核看仍為 0/50。
+- #44 GPT｜codex/gpt，基準 95349e1。負責 cards/、本頁及狀態紀錄。核對官方手冊能否解答操作問題。驗收時依來源 CSV 比對 50 列，逐卡核對六欄、數值原頁、coverage.json 與函式，問題不超過 12 題。
 
 - [整理工具](course/COURSE.md)｜[定時工具 0.3.2](timed/docs/Needle-Timed-0.3.2.md)｜[SenseVoice 實驗](sensevoice/README.md)
 
