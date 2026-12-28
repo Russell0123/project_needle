@@ -86,9 +86,24 @@ def check(app):
             click(point)
         ready(False)
         assert reason in panel.message["text"], panel.error
+        if "太寬" in reason:
+            assert "開啟長針分割即可" in panel.message["text"]
         app.finish()
         assert not app.doc["objects"] and app.draft == points
     print("PASS five invalid drafts")
+    if hasattr(app, "split_toggle"):
+        begin("pairs")
+        for point in [[5, 0], [5, 15], [20, 0], [20, 15]]:
+            click(point)
+        ready(False)
+        app.split_toggle.invoke()
+        ready(True)
+        app.split_toggle.invoke()
+        ready(False)
+        app.split_toggle.invoke()
+        app.finish()
+        assert app.doc["objects"][0]["params"]["split_mm"] == 7
+        print("PASS integrated wide draft")
 
 
 if __name__ == "__main__":

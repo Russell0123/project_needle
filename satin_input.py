@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import tkinter as tk
 
-from studio_geometry import intersects, simple
+from studio_geometry import check_geometry, intersects, simple
 
 
 def rails(points, order):
@@ -14,14 +14,20 @@ def rails(points, order):
     return points[:middle], points[middle:]
 
 
-def problem(left, right):
+def problem(left, right, split=False):
     if len(left) != len(right):
         return f"第 {len(left)} 對還缺右點。"
     for i, (a, b) in enumerate(zip(left, right)):
-        width = math.dist(a, b)
-        if not 0.4 <= width <= 10:
+        # A single cross-section isolates width from outline checks.
+        try:
+            check_geometry(dict(kind="satin", points=[a, b], params={"split_mm": split}))
+        except ValueError as exc:
+            width = math.dist(a, b)
             reason = "太窄" if width < 0.4 else "太寬"
-            return f"第 {i+1} 對{reason}（{width:.2f} mm），寬度須在 0.4–10 mm。"
+            detail = str(exc)
+            if "0.4–10 mm" in detail and reason == "太寬":
+                detail += "。支援寬帶的版本開啟長針分割即可（上限 20 mm）。"
+            return f"第 {i+1} 對{reason}（{width:.2f} mm），{detail}"
         if i == 0:
             continue
         if a == left[i-1] or b == right[i-1]:
@@ -77,7 +83,11 @@ class SatinInput(tk.Frame):
         for button in self.options.values():
             button.config(state="disabled" if points else "normal")
         self.left, self.right = rails(points, self.order.get())
-        self.error = problem(self.left, self.right)
+        toggle = getattr(self.app, "split_toggle", None)
+        if toggle is not None and not toggle.cget("command"):
+            toggle.configure(command=self.app.draw)
+        split = getattr(self.app, "split_draft", None)
+        self.error = problem(self.left, self.right, bool(split and split.get()))
         self.message.config(text=self.error if points else "")
         if self.order.get() == "pairs":
             side = "右" if len(points) % 2 else "左"
