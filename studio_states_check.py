@@ -1,0 +1,90 @@
+"""Real Tk state transitions. No CLI or native dialogs required."""
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from studio import GREEN, Studio
+from windows_dpi_check import clipped_controls
+
+
+def luminance(hex_color):
+    def linear(v):
+        return v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4
+    return sum(w * linear(v / 65535) for w, v in
+               zip((.2126, .7152, .0722), hex_color))
+
+
+def check(app):
+    buttons = app.buttons
+    errors = []
+    app.report_callback_exception = lambda *args: errors.append(args)
+
+    def state(name, enabled, disabled):
+        app.update()
+        assert not errors, errors
+        for expected, labels in (("normal", enabled), ("disabled", disabled)):
+            for label in labels:
+                assert buttons[label]["state"] == expected, (name, label, expected)
+        primary = []
+        for label, b in buttons.items():
+            if not b.winfo_exists() or not b.winfo_ismapped():
+                continue
+            if b["bg"] == GREEN:
+                primary.append(label)
+            fg = "disabledforeground" if b["state"] == "disabled" else "fg"
+            low, high = sorted(luminance(b.winfo_rgb(b[k])) for k in (fg, "bg"))
+            assert (high + .05)/(low + .05) >= 4.5, (name, label)
+        assert primary == (["匯出 DST"] if buttons["匯出 DST"]["state"] == "normal" else [])
+        for label in ("完成", "取消"):
+            assert bool(buttons[label].winfo_ismapped()) == bool(app.mode)
+        clipped = list(clipped_controls(app, app.winfo_screenwidth(), app.winfo_screenheight()))
+        assert not clipped, (name, clipped)
+        print("PASS", name)
+
+    export = ["匯出 DST", "重算預覽", "匯出 ▾"]
+    playback = ["播放", "單步", "回起點"]
+    edit = ["曲線／折線", "刪除", "畫孔洞"]
+    state("empty", ["開啟", "匯入 SVG"], export + playback + edit + ["上移", "完成"])
+    assert app.welcome.winfo_ismapped()
+    with patch.object(app.pool, "submit") as submit:
+        app.preview()
+        app.output()
+        submit.assert_not_called()
+        assert "INKSTITCH_CLI" not in app.status["text"]
+    app.geometry("%dx%d" % app.minsize())
+    doc = json.loads(Path("workstreams/05-windows/qa/QA/ridge.json").read_text(encoding="utf8"))
+    app.update_doc(doc, 0)
+    state("selected", export + edit + ["下移"], playback + ["上移", "移除孔洞"])
+    assert not app.welcome.winfo_ismapped()
+    assert buttons["榻榻米"]["relief"] == "solid"
+    assert app.bind("<Alt-x>") and buttons["匯出 ▾"].bind("<Down>")
+    assert [app.exports.entrycget(i, "label") for i in range(2)] == ["打樣包", "工作單"]
+    buttons["＋平針"].invoke()
+    state("drawing", ["取消"], export + playback + ["完成", "刪除"])
+    app.draft = [[2, 2], [3, 3]]
+    app.draw()
+    state("drawing ready", ["完成", "取消"], export)
+    buttons["取消"].invoke()
+    app.busy = True
+    app.update_state()
+    state("busy", ["平移"], export + playback + edit + ["開啟", "匯入 SVG"])
+    app.busy = False
+    app.index = 1
+    app.parts = [("#E68B32", [(9, -12), (10, -12)])]
+    app.draw()
+    state("preview", playback + export, ["完成"])
+    x, y = app.screen(34, 13)
+    app.press(SimpleNamespace(x=round(x), y=round(y)))
+    assert app.parts is None and app.index == 0 and app.rows.curselection() == (0,)
+    state("picked", export + edit, playback)
+
+
+if __name__ == "__main__":
+    app = Studio()
+    app.attributes("-alpha", 0)
+    try:
+        check(app)
+    finally:
+        app.pool.shutdown()
+        app.destroy()

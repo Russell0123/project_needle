@@ -79,15 +79,20 @@ class Studio(Workspace, tk.Tk):
             ("復原", self.undo),
             ("重算預覽", self.preview),
             ("匯出 DST", self.output),
-            ("打樣包", self.pack_sample),
-            ("工作單", lambda: production.print_sheet(self)),
         ]:
             self.button(
                 bar,
                 label,
                 fn,
-                GREEN if label in ("重算預覽", "匯出 DST", "打樣包") else NAVY,
+                GREEN if label == "匯出 DST" else NAVY,
             )
+        self.button(bar, "匯出 ▾", self.show_exports, NAVY)
+        self.exports = tk.Menu(self, tearoff=False)
+        self.exports.add_command(label="打樣包", command=self.pack_sample)
+        self.exports.add_command(label="工作單", command=lambda: production.print_sheet(self))
+        self.bind("<Alt-x>", self.show_exports)
+        for key in ("<Return>", "<Down>"):
+            self.buttons["匯出 ▾"].bind(key, self.show_exports)
         self.layout(family, KINDS, CLOSED)
         self.c.bind("<Button-1>", self.press)
         self.c.bind("<B1-Motion>", self.motion)
@@ -97,6 +102,13 @@ class Studio(Workspace, tk.Tk):
         self.bind("<Control-z>", lambda e: self.undo())
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.refresh()
+
+    def show_exports(self, event=None):
+        b = self.buttons["匯出 ▾"]
+        if b["state"] != "disabled":
+            self.exports.activate(0)
+            self.exports.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height(), 0)
+        return "break"
 
     def button(self, parent, label, fn, bg="#dce8ec"):
         b = tk.Button(
@@ -110,7 +122,7 @@ class Studio(Workspace, tk.Tk):
             relief="flat",
             bd=0,
             highlightthickness=0,
-            activebackground="#538598",
+            activebackground="#34566b",
             activeforeground="white",
             cursor="hand2",
         )
@@ -119,6 +131,7 @@ class Studio(Workspace, tk.Tk):
             b.pack(fill="x", pady=1)
         else:
             b.pack(side="left", padx=2)
+        b.base_bg = bg
         self.buttons[label] = b
 
     def tell(self, msg):
@@ -154,7 +167,7 @@ class Studio(Workspace, tk.Tk):
                 row,
                 text=label,
                 command=lambda label=label: choose(label),
-                bg=GREEN if label == "儲存" else "#dce8ec",
+                bg=NAVY if label == "儲存" else "#dce8ec",
                 fg="white" if label == "儲存" else NAVY,
                 relief="flat",
                 padx=14,
@@ -514,7 +527,7 @@ class Studio(Workspace, tk.Tk):
                     else f" {i + 1:02}   {KINDS[o['kind']]}   {o['color']}   針 {o.get('thread', {}).get('needle', '—')}"
                 ),
             )
-            self.rows.itemconfig(i, fg=o["color"])
+            self.rows.itemconfig(i, fg=NAVY)
         self.highlight()
         for w in self.panel.winfo_children():
             w.destroy()
@@ -531,8 +544,9 @@ class Studio(Workspace, tk.Tk):
                         methods,
                         label,
                         lambda target=key: self.method(target),
-                        GREEN if obj["kind"] == key else "#dce8ec",
+                        "#dce8ec",
                     )
+                    self.mark(label, obj["kind"] == key, "#dce8ec")
                     self.buttons[label].config(padx=6)
             for key, value in {
                 "color": obj["color"],
@@ -616,7 +630,7 @@ class Studio(Workspace, tk.Tk):
                 ).pack(anchor="w", pady=4)
             actions = tk.Frame(self.panel, bg="white")
             actions.pack(anchor="w")
-            self.button(actions, "套用", self.apply, GREEN)
+            self.button(actions, "套用", self.apply)
             if obj["kind"] == "satin":
                 self.button(
                     actions,
@@ -666,7 +680,20 @@ class Studio(Workspace, tk.Tk):
         if self.panning:
             return self.grab_view(e)
         p = self.point(e)
-        if self.parts or not all(0 <= n <= 50 for n in p):
+        if not all(0 <= n <= 50 for n in p):
+            return
+        if self.parts:
+            # Reuse editor hit regions without disturbing playback on a miss.
+            hit = tk.Canvas(self)
+            try:
+                self.draw_objects(hit)
+                for item in reversed(hit.find_overlapping(e.x-3, e.y-3, e.x+3, e.y+3)):
+                    for tag in hit.gettags(item):
+                        if tag.startswith("obj"):
+                            self.select_layer_object(int(tag[3:]))
+                            return
+            finally:
+                hit.destroy()
             return
         if self.mode:
             self.draft.append(p)
@@ -757,6 +784,8 @@ class Studio(Workspace, tk.Tk):
         c = self.c
         c.delete("all")
         self.navigation()
+        if not self.doc["objects"] and not self.mode and not self.photo:
+            c.create_window(c.winfo_width()/2, c.winfo_height()/2, window=self.welcome)
         x0, y0 = self.screen(0, 0)
         x1, y1 = self.screen(50, 50)
         c.create_rectangle(x0 + 4, y0 + 5, x1 + 4, y1 + 5, fill="#c0cdd7", outline="")
@@ -815,6 +844,9 @@ class Studio(Workspace, tk.Tk):
                 + "    /    50 × 50 mm    ·    主格 5 mm"
             )
         )
+        self.draw_objects(c, ghost)
+
+    def draw_objects(self, c, ghost=None):
         handles = []
         for i, o in enumerate(
             self.doc["objects"] + [dict(kind=self.mode, points=self.draft, color=GREEN)]
@@ -890,7 +922,7 @@ class Studio(Workspace, tk.Tk):
                     )
 
     def pack_sample(self):
-        if self.busy or not self.ready():
+        if self.busy or not self.doc["objects"] or not self.ready():
             return
         parent = filedialog.askdirectory(title="選擇打樣 ZIP 儲存位置")
         if not parent:
@@ -914,12 +946,16 @@ class Studio(Workspace, tk.Tk):
             self.preview(write)
 
     def preview(self, done=None):
+        if not self.doc["objects"]:
+            self.tell("請先開啟檔案、匯入 SVG 或繪製物件。")
+            return
         if self.busy or not self.ready():
             return
         if self.parts:
             self.reset()
             return
         self.busy = True
+        self.update_state()
         self.buttons["重算預覽"].config(text="重算中…", state="disabled")
         doc = self.doc
         folder = Path(self.temp.name) / datetime.now().strftime("%H%M%S%f")
@@ -931,7 +967,8 @@ class Studio(Workspace, tk.Tk):
                 self.after(60, poll)
                 return
             self.busy = False
-            self.buttons["重算預覽"].config(text="重算預覽", state="normal")
+            self.update_state()
+            self.buttons["重算預覽"].config(text="重算預覽")
             try:
                 parts, center = job.result()
                 if self.doc != doc or self.mode or self.pending():

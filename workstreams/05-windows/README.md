@@ -22,3 +22,9 @@
 根目錄執行 `.\.studio\Scripts\python.exe -B -m unittest windows_cli_check -v`，
 驗證搜尋順序、中文空白路徑及缺檔提示。沙盒外雙擊 Start-Studio.cmd，
 開啟 workstreams/05-windows/qa/QA/ridge.json，匯出 DST 後確認 795 落針、三色段。
+
+## #210 F3、F4（8acecab）
+
+05 負責 studio.py、workspace_ui.py、選單呼叫測試與 studio_states_check.py。
+根目錄用 .studio Python 跑 `-B studio_states_check.py` 驗五種狀態、選單和預覽點選，
+再跑 `-B studio_ux_check.py`、`-B windows_dpi_check.py --gui --dst` 及原匯出回歸。

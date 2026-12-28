@@ -49,7 +49,7 @@ def controls(parent):
     for widget in parent.winfo_children():
         if widget.winfo_class() == "Frame":
             yield from controls(widget)
-        elif widget.winfo_class() != "Canvas" and widget.winfo_manager():
+        elif widget.winfo_class() not in ("Canvas", "Menu") and widget.winfo_manager():
             # Canvas contents are scrollable, not fixed startup controls.
             yield widget
 

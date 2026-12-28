@@ -56,6 +56,7 @@ class Lookup(unittest.TestCase):
     def test_missing(self):
         # Complete the real render callback synchronously, with no Tk window.
         app = Mock(busy=False, parts=None, cache=None, buttons={"重算預覽": Mock()})
+        app.doc = {"objects": [{"kind": "run"}]}
         app.temp.name = str(self.root)
         app.preview = lambda done: Studio.preview(app, done)
 

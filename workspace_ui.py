@@ -9,7 +9,7 @@ import production
 
 DARK = "#202932"
 RAIL = "#30404d"
-TEAL = "#087b72"
+SELECTED = "#c5e8f6"
 PAPER = "#dce5ec"
 
 
@@ -102,7 +102,9 @@ class Workspace:
             height=5,
             relief="flat",
             bg="#f0f4f7",
-            selectbackground=TEAL,
+            selectbackground=SELECTED,
+            selectforeground=DARK,
+            selectborderwidth=1,
             exportselection=False,
             activestyle="none",
             highlightthickness=0,
@@ -152,7 +154,8 @@ class Workspace:
             if k not in closed or k == "fill":
                 self.drawing_tools[k] = "＋" + label
                 self.button(rail, "＋" + label, lambda key=k: self.start(key), DARK)
-        self.button(rail, "完成", self.finish, TEAL)
+                self.last_tool = self.buttons["＋" + label]
+        self.button(rail, "完成", self.finish, RAIL)
         self.button(rail, "取消", self.reset, RAIL)
         group("編輯")
         self.button(rail, "曲線／折線", self.smooth, DARK)
@@ -172,6 +175,11 @@ class Workspace:
             self.button(extras, name, cmd, RAIL)
         self.c = tk.Canvas(self, bg=PAPER, highlightthickness=0)
         self.c.pack(fill="both", expand=True)
+        self.welcome = tk.Frame(self.c, bg="white", padx=6, pady=6)
+        for title, action in [("開啟檔案", self.open), ("匯入 SVG", self.import_svg)]:
+            tk.Button(self.welcome, text=title, command=action, bg=RAIL, fg="white",
+                      activebackground=DARK, activeforeground="white",
+                      padx=12, pady=8).pack(side="left", padx=3)
         self.c.bind("<Configure>", lambda e: self.draw())
         self.c.bind("<Motion>", self.coordinates)
         self.c.bind("<Button-2>", self.grab_view)
@@ -184,6 +192,15 @@ class Workspace:
             self.bind(f"<Control-{key}>", lambda e: self.save())
             self.bind(f"<Control-Shift-{key}>", lambda e: self.save_as())
 
+    def mark(self, label, selected, base):
+        b = self.buttons[label]
+        b.base_bg = SELECTED if selected else base
+        b.configure(
+            bg=b.base_bg,
+            fg=DARK if selected or base == "#dce8ec" else "white",
+            relief="solid" if selected else "flat", bd=1,
+        )
+
     def navigation(self):
         self.cx = self.c.winfo_width() / 2 + self.dx
         self.cy = self.c.winfo_height() / 2 + self.dy
@@ -192,12 +209,10 @@ class Workspace:
             * self.zoom
         )
         for key, button in self.drawing_tools.items():
-            self.buttons[button].configure(bg=TEAL if key == self.mode else DARK)
+            self.mark(button, key == self.mode, DARK)
         self.percent.configure(text=f"{100 * self.zoom:.0f}%")
-        self.buttons["選取"].configure(
-            bg=TEAL if not self.panning and not self.mode else RAIL
-        )
-        self.buttons["平移"].configure(bg=TEAL if self.panning else RAIL)
+        self.mark("選取", not self.panning and not self.mode, RAIL)
+        self.mark("平移", self.panning, RAIL)
         self.c.config(
             cursor="fleur" if self.panning else "crosshair" if self.mode else "arrow"
         )
@@ -213,9 +228,44 @@ class Workspace:
         self.state_label.config(
             text=("未儲存" if dirty else "無待存變更") + f"    ·    復原 {count} 步"
         )
-        self.buttons["復原"].config(
-            state="normal" if count else "disabled", disabledforeground="#8496a6"
-        )
+        objects = self.doc["objects"]
+        idle = not self.busy and not self.mode
+        selected = idle and 0 <= self.index < len(objects)
+        obj = objects[self.index] if selected else {}
+        ready = idle and bool(objects)
+        playing = ready and bool(self.parts)
+        drawing = bool(self.mode) and not self.busy
+        n = len(self.draft)
+        enough = n >= (3 if self.mode in ("fill", "hole") else 2)
+        if self.mode == "satin":
+            enough = n >= 4 and n % 2 == 0
+        states = {
+            "復原": count and not self.busy, "完成": drawing and enough, "取消": drawing,
+            "上移": selected and self.index > 0, "下移": selected and self.index+1 < len(objects),
+            "刪除": selected, "曲線／折線": selected and obj["kind"] != "manual",
+            "畫孔洞": obj.get("kind") in ("fill", "contour", "circular"),
+            "移除孔洞": bool(obj.get("hole")), "定位與移動": selected,
+            "儲存預設": selected, "套用預設": selected,
+            "重算預覽": ready, "匯出 DST": ready, "匯出 ▾": ready,
+            "播放": playing, "單步": playing, "回起點": playing,
+            "針路檢查": ready and bool(self.cache),
+            "開啟": idle, "匯入 SVG": idle, "底圖": idle,
+        }
+        for label in self.drawing_tools.values():
+            if label != "畫孔洞":
+                states[label] = idle
+        for label, enabled in states.items():
+            b = self.buttons[label]
+            b.config(state="normal" if enabled else "disabled",
+                     bg=b.base_bg if enabled or b.base_bg == SELECTED else "#e1e5e9",
+                     disabledforeground="#485562", cursor="hand2" if enabled else "arrow")
+        for label in ("完成", "取消"):
+            b = self.buttons[label]
+            if self.mode and not b.winfo_manager():
+                b.pack(after=self.last_tool if label == "完成" else self.buttons["完成"],
+                       fill="x", pady=1)
+            elif not self.mode and b.winfo_manager():
+                b.pack_forget()
 
     def layers(self):
         objects = self.doc["objects"]

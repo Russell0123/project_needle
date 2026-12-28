@@ -23,7 +23,10 @@ with tempfile.TemporaryDirectory() as tmp:
     capture = "--capture" in sys.argv
 
     def click(label):
-        app.buttons[label].invoke()
+        if label in ("打樣包", "工作單"):
+            app.exports.invoke(label)
+        else:
+            app.buttons[label].invoke()
         app.update()
         assert not errors, errors
 
