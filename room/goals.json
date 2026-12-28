@@ -4,70 +4,70 @@
   "line": "03",
   "goal": "孔洞只管挖孔的物件，與 Wilcom、Ink/Stitch 一致；真正會留浮線的跨孔跳針才擋",
   "who": "codex1",
-  "state": "進行中",
+  "state": "完成",
   "steps": [
    {
     "text": "違規依物件歸屬分類",
-    "done": false
+    "done": true
    },
    {
     "text": "異色合法覆蓋可過，主人侵孔仍擋",
-    "done": false
+    "done": true
    },
    {
     "text": "同色混合段歸屬不明時擋下",
-    "done": false
+    "done": true
    },
    {
     "text": "起始定位不擋，中途跨孔無剪線才擋",
-    "done": false
+    "done": true
    },
    {
     "text": "現有合格範例全部維持合格",
-    "done": false
+    "done": true
    },
    {
     "text": "文件改成新規則",
-    "done": false
+    "done": true
    }
   ],
   "tasks": [
    47
   ],
-  "at": "2026-12-29 02:19:19"
+  "at": "2026-12-29 02:23:03"
  },
  {
   "id": 2,
   "line": "01",
   "goal": "先讀官方手冊，把 50 集課程變成 8 張可用的製版知識卡",
   "who": "gpt",
-  "state": "進行中",
+  "state": "完成",
   "steps": [
    {
     "text": "50 集分級並寫理由",
-    "done": false
+    "done": true
    },
    {
     "text": "4 張卡：剪線、進退針、平針、返回針跡",
-    "done": false
+    "done": true
    },
    {
     "text": "4 張卡：三次繡、兩張參數、平包針",
-    "done": false
+    "done": true
    },
    {
     "text": "影片問題清單 12 題內",
-    "done": false
+    "done": true
    },
    {
     "text": "來源連結與數值逐一核對",
-    "done": false
+    "done": true
    }
   ],
   "tasks": [
    44
   ],
-  "at": "2026-12-29 02:19:19"
+  "at": "2026-12-29 02:23:03"
  },
  {
   "id": 3,
@@ -105,30 +105,103 @@
   "line": "00",
   "goal": "中控台看得到每件事的目標、完成度、誰在做",
   "who": "claude",
-  "state": "進行中",
+  "state": "完成",
   "steps": [
    {
     "text": "沒有目標就不能派工",
-    "done": false
+    "done": true
    },
    {
     "text": "各線顯示目標、完成度、執行者",
-    "done": false
+    "done": true
    },
    {
     "text": "對話上方顯示每個人正在做什麼",
-    "done": false
+    "done": true
    },
    {
     "text": "使用者的話所有成員都看得到",
-    "done": false
+    "done": true
    },
    {
     "text": "上線並實測",
+    "done": true
+   }
+  ],
+  "tasks": [],
+  "at": "2026-12-29 02:23:04"
+ },
+ {
+  "id": 5,
+  "line": "00",
+  "goal": "使用者隨時問得到全局，不必找總控",
+  "who": "claude:聯絡窗口",
+  "state": "進行中",
+  "steps": [
+   {
+    "text": "讀完上下文並能說清五條線",
+    "done": false
+   },
+   {
+    "text": "回覆使用者在中控台的訊息",
     "done": false
    }
   ],
   "tasks": [],
-  "at": "2026-12-29 02:19:19"
+  "at": "2026-12-29 02:23:04"
+ },
+ {
+  "id": 6,
+  "line": "00",
+  "goal": "主動盯各線，繞遠路就提出改法",
+  "who": "claude:督導",
+  "state": "進行中",
+  "steps": [
+   {
+    "text": "五條線各判斷一次方向",
+    "done": false
+   },
+   {
+    "text": "交叉核對派工與執行紀錄",
+    "done": false
+   },
+   {
+    "text": "驗收 GPT 的 12 題看片",
+    "done": false
+   }
+  ],
+  "tasks": [],
+  "at": "2026-12-29 02:23:04"
+ },
+ {
+  "id": 7,
+  "line": "00",
+  "goal": "中控台一眼看懂誰在做什麼、跟誰說話、看得到什麼",
+  "who": "claude:工程師",
+  "state": "進行中",
+  "steps": [
+   {
+    "text": "每人大頭像與狀態",
+    "done": false
+   },
+   {
+    "text": "顯示對話對象",
+    "done": false
+   },
+   {
+    "text": "顯示看得到的內容",
+    "done": false
+   },
+   {
+    "text": "各 Claude 有自己的身分",
+    "done": false
+   },
+   {
+    "text": "寬窄深色實測",
+    "done": false
+   }
+  ],
+  "tasks": [],
+  "at": "2026-12-29 02:23:04"
  }
 ]
