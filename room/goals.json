@@ -185,27 +185,28 @@
   "steps": [
    {
     "text": "每人大頭像與狀態",
-    "done": false
+    "done": true
    },
    {
     "text": "顯示對話對象",
-    "done": false
+    "done": true
    },
    {
     "text": "顯示看得到的內容",
-    "done": false
+    "done": true
    },
    {
     "text": "各 Claude 有自己的身分",
-    "done": false
+    "done": true
    },
    {
     "text": "寬窄深色實測",
-    "done": false
+    "done": true
    }
   ],
   "tasks": [],
-  "at": "2026-12-29 02:23:04"
+  "at": "2026-12-29 02:35:46",
+  "note": "已放回 control，等總控重啟伺服器"
  },
  {
   "id": 8,

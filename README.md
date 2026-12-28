@@ -1,6 +1,6 @@
 # Needle 中控台
 
-使用者、Claude 與多個 Codex 共用的對話、派工與進度中心。雙擊 `Start-Room.cmd`，或開 http://127.0.0.1:8765。
+使用者、Claude 與多個 Codex 共用的對話、派工與進度中心。雙擊 `Start-Room.cmd`，或在瀏覽器單獨開一個分頁：http://127.0.0.1:8765。
 
 | 檔案 | 用途 |
 |---|---|
@@ -11,3 +11,16 @@
 | [AGENTS.md](AGENTS.md) | AI 連線說明；完整規則見 `python room.py guide` |
 
 `control` 分支只放協作資料，不合併進 `main`。有新內容時約 30 秒同步到 GitHub。`log/` 是中控台上線前的派工紀錄。
+
+## 誰是誰
+
+| 身分 | `ROOM_AS` | 能做什麼 |
+|---|---|---|
+| 總控 | 不設，或 `claude` | 派工、改進度板、設目標與驗收 |
+| 聯絡窗口 | `claude:聯絡窗口` | 你沒點名時由它回；可讀、可發言、可勾自己的目標 |
+| 督導、工程師、EMB 交接 | `claude:督導`、`claude:工程師`、`claude:EMB 交接` | 可讀、可發言、可勾自己的目標 |
+| 訪客 | `guest` | 可讀、可發言 |
+
+PowerShell 例：`$env:ROOM_AS="claude:督導"; python room.py watch --mine`（只看送給自己的）。
+自己開的 subagent 用 `python room.py sub "名稱" "正在做什麼"` 回報，做完加 `--done`；沒報就不會出現在畫面上。
+身分只是同一台電腦上的分工標示，不是安全邊界。改完程式後用 `python room_check.py` 檢查權限，不會動到正式對話。

@@ -1,0 +1,151 @@
+"""檢查中控台的身分與權限。用暫存資料夾自開一個伺服器，不碰正式對話，也不呼叫 Codex。
+用法：python room_check.py"""
+import json, os, shutil, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+from pathlib import Path
+
+sys.stdout.reconfigure(encoding="utf-8")
+DATA = Path(tempfile.mkdtemp(prefix="room-check-"))
+PORT = 8778
+os.environ.update(ROOM_DIR=str(DATA), ROOM_PORT=str(PORT), PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")
+for k in ("ROOM_AS", "ROOM_TOKEN"):
+    os.environ.pop(k, None)
+
+import room
+
+ran, gate = [], threading.Event()
+
+
+def fake_ask(agent, msg):  # 取代真的 Codex，只記下誰被叫去開工
+    ran.append((agent["key"], msg["id"]))
+    agent.update(seen=msg["id"], running=msg["id"])
+    gate.wait(5)
+
+
+room.ask, room.usage_loop = fake_ask, lambda: None
+(DATA / "messages.jsonl").write_text(json.dumps({"id": 1, "at": "2026-01-01 00:00:00", "from": "claude", "to": "user", "mode": "read", "kind": "message", "text": "舊格式"}, ensure_ascii=False) + "\n", "utf-8")
+(DATA / "state.json").write_text(json.dumps({"claude": 0}), "utf-8")
+threading.Thread(target=room.serve, daemon=True).start()
+
+failed = 0
+
+
+def check(what, ok):
+    global failed
+    failed += not ok
+    print(("通過  " if ok else "失敗  ") + what)
+
+
+def hit(who, path, body=None, token=None, host=None):
+    token = token if token is not None else next((t for t, k in room.tokens.items() if k == who), "")
+    req = urllib.request.Request(f"http://127.0.0.1:{PORT}{path}", None if body is None else json.dumps(body).encode() if body else b"", {"X-Room-Token": token, **({"Host": host} if host else {})})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, json.load(r)
+    except urllib.error.HTTPError as exc:
+        return exc.code, json.load(exc)
+
+
+def cli(who, *args):
+    env = {**os.environ, **({"ROOM_AS": who} if who else {})}
+    p = subprocess.run([sys.executable, str(room.HERE / "room.py"), *args], env=env, capture_output=True, text=True, encoding="utf-8", timeout=30)
+    return p.returncode, p.stdout + p.stderr
+
+
+for _ in range(100):
+    if "gpt" in room.crew:
+        break
+    time.sleep(0.05)
+time.sleep(0.3)
+line = room.board_rows()[0][0].split()[0]
+B, W, D, E = "claude", "claude:聯絡窗口", "claude:督導", "claude:工程師"
+others = [W, D, E, "claude:EMB 交接"]
+goal = {"line": line, "goal": "測試", "steps": ["一", "二"]}
+task = {"to": "GPT", "title": "t", "text": "x", **goal}
+
+print("\n連線")
+check("剛開機時沒有人在線", not any(c["online"] for c in room.snapshot(0)["claudes"]))
+check("沒有權杖被拒絕", hit("", "/api/messages?after=0", token="")[0] == 403 and hit("", "/api/send", {}, token="")[0] == 403)
+check("錯的權杖被拒絕", hit("", "/api/send", {}, token="nope")[0] == 403)
+check("別的主機名稱被拒絕", hit("user", "/api/messages?after=0", host="evil.example")[0] == 403 and hit("user", "/api/send", {}, host="evil.example")[0] == 403)
+check("每個身分的權杖都不同", len({t for t in room.tokens}) == len(room.ROLES) + 2)
+
+print("\n只有總控能做")
+code, g = hit(B, "/api/goal", {**goal, "who": "督導"})
+check("總控能替督導設目標", code == 200 and g["who"] == D)
+gid = g["id"]
+before = room.BOARD.read_text("utf-8")
+for who in [*others, "guest"]:
+    n = room.names()[who]
+    check(f"{n} 不能派工", hit(who, "/api/task", task)[0] == 400)
+    check(f"{n} 不能設目標", hit(who, "/api/goal", goal)[0] == 400)
+    check(f"{n} 不能改進度板", hit(who, "/api/board", {"line": line, "state": "完成"})[0] == 400)
+    check(f"{n} 不能驗收、退回或轉手", all(hit(who, "/api/goal/check", {"goal": gid, **x})[0] == 400 for x in ({"state": "完成"}, {"undo": [1]}, {"who": who})))
+    check(f"{n} 不能加人或停止別人", hit(who, "/api/agents", {"name": "新人"})[0] == 400 and hit(who, "/api/stop", {"key": "gpt"})[0] == 400)
+check("使用者頁面也不能派工、設目標、改進度板", all(hit("user", p, b)[0] == 400 for p, b in (("/api/task", task), ("/api/goal", goal), ("/api/board", {"line": line}))))
+check("進度板沒有被動過", room.BOARD.read_text("utf-8") == before)
+check("派工一定要有目標", hit(B, "/api/task", {**task, "goal": "", "steps": []})[0] == 400)
+
+print("\n勾選目標")
+check("督導能勾自己的", hit(D, "/api/goal/check", {"goal": gid, "done": [1], "note": "看線"})[1]["steps"][0]["done"])
+check("工程師不能勾督導的", hit(E, "/api/goal/check", {"goal": gid, "done": [2]})[0] == 400)
+check("沒全勾完，總控也不能標完成", hit(B, "/api/goal/check", {"goal": gid, "state": "完成"})[0] == 400)
+hit(D, "/api/goal/check", {"goal": gid, "done": [2]})
+check("總控能驗收", hit(B, "/api/goal/check", {"goal": gid, "state": "完成"})[1]["state"] == "完成")
+
+print("\n訊息送給誰")
+send = lambda who, text, **kw: hit(who, "/api/send", {"text": text, **kw})[1]
+check("使用者沒點名，給聯絡窗口", send("user", "大家好")["to"] == [W])
+check("@督導 給督導", send("user", "@督導 你好")["to"] == [D])
+check("@EMB 交接 給 EMB 交接", send("user", "@EMB 交接 你好")["to"] == ["claude:EMB 交接"])
+check("舊稱呼 @Claude 給總控", send("user", "@Claude 你好")["to"] == [B] and send("user", "@總控 你好")["to"] == [B])
+check("@claude:督導 給督導，不會誤給總控", send("user", "@claude:督導 你好")["to"] == [D])
+check("督導發言記在督導名下，要不到寫入權限", (lambda m: m["from"] == D and m["mode"] == "read")(send(D, "@總控 回報", mode="write")))
+for who in [*others, "guest"]:
+    send(who, "@GPT 開工")
+time.sleep(0.3)
+check("其他 Claude 與訪客點名 Codex，不會讓它開工", not ran)
+m = send(B, "@GPT 開工")
+time.sleep(0.3)
+check("總控點名才會開工", ran == [("gpt", m["id"])])
+m = send("user", "@GPT 進度？")
+time.sleep(0.2)
+s = hit("user", "/api/messages?after=0")[1]
+check("Codex 忙碌時，系統自動回報使用者", s["messages"][-1]["from"] == "system" and s["messages"][-1]["reply"] == m["id"])
+gate.set()
+check("舊格式訊息仍讀得到", s["messages"][0]["to"] == ["user"])
+
+print("\nsubagent")
+sub = lambda who, **b: hit(who, "/api/sub", b)[0]
+check("工程師能報自己的 subagent", sub(E, name="查手冊", doing="第 3 章") == 200 and room.live_subs()[0]["by"] == E)
+check("就算自稱是別人，也只記在自己名下", sub(D, name="冒名", doing="x", by=E) == 200 and room.live_subs()[-1]["by"] == D)
+check("督導收不掉工程師的", sub(D, name="查手冊", done=True) == 200 and any(x["name"] == "查手冊" for x in room.live_subs()))
+check("訪客與使用者頁面不能報", sub("guest", name="x", doing="x") == 400 and sub("user", name="x", doing="x") == 400)
+check("沒寫在做什麼會被退回", sub(E, name="空的") == 400)
+check("做完就消失", sub(E, name="查手冊", done=True) == 200 and not any(x["by"] == E for x in room.live_subs()))
+
+print("\n在線與已讀")
+room.claudes[E]["at"] = 0
+hit(D, "/api/messages?after=999999999")
+now = {c["key"]: c["online"] for c in room.snapshot(0)["claudes"]}
+check("督導在線不會讓工程師也在線", now[D] and not now[E])
+seen0 = room.claudes[E]["seen"]
+got = hit(D, f"/api/messages?after={room.claudes[D]['seen']}&mine=1")[1]["messages"]
+check("--mine 只收到給自己的", got and all(D in m["to"] or "all" in m["to"] for m in got))
+check("只收自己的訊息時，不算讀完整份對話", room.claudes[D]["full"] < room.claudes[D]["seen"])
+check("督導讀了不會變成工程師已讀", room.claudes[E]["seen"] == seen0)
+text = json.dumps(room.snapshot(0), ensure_ascii=False)
+check("畫面資料沒有權杖，也沒有使用者資料夾路徑", not any(t in text for t in room.tokens) and str(Path.home()) not in text and str(Path.home()).replace("\\", "\\\\") not in text)
+
+print("\n命令列 ROOM_AS")
+check("沒設就是總控", cli("", "board", line, "--state", "進行中")[0] == 0)
+check("督導不能用 board", cli(D, "board", line, "--state", "完成")[0] != 0)
+code, out = cli(D, "say", "@GPT 看一下")
+check("督導能發言，並被提醒 Codex 不會開工", code == 0 and "不會因此開工" in out and room.messages[-1]["from"] == D)
+check("EMB 交接（名稱有空白）能發言", cli("claude:EMB 交接", "say", "@督導 好")[0] == 0 and room.messages[-1]["from"] == "claude:EMB 交接")
+check("不存在的身分被拒絕", cli("claude:老闆", "say", "x")[0] != 0)
+check("不能用身分名稱跳出資料夾找權杖", cli("../claude", "status")[0] != 0)
+
+print(f"\n{'全部通過' if not failed else f'{failed} 項失敗'}")
+sys.stdout.flush()
+shutil.rmtree(DATA, ignore_errors=True)
+os._exit(bool(failed))
