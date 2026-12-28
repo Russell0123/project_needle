@@ -1,0 +1,1 @@
+{"version": 2, "units": "mm", "reference": "", "objects": [{"kind": "fill", "color": "#165CA3", "points": [[10, 15], [40, 15], [40, 35], [10, 35]], "params": {"max": 4, "pitch": 0.4, "angle": 0, "base": false}}]}

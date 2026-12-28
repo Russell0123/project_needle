@@ -1,0 +1,42 @@
++ /usr/bin/python3 -B check_windows.py
+Interpreter: /usr/bin/python3 3.13.5
+Tk import OK
+Pillow 11.1.0
+pyembroidery unavailable: No module named 'pyembroidery'
+Ink/Stitch CLI: not found: inkstitch
+Desktop imports: OK
+Studio imports: OK
+Recompute dependencies: incomplete
+No GUI or CLI launched. Check versions against WINDOWS.md.
++ /usr/bin/python3 -B -
+PASS mapped Project Needle  •  demo.json
+PASS mapped Project Needle    /    Studio  0.6.0-dev.7
++ export INKSTITCH_CLI=/tmp/inkstitch/bin/inkstitch PYTHONPATH=/tmp/pe
++ INKSTITCH_CLI=/tmp/inkstitch/bin/inkstitch
++ PYTHONPATH=/tmp/pe
++ /usr/bin/python3 -B check_windows.py
+Interpreter: /usr/bin/python3 3.13.5
+Tk import OK
+Pillow 11.1.0
+pyembroidery 1.5.1
+Ink/Stitch CLI: /tmp/inkstitch/bin/inkstitch
+Desktop imports: OK
+Studio imports: OK
+Recompute dependencies: detected
+No GUI or CLI launched. Check versions against WINDOWS.md.
++ /usr/bin/python3 -B desktop_check.py
+PASS Tk canvas/list, fill, color, move, preview, undo, bounds, run, reopen, export x4
++ /usr/bin/python3 -B sample_check.py
+before 3.026549 [(1, 'jump', (0, 0), (-110, -75)), (436, 'stitch', (60, 47), (57, 50)), (455, 'stitch', (59, -50), (60, -48))]
+PASS blocked 設計或原點不符，請以本版重算
+after 3.1 [(1, 'jump', (0, 0), (-110, -75))]
+PASS blocked 設計或原點不符，請以本版重算
+PASS only fill coordinates changed from dev.2 after
+PASS Linux Tk one button, six ZIP entries, independent DST / pyembroidery, blank forms
++ python -B commands_verify.py
+PASS identical first three objects excluding commands and exact reversed cubic segments
+PASS before thread sheet, preview, trial form, DST 893 records before END
+PASS after thread sheet, preview, trial form, DST 880 records before END
+PASS only added records 643–645 [('jump', (100, 110), (102, 112)), ('jump', (102, 112), (98, 108)), ('jump', (98, 108), (100, 110))] actual trim unknown
++ echo PASS
+PASS

@@ -1,0 +1,890 @@
+import os, json, shutil, tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from datetime import datetime
+import tkinter as tk
+from tkinter import filedialog, messagebox, colorchooser
+from PIL import Image, ImageOps
+from sample_pack import package
+import production
+from thread_plan import LABELS
+from studio_geometry import sample, initial_rungs, spacing_mm, center_length
+from route_audit import summary
+from copy import deepcopy
+from studio_core import (
+    CLOSED,
+    FILL_METHODS,
+    KINDS,
+    FIELDS,
+    blank,
+    execute,
+    render,
+    validate,
+)
+
+NAVY = "#142f46"
+GREEN = "#087b72"
+PALETTE = ["#148678", "#172B43", "#E79924", "#BB4959", "#67509A"]
+BG = "#eaf1f4"
+
+
+from workspace_ui import Workspace
+
+
+class Studio(Workspace, tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("Project Needle    /    Studio  " + production.VERSION)
+        family = "Microsoft JhengHei" if os.name == "nt" else "Noto Sans CJK TC"
+        self.option_add("*Font", (family, 10))
+        self.configure(bg=BG)
+        self.temp = tempfile.TemporaryDirectory()
+        self.pool = ThreadPoolExecutor(1)
+        self.buttons = {}
+        self.doc = self.saved = blank()
+        self.history = []
+        self.mode = self.drag = self.parts = self.cache = self.photo = None
+        self.draft = []
+        self.index = -1
+        self.busy = False
+        self.timer = None
+        self.position = None
+        bar = tk.Frame(self, bg=NAVY, pady=6, padx=12)
+        bar.pack(fill="x")
+        tk.Label(
+            bar,
+            text="NEEDLE   /   製版",
+            font=(family, 14, "bold"),
+            bg=NAVY,
+            fg="white",
+        ).pack(side="left", padx=10)
+        for label, fn in [
+            ("底圖", self.reference),
+            ("匯入 SVG", self.import_svg),
+            ("開啟", self.open),
+            ("另存", self.save),
+            ("復原", self.undo),
+            ("重算預覽", self.preview),
+            ("匯出 DST", self.output),
+            ("打樣包", self.pack_sample),
+            ("工作單", lambda: production.print_sheet(self)),
+        ]:
+            self.button(
+                bar,
+                label,
+                fn,
+                GREEN if label in ("重算預覽", "匯出 DST", "打樣包") else NAVY,
+            )
+        self.layout(family, KINDS, CLOSED)
+        self.c.bind("<Button-1>", self.press)
+        self.c.bind("<B1-Motion>", self.motion)
+        self.c.bind("<ButtonRelease-1>", self.release)
+        self.bind("<Escape>", lambda e: self.reset())
+        self.bind("<Return>", lambda e: self.finish() if self.mode else self.apply())
+        self.bind("<Control-z>", lambda e: self.undo())
+        self.protocol("WM_DELETE_WINDOW", self.close)
+        self.refresh()
+
+    def button(self, parent, label, fn, bg="#dce8ec"):
+        b = tk.Button(
+            parent,
+            text=label,
+            bg=bg,
+            fg=NAVY if bg == "#dce8ec" else "white",
+            command=fn,
+            padx=10,
+            pady=4,
+            relief="flat",
+            bd=0,
+            highlightthickness=0,
+            activebackground="#538598",
+            activeforeground="white",
+            cursor="hand2",
+        )
+        if parent is getattr(self, "rail", None):
+            b.config(anchor="w", padx=7, pady=5)
+            b.pack(fill="x", pady=1)
+        else:
+            b.pack(side="left", padx=2)
+        self.buttons[label] = b
+
+    def tell(self, msg):
+        self.status.config(text=str(msg)[:105])
+
+    def discard(self):
+        return (
+            self.saved == self.doc and not self.draft and not self.pending()
+        ) or messagebox.askyesno("未儲存", "放棄目前變更？")
+
+    def close(self):
+        if not self.busy and self.discard():
+            self.stop()
+            self.pool.shutdown()
+            self.temp.cleanup()
+            self.destroy()
+
+    def reset(self):
+        self.mode = self.parts = self.drag = None
+        self.draft = []
+        self.draw()
+        self.tell("選物件後可拖曳白色節點，修改欄位後按套用。")
+
+    def update_doc(self, doc, i):
+        self.doc = doc
+        self.index = min(i, len(doc["objects"]) - 1)
+        self.cache = self.parts = self.drag = self.mode = None
+        self.draft = []
+        self.refresh()
+
+    def change(self, op, select=None, **args):
+        try:
+            d = execute(self.doc, op, index=self.index, **args)
+        except Exception as e:
+            self.tell(e)
+            return False
+        if d != self.doc:
+            self.history.append((self.doc, self.index))
+            self.update_doc(d, self.index if select is None else select)
+            self.tell("已變更，請重算預覽。")
+        return True
+
+    def undo(self):
+        if self.draft:
+            self.draft.pop()
+            self.tell("已撤回末點")
+            self.draw()
+        elif self.pending():
+            self.refresh()
+            self.tell("已還原未套用欄位")
+        elif self.history:
+            self.update_doc(*self.history.pop())
+            self.load_photo(self.doc["reference"])
+            self.draw()
+            self.tell("已復原")
+
+    def load_photo(self, name):
+        self.photo_key = self.scaled_photo = None
+        self.photo = None
+        if name:
+            try:
+                with Image.open(name) as im:
+                    im = ImageOps.contain(im.convert("RGBA"), (500, 500))
+                    white = Image.new("RGB", im.size, "white")
+                    image = white.copy()
+                    image.paste(im, mask=im.getchannel("A"))
+                    self.photo = Image.blend(white, image, 0.36)
+                    self.ref_visible.set(True)
+            except Exception as e:
+                self.tell("底圖未載入 " + str(e))
+
+    def reference(self):
+        if not self.ready():
+            return
+        path = filedialog.askopenfilename(
+            filetypes=[("底圖", "*.png *.jpg *.jpeg *.bmp")]
+        )
+        if path:
+            old = self.photo
+            self.load_photo(path)
+            if self.photo:
+                self.change("reference", path=path)
+            else:
+                self.photo = old
+            self.draw()
+
+    def import_svg(self):
+        from svg_import import parse
+
+        if self.busy or self.mode or self.pending():
+            self.tell("請先完成編輯並套用變更")
+            return
+        path = filedialog.askopenfilename(filetypes=[("SVG", "*.svg")])
+        if not path:
+            return
+        try:
+            with open(path, "rb") as stream:
+                source, w, h = parse(stream.read(512 * 1024 + 1))
+            items = source["objects"]
+            if not messagebox.askokcancel(
+                "附加 SVG 物件",
+                f"頁面 {w:g} × {h:g} mm，共 {len(items)} 件。依原順序附加，群組保留名稱。\n描邊取中心線作平針，忽略線寬。實色區作榻榻米。\n曲線取樣為折線節點。請自行調整針法、順序與重疊。",
+            ):
+                return
+            doc = validate({**self.doc, "objects": self.doc["objects"] + items})
+            self.history.append((self.doc, self.index))
+            self.update_doc(doc, len(self.doc["objects"]))
+            self.tell(f"已附加 {len(items)} 件，可拖曳節點或復原。請手動核對後再重算。")
+        except Exception as e:
+            self.tell("未匯入 SVG：" + str(e))
+
+    def open(self):
+        if not self.discard():
+            return
+        path = filedialog.askopenfilename(filetypes=[("Studio", "*.json")])
+        if not path:
+            return
+        try:
+            doc = validate(json.loads(Path(path).read_text(encoding="utf8")))
+            self.saved = doc
+            self.history = []
+            self.tell("已開啟")
+            self.load_photo(doc["reference"])
+            self.update_doc(doc, 0)
+        except Exception as e:
+            self.tell(e)
+
+    def save(self):
+        if not self.ready():
+            return
+        path = filedialog.asksaveasfilename(
+            defaultextension=".json", filetypes=[("Studio", "*.json")]
+        )
+        if path:
+            try:
+                Path(path).write_text(json.dumps(self.doc, indent=2), encoding="utf8")
+                self.saved = self.doc
+                self.update_state()
+                self.tell("已儲存 " + path)
+            except OSError as e:
+                self.tell(e)
+
+    def ready(self):
+        if self.mode:
+            self.tell("請完成或取消繪製")
+            return False
+        return self.apply()
+
+    def start(self, k):
+        if not self.ready():
+            return
+        self.reset()
+        self.panning = False
+        self.mode = k
+        self.draw()
+        if k == "fill":
+            self.tell("逐點畫封閉輪廓，按完成後在右欄選榻榻米、輪廓、圓形或 Ripple。")
+            return
+        if k == "manual":
+            self.tell(
+                "每次點擊指定一個針點，請避開過近或過長的針距。完成後可選首尾鎖針。"
+            )
+            return
+        if k == "zigzag":
+            self.tell(
+                "先畫中心線，再設定寬度、同側峰距與兩端鎖針。重算後核對實際針點。"
+            )
+            return
+        self.tell(
+            "依序點第一軌各點，再同向點第二軌相同點數，按完成。"
+            if k == "satin"
+            else "逐點繪製，按完成或 Enter，Ctrl+Z 撤回末點。"
+        )
+
+    def method(self, target):
+        if not self.ready():
+            return
+        if self.change("method", kind=target):
+            self.tell(f"已選 {CLOSED[target]}。設定會分別保留，請重算預覽。")
+
+    def smooth(self):
+        if self.index < 0 or not self.ready():
+            return
+        self.change(
+            "smooth", enabled=not self.doc["objects"][self.index].get("smooth", False)
+        )
+
+    def hole(self, remove=False):
+        if not self.ready():
+            return
+        if (
+            self.index < 0
+            or self.doc["objects"][self.index]["kind"] not in FILL_METHODS
+        ):
+            self.tell("先選取填針物件")
+            return
+        if remove:
+            self.change("hole", points=[])
+        else:
+            self.start("hole")
+            self.tell("在填針區內逐點繪製孔洞，至少三點。完成後會取代原孔洞。")
+
+    def finish(self):
+        if self.mode == "hole":
+            if len(self.draft) < 3:
+                self.tell("孔洞至少三點")
+            elif self.change("hole", points=self.draft):
+                self.reset()
+        elif self.mode:
+            i = len(self.doc["objects"])
+            self.change(
+                "add",
+                select=i,
+                kind=self.mode,
+                color=PALETTE[i % len(PALETTE)],
+                points=self.draft,
+            )
+
+    def order(self, v):
+        if self.index < 0 or not self.ready():
+            return
+        if v:
+            self.change("order", select=self.index + v, to=self.index + v)
+        else:
+            self.change("delete")
+
+    def pick(self, e):
+        selection = self.rows.curselection()
+        if selection:
+            i = selection[0]
+            if self.ready():
+                self.parts = None
+                self.index = i
+                self.refresh()
+            else:
+                self.highlight()
+
+    def highlight(self):
+        self.rows.selection_clear(0, "end")
+        if self.index >= 0:
+            self.rows.selection_set(self.index)
+            self.rows.see(self.index)
+
+    def show_audit(self):
+        if not self.ready():
+            return
+        if self.cache is None or self.busy:
+            self.tell("請先重算預覽")
+            return
+        r = json.loads((self.cache / "audit.json").read_text(encoding="utf8"))
+        popup = tk.Toplevel(self)
+        self.audit_window = popup
+        popup.title("針路檢查")
+        lines = [
+            summary(r),
+            "跳針為移動指令，剪線未知。畫面不能確認布料縮率或實際線色。",
+            "依本專案填針設定對照整段，含底針與連接針。未套用布料門檻。",
+            "",
+        ]
+        for n, b in enumerate(r["blocks"], 1):
+            lines.append(
+                f"{n:02}   {b['rgb']}   {b['count']} 點    最長 {b['max_mm']:.3f} mm    指令 {b['max_record']}"
+            )
+        for x in r["fill_limits"]:
+            result = {
+                "shared": "合併色段，單件未知",
+                "over": "超出設定",
+                "within": "未超出設定",
+            }[x["status"]]
+            lines.append(
+                f"填針物件 {x['object']}   設定 {x['requested_mm']} mm    {result}"
+            )
+        for h in r["holes"]:
+            lines.extend(["", f"物件 {h['object']} 留空區（不含孔邊，檢查所有色段）"])
+            for key, label in [
+                ("interior_points", "孔內落針"),
+                ("stitch_segments", "穿入針步"),
+                ("jump_segments", "涉孔跳針"),
+            ]:
+                lines.append(f"{label}   {len(h[key])} 筆")
+                for d in h.get("details", {}).get(key, [])[:12]:
+                    lines.append(
+                        f"  指令 {d['record']} 色段 {d['color_block']} {d['rgb']}："
+                        f"{d['from_mm']} → {d['to_mm']} mm"
+                    )
+        lines += [
+            "",
+            "每類顯示前 12 筆。座標以設計左上角為原點；完整紀錄見 audit.json。",
+            "底布、襯材與線材待實繡確認。數位留白不保證成品淨空。",
+        ]
+        text = tk.Text(
+            popup,
+            width=80,
+            height=min(24, len(lines) + 3),
+            wrap="char",
+            padx=18,
+            pady=12,
+            fg=NAVY,
+        )
+        text.insert("1.0", "\n".join(lines))
+        text.config(state="disabled")
+        scroll = tk.Scrollbar(popup, command=text.yview)
+        text.config(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        text.pack(fill="both", expand=True)
+
+    def toggle_rungs(self):
+        if not self.ready():
+            return
+        obj = self.doc["objects"][self.index]
+        self.change("rungs", lines=[] if obj.get("rungs") else initial_rungs(obj))
+        if self.doc["objects"][self.index].get("rungs"):
+            self.tell("拖曳藍色端點調整方向。每條線需穿越雙軌各一次，白點只改輪廓。")
+
+    def refresh(self):
+        self.rows.delete(0, "end")
+        for i, o in enumerate(self.doc["objects"]):
+            self.rows.insert(
+                "end",
+                (
+                    f"{i + 1:02} {str(o.get('svg_layer') or o.get('svg_id'))[:10]} · {KINDS[o['kind']]} {o['color']} 針 {o.get('thread', {}).get('needle', '—')}"
+                    if o.get("svg_layer") or o.get("svg_id")
+                    else f" {i + 1:02}   {KINDS[o['kind']]}   {o['color']}   針 {o.get('thread', {}).get('needle', '—')}"
+                ),
+            )
+            self.rows.itemconfig(i, fg=o["color"])
+        self.highlight()
+        for w in self.panel.winfo_children():
+            w.destroy()
+        self.vars = {}
+        if self.index >= 0:
+            obj = self.doc["objects"][self.index]
+            thread = {name: obj.get("thread", {}).get(name, "") for name in LABELS}
+            self.toggles = {}
+            if obj["kind"] in CLOSED:
+                methods = tk.Frame(self.panel, bg="white")
+                methods.pack(fill="x", pady=3)
+                for key, label in CLOSED.items():
+                    self.button(
+                        methods,
+                        label,
+                        lambda target=key: self.method(target),
+                        GREEN if obj["kind"] == key else "#dce8ec",
+                    )
+                    self.buttons[label].config(padx=6)
+            for key, value in {
+                "color": obj["color"],
+                **thread,
+                **obj["params"],
+            }.items():
+                row = tk.Frame(self.panel, bg="white")
+                row.pack(fill="x", pady=2)
+                if type(value) == bool:
+                    v = tk.BooleanVar(value=value)
+                    self.toggles[key] = tk.Checkbutton(
+                        row, text=FIELDS[key][0], variable=v, bg="white"
+                    )
+                    self.toggles[key].pack(side="left")
+                else:
+                    v = tk.StringVar(value=value)
+                    if key == "color":
+                        self.button(row, "設計色", self.choose)
+                    else:
+                        tk.Label(
+                            row,
+                            text=LABELS[key] if key in LABELS else FIELDS[key][0],
+                            bg="white",
+                            fg=NAVY,
+                        ).pack(side="left")
+                    entry = tk.Entry(row, textvariable=v, width=14)
+                    entry.pack(side="right")
+                    if key == "spacing":
+                        self.fixed = entry
+                self.vars[key] = v
+            if obj["kind"] == "satin":
+                auto = self.vars["auto"] = tk.BooleanVar(value=bool(obj.get("cycles")))
+                cycles = self.vars["cycles"] = tk.StringVar(
+                    value=obj.get(
+                        "cycles",
+                        max(1, round(center_length(obj) / obj["params"]["spacing"])),
+                    )
+                )
+                mode = tk.Frame(self.panel, bg="white")
+                mode.pack(fill="x")
+                target = tk.Entry(mode, width=7, textvariable=cycles)
+                target.pack(side="right")
+
+                def switch():
+                    self.fixed.config(state="disabled" if auto.get() else "normal")
+                    target.config(state="normal" if auto.get() else "disabled")
+
+                self.toggles["auto"] = tk.Checkbutton(
+                    mode,
+                    text="自動換算 · 目標週期",
+                    variable=auto,
+                    command=switch,
+                    bg="white",
+                )
+                self.toggles["auto"].pack(side="left")
+                switch()
+                effective = spacing_mm(obj)
+                tk.Label(
+                    self.panel,
+                    text=f"套用間距 {effective:.3f} mm    ·    固定值小較密\n急彎內側查堆針，非切邊或包邊規格。",
+                    bg="white",
+                    fg=GREEN,
+                    justify="left",
+                ).pack(anchor="w", pady=3)
+            else:
+                tip = {
+                    "contour": "由內向外沿輪廓填繡。急角與內孔請重算檢查。",
+                    "circular": "由形狀重心向外展開。針距是走針目標，非最大針長。",
+                    "ripple": "封閉描邊向中心收束。線數須為整數，不支援孔洞。",
+                    "fill": "留空不代表裁孔。底針須按底布及襯材試繡。",
+                    "bean": "回繡增厚，畫面線寬不代表成品。",
+                    "run": "細線先看單趟效果；寬筆畫可試平包針。",
+                }.get(obj["kind"], "線號待實體核對，整體偏移先查定位。")
+                tk.Label(
+                    self.panel,
+                    text=tip,
+                    bg="white",
+                    fg=GREEN,
+                    wraplength=242,
+                    justify="left",
+                ).pack(anchor="w", pady=4)
+            actions = tk.Frame(self.panel, bg="white")
+            actions.pack(anchor="w")
+            self.button(actions, "套用", self.apply, GREEN)
+            if obj["kind"] == "satin":
+                self.button(
+                    actions,
+                    "移除方向線" if obj.get("rungs") else "建立方向線",
+                    self.toggle_rungs,
+                )
+        self.layers()
+        self.params_title.config(
+            text="針法參數"
+            + ("    /    " + KINDS[obj["kind"]] if self.index >= 0 else "")
+        )
+        self.initial = self.values()
+        for var in self.vars.values():
+            var.trace_add("write", self.update_state)
+        self.draw()
+
+    def values(self):
+        return {k: v.get() for k, v in self.vars.items()}
+
+    def pending(self):
+        return self.values() != self.initial
+
+    def choose(self):
+        color = colorchooser.askcolor(self.initial["color"])[1]
+        if color:
+            self.vars["color"].set(color)
+
+    def apply(self):
+        if not self.pending():
+            return True
+        fields = self.values()
+        color = fields.pop("color")
+        thread = {k: fields.pop(k).strip() for k in LABELS}
+        extra = {}
+        try:
+            if "auto" in fields:
+                auto = fields.pop("auto")
+                count = fields.pop("cycles")
+                extra["cycles"] = int(count) if auto else None
+            params = {k: v if type(v) == bool else float(v) for k, v in fields.items()}
+        except ValueError:
+            self.tell("請輸入數值")
+            return False
+        return self.change("set", color=color, params=params, thread=thread, **extra)
+
+    def press(self, e):
+        if self.panning:
+            return self.grab_view(e)
+        p = self.point(e)
+        if self.parts or not all(0 <= n <= 50 for n in p):
+            return
+        if self.mode:
+            self.draft.append(p)
+            self.draw()
+            return
+        tags = self.c.gettags("current")
+        if not self.apply():
+            return
+        for tag in tags:
+            if tag.startswith("rung"):
+                self.drag = tuple(map(int, tag[4:].split("_")))
+            if tag.startswith("node"):
+                self.drag = int(tag[4:])
+            if tag.startswith("obj"):
+                self.index = int(tag[3:])
+                self.refresh()
+
+    def motion(self, e):
+        if self.panning:
+            return self.move_view(e)
+        if self.drag is not None:
+            self.draw(self.point(e))
+
+    def release(self, e):
+        if self.panning:
+            return self.drop_view(e)
+        if self.drag is not None:
+            node, self.drag = self.drag, None
+            if isinstance(node, tuple):
+                lines = deepcopy(self.doc["objects"][self.index]["rungs"])
+                lines[node[0]][node[1]] = self.point(e)
+                self.change("rungs", lines=lines)
+                self.draw()
+                return
+            n = len(self.doc["objects"][self.index]["points"])
+            self.change(
+                "node",
+                node=node - n if node >= n else node,
+                hole=node >= n,
+                point=self.point(e),
+            )
+            self.draw()
+
+    def stop(self):
+        if self.timer is not None:
+            self.after_cancel(self.timer)
+        self.timer = None
+        self.buttons["播放"].config(text="播放")
+
+    def rewind(self):
+        if self.parts:
+            self.stop()
+            self.position = 0
+            self.draw()
+
+    def step(self):
+        if self.parts:
+            self.stop()
+            self.advance(1)
+
+    def advance(self, n):
+        total = sum(len(p) for _, p in self.parts)
+        if self.position in (None, total):
+            self.position = 0
+        self.position = min(total, self.position + n)
+        self.draw()
+        return self.position < total
+
+    def play(self):
+        if not self.parts:
+            self.tell("請先重算預覽")
+            return
+        if self.timer is not None:
+            self.stop()
+            return
+        self.buttons["播放"].config(text="暫停")
+
+        def tick():
+            self.timer = None
+            if self.parts and self.advance(10):
+                self.timer = self.after(60, tick)
+            else:
+                self.stop()
+
+        tick()
+
+    def draw(self, ghost=None):
+        c = self.c
+        c.delete("all")
+        self.navigation()
+        x0, y0 = self.screen(0, 0)
+        x1, y1 = self.screen(50, 50)
+        c.create_rectangle(x0 + 4, y0 + 5, x1 + 4, y1 + 5, fill="#c0cdd7", outline="")
+        c.create_rectangle(x0, y0, x1, y1, fill="white", outline="#acbcc9")
+        if self.parts:
+            count = sum(len(p) for _, p in self.parts)
+            left = count if self.position is None else self.position
+            self.info.config(
+                text=f"DST    {left} / {count} 點    ·    實物尺寸與機台跳剪未驗"
+            )
+            last = None
+            for col, points in self.parts:
+                if left <= 0:
+                    break
+                xy = [self.screen(25 + x, 25 + y) for x, y in points[:left]]
+                last = xy[-1]
+                left -= len(xy)
+                if len(xy) > 1:
+                    c.create_line(*xy, fill=col, width=1.4)
+                for x, y in xy:
+                    c.create_oval(
+                        x - 1.5, y - 1.5, x + 1.5, y + 1.5, fill=col, outline=""
+                    )
+            if last and self.position is not None:
+                x, y = last
+                c.create_oval(
+                    x - 5,
+                    y - 5,
+                    x + 5,
+                    y + 5,
+                    fill="#ffca47",
+                    outline=NAVY,
+                    tags="needle",
+                )
+            self.buttons["重算預覽"].config(text="返回編輯")
+            return
+        self.stop()
+        self.position = None
+        if not self.busy:
+            self.buttons["重算預覽"].config(text="重算預覽")
+        self.info.config(
+            text=(
+                ("畫孔洞" if self.mode == "hole" else KINDS.get(self.mode, "設計"))
+                + "    /    50 × 50 mm    ·    主格 5 mm"
+            )
+        )
+        self.background()
+        for j in range(51):
+            if j % 5 and self.scale < 10:
+                continue
+            x, y = self.screen(j, j)
+            ink = "#d0dbea" if j % 5 == 0 else "#f0f4fa"
+            c.create_line(x, y0, x, y1, fill=ink)
+            c.create_line(x0, y, x1, y, fill=ink)
+            if j % 5 == 0:
+                c.create_text(x, y0 - 15, text=j, fill=NAVY)
+                c.create_text(x0 - 16, y, text=j, fill=NAVY)
+        handles = []
+        for i, o in enumerate(
+            self.doc["objects"] + [dict(kind=self.mode, points=self.draft, color=GREEN)]
+        ):
+            pts = o["points"][:]
+            chosen = i == (len(self.doc["objects"]) if self.mode else self.index)
+            hole = o.get("hole", [])[:]
+            if chosen and ghost and not isinstance(self.drag, tuple):
+                if self.drag < len(pts):
+                    pts[self.drag] = ghost
+                else:
+                    hole[self.drag - len(pts)] = ghost
+
+            def screen(points):
+                return [self.screen(x, y) for x, y in points]
+
+            if chosen:
+                handles = screen(pts + hole)
+            col = o["color"]
+            kw = dict(fill=col, tags=f"obj{i}")
+            smooth = o.get("smooth", False)
+            if o["kind"] == "ripple" and len(pts) > 2:
+                c.create_line(*screen(pts + [pts[0]]), width=2, **kw)
+            elif o["kind"] in FILL_METHODS and len(pts) > 2:
+                xy = screen(pts)
+                if hole:
+                    inner = screen(hole)
+                    xy = xy + [xy[0]] + inner + [inner[0]]
+                    c.create_line(*inner, inner[0], fill=col, tags=f"obj{i}")
+                c.create_polygon(*xy, stipple="gray50", **kw)
+                c.create_line(*screen(pts + [pts[0]]), fill=col, tags=f"obj{i}")
+            elif o["kind"] == "satin" and len(pts) >= 4 and not len(pts) % 2:
+                n = len(pts) // 2
+                poly = sample(pts[:n], smooth) + sample(pts[n:], smooth)[::-1]
+                c.create_polygon(*screen(poly), **kw)
+            elif len(pts) > 1:
+                if o["kind"] == "manual":
+                    for x, y in screen(pts):
+                        c.create_oval(x - 3, y - 3, x + 3, y + 3, outline=col, **kw)
+                c.create_line(
+                    *screen(sample(pts, smooth)),
+                    width=4 if o["kind"] == "bean" else 2,
+                    **kw,
+                )
+        for j, (x, y) in enumerate(handles):
+            c.create_oval(
+                x - 5,
+                y - 5,
+                x + 5,
+                y + 5,
+                fill="white",
+                outline=NAVY,
+                width=2,
+                tags=f"node{j}",
+            )
+
+        if self.index >= 0 and not self.mode:
+            lines = deepcopy(self.doc["objects"][self.index].get("rungs", []))
+            if ghost and isinstance(self.drag, tuple):
+                lines[self.drag[0]][self.drag[1]] = ghost
+            for j, line in enumerate(lines):
+                ends = screen(line)
+                c.create_line(*ends, fill="#1667ca", width=2)
+                for k, (x, y) in enumerate(ends):
+                    c.create_rectangle(
+                        x - 4,
+                        y - 4,
+                        x + 4,
+                        y + 4,
+                        fill="#1667ca",
+                        outline="white",
+                        tags=f"rung{j}_{k}",
+                    )
+
+    def pack_sample(self):
+        if self.busy or not self.ready():
+            return
+        parent = filedialog.askdirectory(title="選擇打樣 ZIP 儲存位置")
+        if not parent:
+            return
+
+        def write():
+            out = Path(parent) / datetime.now().strftime(
+                "Needle-Sample-%Y%m%d-%H%M%S-%f.zip"
+            )
+            try:
+                r = package(self.doc, self.cache, out)
+                self.tell(
+                    f"已建立打樣包  ·  最大針步 {r['max_stitch_mm']:.3f} mm  ·  {out}"
+                )
+            except Exception as e:
+                self.tell(f"打包失敗  {e}")
+
+        if self.cache:
+            write()
+        else:
+            self.preview(write)
+
+    def preview(self, done=None):
+        if self.busy or not self.ready():
+            return
+        if self.parts:
+            self.reset()
+            return
+        self.busy = True
+        self.buttons["重算預覽"].config(text="重算中…", state="disabled")
+        doc = self.doc
+        folder = Path(self.temp.name) / datetime.now().strftime("%H%M%S%f")
+        self.tell("Ink/Stitch 計算中…")
+        job = self.pool.submit(render, doc, folder)
+
+        def poll():
+            if not job.done():
+                self.after(60, poll)
+                return
+            self.busy = False
+            self.buttons["重算預覽"].config(text="重算預覽", state="normal")
+            try:
+                parts = job.result()
+                if self.doc != doc or self.mode or self.pending():
+                    self.tell("設計已變更，請重新計算")
+                    return
+                self.parts, self.cache = parts, folder
+                self.draw()
+                self.tell(
+                    summary(
+                        json.loads((folder / "audit.json").read_text(encoding="utf8"))
+                    )
+                )
+                if done:
+                    done()
+            except Exception as e:
+                self.tell("重算失敗，請檢查 INKSTITCH_CLI 與物件。" + str(e))
+
+        poll()
+
+    def output(self):
+        if not self.ready():
+            return
+        if not self.cache and not self.busy:
+            self.preview(self.output)
+            return
+        if self.busy:
+            self.tell("正在重算預覽")
+            return
+        parent = filedialog.askdirectory()
+        if parent:
+            out = Path(parent) / datetime.now().strftime("Studio-%Y%m%d-%H%M%S-%f")
+            try:
+                shutil.copytree(self.cache, out)
+                self.tell("已匯出 " + str(out))
+            except OSError as e:
+                self.tell(e)
+
+
+if __name__ == "__main__":
+    Studio().mainloop()

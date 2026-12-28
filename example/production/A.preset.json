@@ -1,0 +1,11 @@
+{
+  "format": "needle-preset-1",
+  "name": "合成測試布 A",
+  "kind": "fill",
+  "params": {
+    "max": 2.9,
+    "pitch": 0.65,
+    "angle": 0.0,
+    "base": true
+  }
+}

@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf-8><title>NeedleFixture</title>
+<style>body{background:#123;color:white}video{display:block;width:640px}a{color:white}</style>
+<nav><a href="?p=1">01</a> <a href="?p=2">02</a></nav>
+<video controls></video>
+<script>document.querySelector('video').src='測試'+(new URL(location).searchParams.get('p')||1)+'.webm'</script>
+<script>
+if (window===top && navigator.mediaDevices.setCaptureHandleConfig)
+ navigator.mediaDevices.setCaptureHandleConfig({exposeOrigin:true,handle:'NeedleFixture',permittedOrigins:['*']})
+</script>

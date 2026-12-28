@@ -1,0 +1,184 @@
+{
+  "sha256": "d47d1dc21c550d84eb3516b36ded3883173c42afa931ff42603f6c311cb82930",
+  "bounds_tenths_mm": [
+    [
+      -220,
+      220
+    ],
+    [
+      -220,
+      220
+    ]
+  ],
+  "dimensions_mm": [
+    44.0,
+    44.0
+  ],
+  "max_stitch_mm": 3.157531,
+  "blocks": [
+    {
+      "rgb": "#17354B",
+      "count": 77,
+      "max_mm": 2.475884,
+      "max_record": 8
+    },
+    {
+      "rgb": "#087B72",
+      "count": 567,
+      "max_mm": 2.9,
+      "max_record": 102
+    },
+    {
+      "rgb": "#E37838",
+      "count": 130,
+      "max_mm": 3.157531,
+      "max_record": 731
+    },
+    {
+      "rgb": "#A04662",
+      "count": 51,
+      "max_mm": 2.408319,
+      "max_record": 820
+    }
+  ],
+  "change_records": [
+    80,
+    649,
+    781
+  ],
+  "jumps": [
+    {
+      "record": 1,
+      "start": [
+        0,
+        0
+      ],
+      "end": [
+        -110,
+        -75
+      ],
+      "mm": 13.313527
+    },
+    {
+      "record": 2,
+      "start": [
+        -110,
+        -75
+      ],
+      "end": [
+        -220,
+        -150
+      ],
+      "mm": 13.313527
+    },
+    {
+      "record": 81,
+      "start": [
+        -220,
+        -150
+      ],
+      "end": [
+        -140,
+        -70
+      ],
+      "mm": 11.313708
+    },
+    {
+      "record": 650,
+      "start": [
+        0,
+        110
+      ],
+      "end": [
+        0,
+        130
+      ],
+      "mm": 2.0
+    },
+    {
+      "record": 782,
+      "start": [
+        -150,
+        130
+      ],
+      "end": [
+        -150,
+        40
+      ],
+      "mm": 9.0
+    },
+    {
+      "record": 783,
+      "start": [
+        -150,
+        40
+      ],
+      "end": [
+        -150,
+        -50
+      ],
+      "mm": 9.0
+    },
+    {
+      "record": 784,
+      "start": [
+        -150,
+        -50
+      ],
+      "end": [
+        -150,
+        -140
+      ],
+      "mm": 9.0
+    }
+  ],
+  "hole": {
+    "interior_points": [],
+    "stitch_segments": [],
+    "jump_segments": [
+      1
+    ]
+  },
+  "trim": "unknown",
+  "physical_sewout": "untested",
+  "fill_limits": [
+    {
+      "object": 2,
+      "requested_mm": 2.9,
+      "block_max_mm": 2.9,
+      "status": "within"
+    }
+  ],
+  "holes": [
+    {
+      "object": 2,
+      "polygon_mm": [
+        [
+          19.0,
+          20.0
+        ],
+        [
+          31.0,
+          20.0
+        ],
+        [
+          31.0,
+          30.0
+        ],
+        [
+          19.0,
+          30.0
+        ]
+      ],
+      "interior_points": [],
+      "stitch_segments": [],
+      "jump_segments": [
+        1
+      ]
+    }
+  ],
+  "origin_mm": [
+    25,
+    25
+  ]
+}

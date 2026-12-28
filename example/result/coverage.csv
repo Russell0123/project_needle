@@ -1,0 +1,3 @@
+id,duration,audio,video,gaps,review,path,asr,ocr,fingerprint
+1,4.2,"[0.0, 4.02]","[0, 4.2]",[],unreviewed,001,skipped,skipped,775cfde65ca383990fed4ce12889cc5a50805f8ef39d01a161ecc2c37d43c2a1
+2,4.2,"[0.0, 4.08]","[0, 4.2]",[],unreviewed,002,skipped,skipped,8dc0cc7de51ec0526c840fcf097075758fc82fc82f319565043a3a0d1ec5f323

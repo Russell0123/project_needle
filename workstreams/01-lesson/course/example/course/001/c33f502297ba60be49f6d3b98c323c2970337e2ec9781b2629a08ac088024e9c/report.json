@@ -1,0 +1,9 @@
+{
+  "codec": "opus",
+  "ms": 4000,
+  "status": "音軌初檢通過，內容待核",
+  "transcript": "合成標記（非語音辨識）",
+  "path": "001/c33f502297ba60be49f6d3b98c323c2970337e2ec9781b2629a08ac088024e9c",
+  "source": "fixture:1",
+  "sha256": "4d3d8d1a7dc0e3d974f0cda90b0fcf7537f036ffb86d9ec86847c39129e20972"
+}

@@ -1,0 +1,265 @@
+{
+  "sha256": "768d2bed9e6128a7f40a4ed097e38f66292026b952761f4d1fa9ed196cdb6c82",
+  "bounds_tenths_mm": [
+    [
+      -220,
+      220
+    ],
+    [
+      -220,
+      220
+    ]
+  ],
+  "dimensions_mm": [
+    44.0,
+    44.0
+  ],
+  "max_stitch_mm": 3.026549,
+  "blocks": [
+    {
+      "rgb": "#17354B",
+      "count": 77,
+      "max_mm": 2.475884,
+      "max_record": 8
+    },
+    {
+      "rgb": "#087B72",
+      "count": 565,
+      "max_mm": 2.9,
+      "max_record": 100
+    },
+    {
+      "rgb": "#E37838",
+      "count": 182,
+      "max_mm": 3.026549,
+      "max_record": 752
+    },
+    {
+      "rgb": "#A04662",
+      "count": 51,
+      "max_mm": 2.408319,
+      "max_record": 875
+    }
+  ],
+  "change_records": [
+    80,
+    650,
+    836
+  ],
+  "jumps": [
+    {
+      "record": 1,
+      "start": [
+        0,
+        0
+      ],
+      "end": [
+        -110,
+        -75
+      ],
+      "mm": 13.313527
+    },
+    {
+      "record": 2,
+      "start": [
+        -110,
+        -75
+      ],
+      "end": [
+        -220,
+        -150
+      ],
+      "mm": 13.313527
+    },
+    {
+      "record": 81,
+      "start": [
+        -220,
+        -150
+      ],
+      "end": [
+        -128,
+        -98
+      ],
+      "mm": 10.567876
+    },
+    {
+      "record": 82,
+      "start": [
+        -128,
+        -98
+      ],
+      "end": [
+        -35,
+        -45
+      ],
+      "mm": 10.704205
+    },
+    {
+      "record": 83,
+      "start": [
+        -35,
+        -45
+      ],
+      "end": [
+        57,
+        7
+      ],
+      "mm": 10.567876
+    },
+    {
+      "record": 84,
+      "start": [
+        57,
+        7
+      ],
+      "end": [
+        150,
+        60
+      ],
+      "mm": 10.704205
+    },
+    {
+      "record": 651,
+      "start": [
+        -100,
+        -110
+      ],
+      "end": [
+        -117,
+        -27
+      ],
+      "mm": 8.472308
+    },
+    {
+      "record": 652,
+      "start": [
+        -117,
+        -27
+      ],
+      "end": [
+        -133,
+        57
+      ],
+      "mm": 8.551023
+    },
+    {
+      "record": 653,
+      "start": [
+        -133,
+        57
+      ],
+      "end": [
+        -150,
+        140
+      ],
+      "mm": 8.472308
+    },
+    {
+      "record": 837,
+      "start": [
+        -150,
+        130
+      ],
+      "end": [
+        -150,
+        40
+      ],
+      "mm": 9.0
+    },
+    {
+      "record": 838,
+      "start": [
+        -150,
+        40
+      ],
+      "end": [
+        -150,
+        -50
+      ],
+      "mm": 9.0
+    },
+    {
+      "record": 839,
+      "start": [
+        -150,
+        -50
+      ],
+      "end": [
+        -150,
+        -140
+      ],
+      "mm": 9.0
+    }
+  ],
+  "hole": {
+    "interior_points": [],
+    "stitch_segments": [
+      447,
+      536,
+      542
+    ],
+    "jump_segments": [
+      1,
+      82,
+      83,
+      84
+    ]
+  },
+  "trim": "unknown",
+  "physical_sewout": "untested",
+  "fill_limits": [
+    {
+      "object": 2,
+      "requested_mm": 2.9,
+      "block_max_mm": 2.9,
+      "status": "within"
+    }
+  ],
+  "holes": [
+    {
+      "object": 2,
+      "polygon_mm": [
+        [
+          19.0,
+          20.0
+        ],
+        [
+          31.0,
+          20.0
+        ],
+        [
+          31.0,
+          30.0
+        ],
+        [
+          19.0,
+          30.0
+        ]
+      ],
+      "interior_points": [],
+      "stitch_segments": [
+        447,
+        536,
+        542
+      ],
+      "jump_segments": [
+        1,
+        82,
+        83,
+        84
+      ]
+    }
+  ],
+  "origin_mm": [
+    25,
+    25
+  ],
+  "requested_commands": [
+    {
+      "object": 2,
+      "start": 4,
+      "end": 1
+    }
+  ]
+}

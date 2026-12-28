@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="46mm" height="40mm" viewBox="10 20 460 400">
+  <g id="帆" fill="#DF6636">
+    <path id="sail" d="M 240,70 L 240,280 H 90 Q 190,210 240,70 Z"/>
+  </g>
+  <g id="船身" fill="none" stroke="#125C71" stroke-width="4">
+    <path id="hull" d="M 40,310 L 440,310 C 390,370 350,370 240,370 Q 90,370 40,310"/>
+  </g>
+</svg>

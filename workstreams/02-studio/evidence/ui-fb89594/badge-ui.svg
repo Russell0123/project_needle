@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="50mm" height="50mm" viewBox="0 0 50 50">
+<g id="a" inkscape:label="布章"><path id="top" fill="#DB7731" d="M 7 9 L 25 3 L 43 9 Z"/></g>
+<g id="b" inkscape:label="裝飾"><path id="base" fill="#27486B" d="M 7 42 H 43 L 39 46 H 11 Z"/></g>
+<g id="c" inkscape:label="布章"><path id="frame" fill="#0D8A80" fill-rule="evenodd" d="M 7 12 H 43 V 39 H 7 Z M 16 19 H 34 V 32 H 16 Z"/></g>
+</svg>

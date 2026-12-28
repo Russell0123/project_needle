@@ -1,0 +1,19 @@
+Design Details
+==============================
+
+Title: embroidery
+Size (mm): 40.0 x 29.87
+Stitches: 314
+Colors: 2
+
+Thread Order
+===========================
+
+1 None #None - None (#df6636)
+2 None #None - None (#125c71)
+
+Thread Used
+===========================
+
+None #None - None (#125c71)
+None #None - None (#df6636)

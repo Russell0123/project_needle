@@ -1,0 +1,19 @@
+Design Details
+==============================
+
+Title: embroidery
+Size (mm): 20.0 x 20.0
+Stitches: 572
+Colors: 2
+
+Thread Order
+===========================
+
+1 None #None - None (#123456)
+2 None #None - None (#172b43)
+
+Thread Used
+===========================
+
+None #None - None (#123456)
+None #None - None (#172b43)

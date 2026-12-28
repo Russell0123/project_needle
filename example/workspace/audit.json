@@ -1,0 +1,85 @@
+{
+  "sha256": "a2bff25bc978a91e05b2e432799c68848e723c69f104871649f0c4f663e01708",
+  "bounds_tenths_mm": [
+    [
+      -200,
+      200
+    ],
+    [
+      -149,
+      149
+    ]
+  ],
+  "dimensions_mm": [
+    40.0,
+    29.8
+  ],
+  "max_stitch_mm": 3.0,
+  "blocks": [
+    {
+      "rgb": "#DF6636",
+      "count": 267,
+      "max_mm": 3.0,
+      "max_record": 17
+    },
+    {
+      "rgb": "#125C71",
+      "count": 44,
+      "max_mm": 2.473863,
+      "max_record": 307
+    }
+  ],
+  "change_records": [
+    270
+  ],
+  "jumps": [
+    {
+      "record": 1,
+      "start": [
+        0,
+        0
+      ],
+      "end": [
+        -82,
+        30
+      ],
+      "mm": 8.731552
+    },
+    {
+      "record": 2,
+      "start": [
+        -82,
+        30
+      ],
+      "end": [
+        -163,
+        59
+      ],
+      "mm": 8.603488
+    },
+    {
+      "record": 271,
+      "start": [
+        -170,
+        59
+      ],
+      "end": [
+        -200,
+        89
+      ],
+      "mm": 4.242641
+    }
+  ],
+  "hole": null,
+  "trim": "unknown",
+  "physical_sewout": "untested",
+  "fill_limits": [
+    {
+      "object": 1,
+      "requested_mm": 3,
+      "block_max_mm": 3.0,
+      "status": "within"
+    }
+  ],
+  "holes": []
+}

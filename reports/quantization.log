@@ -1,0 +1,25 @@
+v0.4.0 expected failure
+DST grid [(0, 0), (1, 1), (3, 3), (4, 4)] max mm 0.282842712474619
+FAIL as expected
+v0.4.1
+test_diagonals_respect_rounded_step_limit (__main__.QuantizationTest.test_diagonals_respect_rounded_step_limit) ... ok
+test_original_cli_golden_files (__main__.QuantizationTest.test_original_cli_golden_files) ... ok
+test_plan_enforces_step_for_diagonal_run (__main__.QuantizationTest.test_plan_enforces_step_for_diagonal_run) ... ok
+test_preserves_valid_subdivision (__main__.QuantizationTest.test_preserves_valid_subdivision) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.079s
+
+OK
+DST grid [(0, 0), (1, 1), (2, 2), (3, 3), (4, 4)] max mm 0.1414213562373095
+PASS grid 49284
+3.12.14 pyembroidery 1.5.1
+before 50x50 mm [81, 115, 62] ['#143A52', '#F4A137', '#168578'] eb3c2c267bb92740619334da00b85ec4387726c5b5d8c929567098f85c927ecf
+after 50x50 mm [81, 60, 62] ['#143A52', '#F4A137', '#168578'] 6c2be8e8ec889c53c4b7593b1ae58396be51af14a48347b3bb2c1c5a449ca450
+PASS: golden files, edit isolation, all stitch coordinates, order, holes rejected
+v3.3.0 (linux-x86_64) 2026-07-31 09:01
+PN03 before 50x50 mm #143a52 #f4a137 #168578 [81, 115, 62] 258
+Ink/Stitch before 50x50 mm #143a52 #f4a137 #168578 [93, 192, 71] 356
+PN03 after 50x50 mm #143a52 #f4a137 #168578 [81, 60, 62] 203
+Ink/Stitch after 50x50 mm #143a52 #f4a137 #168578 [93, 109, 71] 273
+PASS CLI + fixtures

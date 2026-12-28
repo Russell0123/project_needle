@@ -1,0 +1,22 @@
+PASS 54 JSON/CSV sources, 50 episode links, 14164 s, 7 linked cards
+1 音軌初檢通過，內容待核 合成標記（非語音辨識） duplicates 0
+2 音軌初檢通過，內容待核 合成標記（非語音辨識） duplicates 0
+PASS two audio-only files, synthetic timestamps and visual review flags
+1 缺集 skipped duplicates 0
+2 音軌初檢通過，內容待核 skipped 未指定本機模型 duplicates 1
+1 缺集 skipped duplicates 0
+resume Needle-Audio-2.webm
+2 音軌初檢通過，內容待核 skipped 未指定本機模型 duplicates 1
+PASS missing, duplicate, unfinished, no ASR and cached restart
+1 音軌或輸入錯誤 解碼失敗或檔案截斷 skipped duplicates 0
+resume Needle-Audio-2.webm
+2 音軌初檢通過，內容待核 skipped 未指定本機模型 duplicates 1
+PASS half-file rejected
+1 跨集同檔，待核 skipped duplicates 0
+2 跨集同檔，待核 skipped duplicates 0
+1 同集多版本，待選 skipped duplicates 0
+2 跨集同檔，待核 skipped duplicates 0
+PASS cross-episode collision and conflicting versions
+1 音軌或輸入錯誤 音訊時間不連續 1.021→1.621 skipped duplicates 0
+2 缺集 skipped duplicates 0
+PASS internal packet discontinuity

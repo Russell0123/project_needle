@@ -1,0 +1,6 @@
+*.dst binary
+example/pn03/** -text
+example/ink/** -text
+example/threads/threads.csv -text whitespace=cr-at-eol
+
+*.cmd text eol=crlf

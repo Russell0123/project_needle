@@ -1,0 +1,22 @@
+/tmp/tmpql4zzit2/browser/001 []
+/tmp/tmpql4zzit2/browser/002 []
+/tmp/tmpql4zzit2/browser/001 cue 1.3065625 dialog 1.5 field 2.7
+/tmp/tmpql4zzit2/browser/002 cue 1.3065625 dialog 1.4 field 2.6
+PASS two recordings
+/tmp/tmpql4zzit2/clean/001 []
+/tmp/tmpql4zzit2/clean/002 ['check sync']
+/tmp/tmpql4zzit2/clean/003 ['sparse stills only']
+/tmp/tmpql4zzit2/clean/004 ['missing audio']
+/tmp/tmpql4zzit2/clean/005 ["video Command '['ffprobe', '-v', 'error', '-show_streams', '-show_format', '-of', 'json', '/workspace/needle/samples/index.html']' returned non-zero exit status 1.", "audio Command '['ffprobe', '-v', 'error', '-show_streams', '-show_format', '-of', 'json', '/workspace/needle/samples/index.html']' returned non-zero exit status 1.", 'missing audio', 'missing video']
+/tmp/tmpql4zzit2/clean/006 ['missing audio', 'missing video']
+/tmp/tmpql4zzit2/clean/001 cue 1.3000625 dialog 1.3 field 2.5
+PASS three inputs + offset
+PASS missing track + malformed + absent
+/tmp/tmpql4zzit2/resume/001 []
+/tmp/tmpql4zzit2/resume/001 resume
+/tmp/tmpql4zzit2/resume/002 ['check sync']
+/tmp/tmpql4zzit2/resume/003 ['sparse stills only']
+/tmp/tmpql4zzit2/resume/004 ['missing audio']
+/tmp/tmpql4zzit2/resume/005 ["video Command '['ffprobe', '-v', 'error', '-show_streams', '-show_format', '-of', 'json', '/workspace/needle/samples/index.html']' returned non-zero exit status 1.", "audio Command '['ffprobe', '-v', 'error', '-show_streams', '-show_format', '-of', 'json', '/workspace/needle/samples/index.html']' returned non-zero exit status 1.", 'missing audio', 'missing video']
+/tmp/tmpql4zzit2/resume/006 ['missing audio', 'missing video']
+PASS restart exact files and unique SQL keys

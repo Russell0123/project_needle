@@ -1,0 +1,30 @@
+NeedleLearn · 播放工作台
+讀取目錄
+
+請核對清單。僅本機自製片可錄製，重新錄製從該集開頭開始。
+
+我確認有權錄製本機影片與音訊 開始／續播停止
+2 集可見，未列出的集數未驗證
+http://127.0.0.1:8765/?p=1 01
+http://127.0.0.1:8765/?p=2 02
+{"url":"http://127.0.0.1:8765/?p=1","time":0.230182,"ended":false,"done":false}
+{"url":"http://127.0.0.1:8765/?p=1","time":0.531118,"ended":false,"done":false}
+{"url":"http://127.0.0.1:8765/?p=1","time":1.11434,"ended":false,"done":false}
+{"url":"http://127.0.0.1:8765/?p=1","time":1.721758,"ended":false,"done":false}
+{"url":"http://127.0.0.1:8765/?p=1","time":2.021184,"ended":false,"done":false}
+{"url":"http://127.0.0.1:8765/?p=1","time":2.624215,"ended":false,"done":false}
+{"url":"http://127.0.0.1:8765/?p=1","time":3.225878,"ended":false,"done":false}
+{"url":"http://127.0.0.1:8765/?p=1","time":3.521513,"ended":false,"done":false}
+{"url":"http://127.0.0.1:8765/?p=1","time":4.008,"ended":true,"done":true}
+{"url":"http://127.0.0.1:8765/?p=1","time":4.008,"ended":true,"done":true}
+{"url":"http://127.0.0.1:8765/?p=2","time":0.227371,"ended":false,"done":false}
+{"url":"http://127.0.0.1:8765/?p=2","time":0.830657,"ended":false,"done":false}
+{"url":"http://127.0.0.1:8765/?p=2","time":1.13119,"ended":false,"done":false}
+{"url":"http://127.0.0.1:8765/?p=2","time":1.73471,"ended":false,"done":false}
+{"url":"http://127.0.0.1:8765/?p=2","time":2.336158,"ended":false,"done":false}
+{"url":"http://127.0.0.1:8765/?p=2","time":2.637357,"ended":false,"done":false}
+{"url":"http://127.0.0.1:8765/?p=2","time":3.245291,"ended":false,"done":false}
+{"url":"http://127.0.0.1:8765/?p=2","time":3.848908,"ended":false,"done":false}
+{"url":"http://127.0.0.1:8765/?p=2","time":4.008,"ended":true,"done":true}
+播放完畢，請核對下載與覆蓋報告
+{'http://127.0.0.1:8765/?p=1': {'url': 'http://127.0.0.1:8765/?p=1', 'time': 4.008, 'ended': True, 'done': True}, 'http://127.0.0.1:8765/?p=2': {'url': 'http://127.0.0.1:8765/?p=2', 'time': 4.008, 'ended': True, 'done': True}}

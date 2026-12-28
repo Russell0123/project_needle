@@ -1,0 +1,10 @@
+/tmp/tmphriafsrc/mixed/001-media/001 []
+4 sources, 4 cues
+PASS SRT = VTT, exact ms and UTF-8
+/tmp/tmphriafsrc/mixed/001-media/001 resume
+4 sources, 4 cues
+PASS combined media, text, link and restart
+2 sources, 0 cues
+PASS reversed timestamps and missing guide
+54 sources, 0 cues
+PASS 54 sources, 14164 s catalog, chapter card and EMB link

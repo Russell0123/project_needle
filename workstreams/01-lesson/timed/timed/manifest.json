@@ -1,0 +1,1 @@
+{"manifest_version":3,"minimum_chrome_version":"116","name":"NeedleLearn 定時音訊測試","version":"0.3.2","permissions":["activeTab","tabCapture","scripting","storage"],"action":{"default_title":"選定目前暫停的影片分頁"},"background":{"service_worker":"worker.js"}}

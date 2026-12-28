@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>NeedleLearn</title>
+<style>body{margin:8%;background:#102939;color:white;font:18px system-ui}input,button{padding:12px;margin:6px}button{background:#86e2bf;border:0;border-radius:6px}pre{white-space:pre-wrap}</style>
+<h1>NeedleLearn · 播放工作台</h1>
+<input size=55 id=url value="http://127.0.0.1:8765/"><button id=scan>讀取目錄</button>
+<p>請核對清單。僅本機自製片可錄製，重新錄製從該集開頭開始。</p>
+<label><input type=checkbox id=record>我確認有權錄製本機影片與音訊</label>
+<label><input type=checkbox id=share>改用 Chrome 分頁分享（選 NeedleFixture 並含分頁音訊）</label>
+<p>集號範圍 <input id=first type=number min=1 value=1> 至 <input id=last type=number min=1 value=2></p>
+<button id=start disabled>開始／續播</button><button id=stop>停止</button>
+<pre id=status></pre><ol id=list></ol><script src=share.js></script><script src=panel.js></script>

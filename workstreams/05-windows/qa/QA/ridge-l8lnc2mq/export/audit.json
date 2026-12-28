@@ -1,0 +1,99 @@
+{
+  "sha256": "794aaa7c468bc616efafa9120c0d0f85c1e0f8f5d129cab242b8b16feec1f2dc",
+  "bounds_tenths_mm": [
+    [
+      -195,
+      195
+    ],
+    [
+      -154,
+      154
+    ]
+  ],
+  "dimensions_mm": [
+    39.0,
+    30.8
+  ],
+  "max_stitch_mm": 3.1,
+  "blocks": [
+    {
+      "rgb": "#CC425C",
+      "count": 202,
+      "max_mm": 3.0,
+      "max_record": 13
+    },
+    {
+      "rgb": "#137E79",
+      "count": 533,
+      "max_mm": 3.1,
+      "max_record": 466
+    },
+    {
+      "rgb": "#203957",
+      "count": 60,
+      "max_mm": 2.473863,
+      "max_record": 746
+    }
+  ],
+  "change_records": [
+    204,
+    739
+  ],
+  "jumps": [
+    {
+      "record": 1,
+      "start": [
+        0,
+        0
+      ],
+      "end": [
+        38,
+        -75
+      ],
+      "mm": 8.407735
+    },
+    {
+      "record": 205,
+      "start": [
+        61,
+        -46
+      ],
+      "end": [
+        45,
+        -15
+      ],
+      "mm": 3.488553
+    },
+    {
+      "record": 740,
+      "start": [
+        -185,
+        95
+      ],
+      "end": [
+        -185,
+        145
+      ],
+      "mm": 5.0
+    }
+  ],
+  "hole": null,
+  "trim": "unknown",
+  "physical_sewout": "untested",
+  "fill_limits": [
+    {
+      "object": 1,
+      "requested_mm": 3.0,
+      "block_max_mm": 3.0,
+      "status": "within"
+    },
+    {
+      "object": 2,
+      "requested_mm": 3,
+      "block_max_mm": 3.1,
+      "status": "over"
+    }
+  ],
+  "holes": [],
+  "hole_preflight": "not_applicable"
+}

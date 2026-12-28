@@ -1,0 +1,4 @@
+[
+  {"op":"set","index":0,"params":{"angle":30,"pitch":0.55,"base":false}},
+  {"op":"node","index":1,"node":0,"point":[7,41]}
+]

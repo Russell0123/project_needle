@@ -1,0 +1,77 @@
+# 2026-12-27 · PN-00 完成／PN-01 部分完成 · v0.1.0
+
+父任務 6b30e093-d5f0-83ee-b4fa-9c25b7b85107，未提供可驗證任務網址。空白起始，基準 300cb40，實作 d3c686c。main 與 pn01 皆保留，無遠端。僅做本機合成測試，未動 Wilcom、付費、聯絡或發布。
+
+- reports/environment.txt 記錄 Debian 13、CPU 配額 2 核、8 GiB RAM、起始可用 7.5 GiB、版本。無 nvidia-smi，採 CPU。網路只驗證 PyPI DNS 及 loopback，未測依賴下載、對外影片或工作階段最長時限。使用預裝 Python 模組，requirements.txt 鎖定觀測版本，未另行乾淨安裝。
+- 執行命令見 README。reports/browser.log 和 check.log 對應 example/ 的首次雙集實錄與 CLI。錄影中提示音皆約 1.307 秒，對話框 1.5／1.4 秒，欄位 2.7／2.6 秒。原片對話框 1.3 至 1.55 秒，數值 0.4 → 0.8 mm 於 2.5 秒，純測試值。
+- 最終 reports/retest.log 瀏覽器替身 3 項通過、0 失敗（錯誤網址、單集、接播）。reports/recheck.log 四組通過、0 失敗（兩份錄影音畫、三種輸入與偏移、錯誤、續跑）。重測提示音 1.307 秒，對話框 1.4 秒、數值區域變更 2.6 秒。用像素差驗欄位，未辨字。續跑在集界停止，重跑與乾淨輸出逐檔一致，SQLite 比較查詢內容。
+- 原生載入 1 項受阻。Chromium 啟動時未出現外掛，明確載入回覆管理政策禁止，見 reports/native-block.log。未更改政策。面板、媒體錄製及下載為實跑，分頁 API、儲存用替身。未驗原生跨頁、選擇器、長時背景、通宵、真人中文、OCR。無語音與 OCR 後端，輸出標 skipped。
+- Bilibili 0／50 核對，未取得擷取授權，無課程知識結論。下一步先在允許的 Chrome 重測合成片（含停止續播與分頁分享），確認權利與本機模型後再驗 014、015、030，逐集查缺才擴大。後續階段未執行。
+
+## 2026-12-27 PN-01 複測
+
+基準 a44c543。已確認 Chromium 安裝封鎖政策。原生 3 項未測。既有錄影 CLI 四組通過，詳見 [Windows 檢查單](docs/PN-01-Windows-Chrome.md)、reports/replay.log 及 [EMB 參考索引](docs/EMB-reference-index.md)。
+
+## 2026-12-27 · v0.2.0 多來源匯入
+
+由 0bf6b61 建立 codex/pn01-sources。[來源核對紀錄與測試命令](knowledge/verification.md)。reports/sources.log 新增 4 組、reports/sources-regression.log 回歸 4 組，全部通過。54 筆登記，第一部 0/50 核看，1 張作者章節說明卡待驗證。未下載真實教材。下一步取得授權字幕後比對 014、015、030。不變更瀏覽器政策。
+
+## 2026-12-27 · PN-03 v0.3.0
+
+codex/pn03 從 Project-Needle-v0.2.0.bundle 的 56b46190c3a5645465fea2e76d29d88025abc926 分出，來源 SHA256 ed7ec80a4d09b06bac437c0bcab7201adc428d0f11efeae9844fea78df25f65d。自製夾具與編碼器，獨立驗證使用 PyPI pyembroidery 1.5.1（參照 DstReader 位元配置）。Python 3.12.14 Linux。
+
+reports/pn03.log 記錄 README 重跑、逐針回讀、三段與線表順序、尺寸、拒絕孔洞、輸出逐位元組比對。只改 sun 行距，115 → 60 針，另兩段 81、62 針座標不變。reports/pn03-regression.log 記錄 python tests/check.py example/capture 和 python tests/sources_check.py。未重測瀏覽器、Windows 或機台，尚待試繡。
+
+## 2026-12-27 · v0.4.0 Ink/Stitch
+
+由 440fc7a 分出 codex/inkstitch。Linux 官方 3.3.0 CLI 實測及獨立回讀見 reports/ink.log。原圖與 sun 行距 0.5 → 1 mm 均為 50 × 50 mm、藍橙綠。PN-03 落針 258 → 203，Ink/Stitch 356 → 273。兩者各自的外框與山脊逐針不變。未驗證 GUI 操作、其他平台、其他圖案或機台，未寫 EMB，無量產判定。
+
+## PN-03 獨立複核：量化後針步上限
+
+基於 440fc7a 修正：0.2 mm 斜線原本可產生約 0.283 mm 針步，現在在 0.1 mm 格點量化後重查上限並僅細分超限段。執行 `python pn03/test_quantization.py -v`，4 項通過，原版前後各四個範例檔逐位元組不變。未做實機試繡或 EMB 驗證。
+
+## v0.4.1 · codex/inkstitch
+
+從 v0.4.0 (5f78023) 整合 PN-03-quantization.patch (04d8429，SHA256 9632f14db6e637942286f2904465d0aa41b053e5b2b1d95483e1d96858ca630f)。依 PN-03-quantization-test.md 複驗，手動合併狀態紀錄。新增 0.4 × 0.4 mm 斜線實際 DST 回讀，最長針步 0.282843 → 0.141421 mm，上限 0.2 mm。另掃描 49,284 組。8 個原型範例檔逐位元組一致，Ink/Stitch 3.3.0 Linux CLI 兩次逐針比對通過。見 reports/quantization.log。未實機試繡、未測 Windows、未寫入或驗證 EMB。
+
+## desktop-tk（基準 5f78023）
+新增獨立繁中 Tk 介面，見 DESKTOP.md 與 desktop.png。Debian 13 系統 Python + Xvfb 已跑 desktop_check.py，含選取、移動、參數、預覽、復原、存取及四檔比對。ink/check.py 夾具、pn03/check.py（pyembroidery 1.5.1）通過。未驗 Windows、原生對話框、實機繡製、即時 Ink/Stitch CLI 或平行量化修正。未改後端。
+
+## v0.5.0 整合測試版
+release-v0.5.0 自 d067400 合併 desktop-tk 201dfb9。保留影音、來源、CLI 及量化修正。僅整合與補文件。Windows 上手見 WINDOWS.md，實測摘要見 reports/v0.5.0.log。Debian 13 真實 Tk 視窗重跑儲存、重開與匯出四檔比對，截圖與原圖一致。量化 4 項、49,284 組掃描、DST 回讀、Ink/Stitch 離線夾具、來源索引、既有錄影及新 Chromium 本機雙集錄影回歸均通過。本次未重跑外部 CLI。測試替代原生對話框、Chrome API。未驗 Windows、真 Bilibili、實繡、EMB 或 AI，未啟用 Wilcom。
+
+## 0.6.0-dev.1 ｜ 開發預覽
+studio-preview 由 v0.5.0 43e1057 分出。見 STUDIO.md、coverage.json、COVERAGE.md、reports/studio.log。53 列中 16 列按限定範圍完成 Tk 實測，2 列僅後端，35 列未接入，不推估總體百分比。Linux Xvfb 從底圖、繪製及節點編輯到官方 CLI 輸出與逐點回讀通過，四段 402、28、57、97 點。原版桌面、PN-03、官方 CLI、影音與來源回歸通過。未驗 Windows、原生對話框、實機或真實課程，尚無 EMB 與 AI。本批未達大部分功能，不作正式交付。
+
+## v0.6.0-dev.2 ｜ 曲線與單孔布章
+從 ec0a6db 分出 studio-curves。Linux 實際 Tk 編輯、播放與官方 Ink/Stitch 3.3.0 匯出，位元獨立解碼。自製布章孔洞內部無落針，單改行距 0.45 → 0.65 mm 後填針 786 → 553，另三段逐點一致，色序未變。紀錄見 reports/badge.log、STUDIO.md、example/badge。53 列維持原 ID，17 項 UI 實測、2 項僅後端、34 項未接入。dev.1 v2 文件可重開。Studio、舊桌面、量化、官方 CLI、來源索引、影音與合成本機 Chromium 回歸通過。未驗實際尺寸、跳針、剪線。Windows 未驗，未實繡，未實作 EMB。開發預覽，非正式版。
+
+## v0.6.0-dev.3 ｜ 打樣包
+從 d686d24 建 studio-sample。新 sample-badge.json 修正早期切孔角及填針超設定值的選樣問題，保留舊檔。Linux 真實 GUI 輸出 ZIP，雙解碼核對 883 點，44 × 44 mm，4 色段、3 次換色、7 筆跳針，孔內無普通針步。詳見 SAMPLE.md 與 reports/sample.log。布章、Studio、舊桌面、量化、CLI、來源與錄影夾具回歸通過。實際跳剪、實物尺寸、Windows 與實繡未驗。未聯繫、未啟用 Wilcom、未製作 EMB。
+
+## v0.6.0-dev.4 ｜ 六色製版開發預覽
+studio-thread 從 865a0cb 分出。完成物件線色與獨立針位、手動針點、Zigzag、手動首尾鎖針和 Zigzag 起退鎖針分控。Linux Xvfb 真實 Tk 編輯舊版四色專案後新增兩段，官方 Ink/Stitch 3.3.0 重算，逐點核對原四段不變。六色 931 點、5 次換色、13 筆跳針。只改線材與針位不改 DST。參見 THREADS.md、reports/threads.log。53 個識別碼不變，21 項 UI 已驗，另 2 項僅後端、30 項未接入。測試品牌與色號為虛構。剪線、實體對色未知，Windows、實機、EMB 未驗，未啟動 Wilcom。
+
+## v0.6.0-dev.5 ｜ 平包針方向與通用打樣檢查
+studio-rungs 自 688de10 分出。三條方向線、固定間距與依中心線長度及目標週期換算。Linux Tk 修改同一曲線，雙軌與其他三段不變。DST 獨立回讀及非內建偏心方孔、雙菱形孔、穿孔針步、跳針與舊版回歸見 RUNGS.md 及 reports/rungs.log。53 列，22 列限定範圍 UI 已驗，2 列僅後端，29 列未接入。帶孔設計固定畫布原點，舊專案需重算。無跨布料門檻，剪線與實體線色未知。未驗 Windows、實繡與 EMB，未啟動 Wilcom。
+
+## 0.6.0-dev.6 ｜ studio-advanced 自 7704b97
+Linux Tk / Ink/Stitch 3.3.0 已測同一七邊形四種針法八次匯出、獨立逐點回讀、參數記憶與節點復原。53 列中 25 列具 UI 實測，2 列僅後端，26 列未接。帶孔輪廓版因第二段超限停止打包，圓形版成功，Ripple 拒絕帶孔。詳見 ADVANCED.md 和 reports/advanced.log。舊版 GUI、量化、短針、後端、來源和合成影音回歸通過。Windows、機台、實繡、實體線、剪線、EMB、AI 和真實 Bilibili 未驗。未啟用 Wilcom。
+
+## 0.6.0-dev.7 ｜ studio-commands 自 d920f0c
+Linux Tk 與 Ink/Stitch 3.3.0 實測榻榻米起終點、三次繡反向、物件後剪線意圖及色段移動清單。原版與修改版均產六檔打樣包，孔角反例被擋。獨立比對確認同路線開啟剪線只新增三筆往返跳針，實機結果未知。批次與 GUI 產生相同 DST。53 列中 26 列 UI 實測，2 列僅後端，25 列未接。舊版 GUI、量化、短針、進階針法、來源與合成影音回歸通過。未驗 Windows、實繡、實體線、EMB、AI 和真實 Bilibili。未啟動 Wilcom。見 COMMANDS.md 與 reports/commands.log。
+
+## dev.7-win1 ｜ windows-launch 自 1ade417
+只修 Windows 啟動、診斷與文件，製版程式及版本標題沿用 dev.7。Linux Xvfb 實測缺 pyembroidery 與 CLI 時兩個介面均可開啟，完整依賴下舊版 GUI、Studio 官方重算及打樣包、離線核對通過。見 reports/windows-launch.log。Windows cmd、3.12.10 實機、官方 Windows 安裝與 CLI 尚未驗證。未改使用者電腦。
+
+## 0.6.0-dev.8 ｜ studio-production 自 3742707
+Linux Tk 已實測兩個使用者自訂榻榻米預設關閉重開、同針法指定物件套用、拒絕錯誤針法與過期工作單。官方 3.3.0 DST 獨立回讀符合兩張單頁 A4 工作單，B 超設定並明示暫停生產。27 列 UI 實測，2 列僅後端，24 列未接。既有 GUI、量化、來源與合成影音回歸通過。保留 Windows 啟動腳本，Linux 缺後端時可開介面。Windows、實體列印、實繡、剪線、線材、EMB、AI 和真實 Bilibili 未驗。見 PRODUCTION.md 及 reports/production.log。
+
+## 0.6.0-dev.9 ｜ studio-svg 自 35caf01
+公制 SVG 限定子集轉可編輯物件，手動確認後依來源順序附加。Linux Tk、官方 3.3.0、雙色帆船拖點與重開、獨立回讀、打樣包、24 個拒絕案例及既有 GUI、量化、來源與合成影音回歸通過。53 列中 28 列 UI 實測、2 列僅後端、23 列未接。保留 Windows 啟動，Windows 實機、剪線、實繡、EMB、AI 與真實 Bilibili 未驗。詳見 SVG.md 與 reports/svg.log。
+
+## 0.6.0-dev.10 ｜ studio-workspace 自 033e604
+只改第一批 Studio 工作區，未變更引擎、檔案格式或 Windows 啟動腳本。Linux Tk 實測底圖、縮放平移、拖點復原、圖層選取、針法、預覽、直接匯出及既有 GUI 回歸。兩色帆船輸出 SVG 與 DST 各自等同 dev.9，獨立逐點回讀 267、44 針。見 WORKSPACE.md 和 reports/workspace.log。Windows 實機、高 DPI、原生對話框、印表機、機台剪線和實繡未驗。功能表維持原範圍。
+
+## dev.10 整合候選：並行分工
+參見 [執行樹](docs/EXECUTION.md)。合併候選包含單孔 SVG 匯入、孔邊稽核與來源群組成員檢視。原生 EMB 即日起列為獨立優先驗證，不以 53 項移植完成度阻擋。尚未合併到外部遠端。

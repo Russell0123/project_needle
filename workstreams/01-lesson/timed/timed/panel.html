@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf-8><title>NeedleLearn 定時音訊</title>
+<style>body{margin:8%;font:18px system-ui;background:#102939;color:white}button,input{padding:10px;margin:10px}pre{white-space:pre-wrap}</style>
+<h1>定時音訊 · 0.3.2</h1>
+<p id=target></p>
+台灣時間 UTC+8<input type=datetime-local step=1 id=when> 至第<input id=last type=number min=1 max=50>集
+<p>現在建立分頁音訊連線，分頁可能靜音。到時才由片首播放與錄音，每集寫入 WebM。待命時勿切換此頁內容或讓電腦休眠。關閉面板將中止。</p>
+<button id=choose disabled>選擇專用輸出資料夾</button>
+<p><label><input type=checkbox id=resume disabled>續跑（略過本次範圍內先前已寫入完成的前段，未完成集從頭錄）</label><span id=progress></span></p>
+<label><input id=yes type=checkbox>我有權錄製指定範圍，且同意本次分享所列分頁音訊</label>
+<p><button id=arm disabled>授權並待命</button><button id=stop>取消／停止</button></p><pre id=msg></pre>
+<script src=routes.js></script><script src=timer.js></script><script src=folder.js></script><script src=panel.js></script>

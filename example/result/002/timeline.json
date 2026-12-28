@@ -1,0 +1,74 @@
+[
+  {
+    "t": 0.0,
+    "frame": "frames/000000.000.png",
+    "why": [
+      "periodic"
+    ],
+    "audio_t": 0.0
+  },
+  {
+    "t": 1.3,
+    "frame": "frames/000001.300.png",
+    "why": [
+      "before"
+    ],
+    "audio_t": 1.3
+  },
+  {
+    "t": 1.4,
+    "frame": "frames/000001.400.png",
+    "why": [
+      "change"
+    ],
+    "audio_t": 1.4
+  },
+  {
+    "t": 1.6,
+    "frame": "frames/000001.600.png",
+    "why": [
+      "before"
+    ],
+    "audio_t": 1.6
+  },
+  {
+    "t": 1.7,
+    "frame": "frames/000001.700.png",
+    "why": [
+      "change"
+    ],
+    "audio_t": 1.7
+  },
+  {
+    "t": 2.0,
+    "frame": "frames/000002.000.png",
+    "why": [
+      "periodic"
+    ],
+    "audio_t": 2.0
+  },
+  {
+    "t": 2.5,
+    "frame": "frames/000002.500.png",
+    "why": [
+      "before"
+    ],
+    "audio_t": 2.5
+  },
+  {
+    "t": 2.6,
+    "frame": "frames/000002.600.png",
+    "why": [
+      "change"
+    ],
+    "audio_t": 2.6
+  },
+  {
+    "t": 4.0,
+    "frame": "frames/000004.000.png",
+    "why": [
+      "periodic"
+    ],
+    "audio_t": 4.0
+  }
+]

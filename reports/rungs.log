@@ -1,0 +1,91 @@
+dev.5 Linux Xvfb, Python 3.13.5 system Tk, pyembroidery 1.5.1, Ink/Stitch 3.3.0. Native file dialogs mocked.
++ /usr/bin/python3 rung_check.py --capture
+fixed [77, 567, 188, 51] 3.026549 7 {'interior_points': [], 'stitch_segments': [], 'jump_segments': [1]}
+wide [77, 567, 130, 51] 3.157531 7 {'interior_points': [], 'stitch_segments': [], 'jump_segments': [1]}
+tilted [77, 567, 188, 51] 3.324154 7 {'interior_points': [], 'stitch_segments': [], 'jump_segments': [1]}
+PASS identical SVG rails, other three full coordinate lists unchanged; changed satin coordinates 96
+auto [77, 567, 134, 51] 3.324154 7 {'interior_points': [], 'stitch_segments': [], 'jump_segments': [1]}
+PASS auto cycles 50 mm per cycle 0.619149
+offset [532] 3.0 2 {'interior_points': [], 'stitch_segments': [], 'jump_segments': []}
+PACK offset written
+crossing [565, 4] 12.0 3 {'interior_points': [572], 'stitch_segments': [403, 571, 572, 573], 'jump_segments': []}
+PASS corner chord 403 and both-outside chord 571
+PACK crossing 打包失敗  布章孔內有落針或針線切入孔角，停止打包。請核對參數。
+movement [565, 4, 2] 12.0 4 {'interior_points': [572], 'stitch_segments': [403, 571, 572, 573], 'jump_segments': [575]}
+PASS through-hole movement separate from penetrations
+PASS concave, edge, tangent; Tk closed
+PASS regenerated legacy before 布章孔內有落針或針線切入孔角，停止打包。請核對參數。
+PASS regenerated legacy after 填針色段超過專案設定，請檢查面針、底針及連接針後重算
++ /usr/bin/python3 route_check.py
+PASS straight 0.4 / 0.8 mm 210 110
+PASS auto spacing follows length and rejects invalid rungs / cycles
+PASS off-center diamonds and shared fill block [{'object': 1, 'polygon_mm': [[12, 11], [18, 18], [12, 25], [6, 18]], 'interior_points': [33, 42, 49, 58, 78, 87, 94, 103, 235, 244, 254, 261, 262, 268, 275, 282, 283, 288, 294, 315, 322, 375, 403, 409, 414, 415, 421, 429, 436, 443, 452, 462, 1101], 'stitch_segments': [33, 34, 42, 43, 49, 50, 58, 59, 78, 79, 87, 88, 94, 95, 103, 104, 113, 235, 236, 244, 245, 254, 255, 261, 262, 263, 268, 269, 275, 276, 282, 283, 284, 288, 289, 294, 295, 315, 316, 322, 323, 349, 375, 376, 403, 404, 409, 410, 414, 415, 416, 421, 422, 429, 430, 436, 437, 443, 444, 452, 453, 462, 463, 1101, 1102], 'jump_segments': [1098, 1099]}, {'object': 2, 'polygon_mm': [[34, 11], [40, 18], [34, 25], [28, 18]], 'interior_points': [560, 567, 574, 606, 607, 617, 624, 631, 642, 643, 782, 790, 812, 819, 825, 826, 833, 840, 847, 848, 856, 866, 875, 892, 901, 910, 918, 919, 926, 933, 939, 940, 946, 1053, 1062, 1083, 1103], 'stitch_segments': [560, 561, 567, 568, 574, 575, 606, 607, 608, 617, 618, 624, 625, 631, 632, 642, 643, 644, 655, 782, 783, 790, 791, 812, 813, 819, 820, 825, 826, 827, 833, 834, 840, 841, 847, 848, 849, 856, 857, 866, 867, 875, 876, 892, 893, 901, 902, 910, 911, 918, 919, 920, 926, 927, 933, 934, 939, 940, 941, 946, 947, 1053, 1054, 1062, 1063, 1083, 1084, 1103, 1104], 'jump_segments': []}]
+Earlier workflows (non-Tk Python 3.12.14, Chromium local fixtures)
++ /usr/bin/python3 sample_check.py
+PASS blocked 設計或原點不符，請以本版重算
+PASS blocked 設計或原點不符，請以本版重算
+PASS only fill coordinates changed from dev.2 after
+PASS Linux Tk one button, six ZIP entries, independent DST / pyembroidery, blank forms
++ /usr/bin/python3 badge_check.py
+PASS dev.1 v2 read and save
+PASS hole strict interior 0 points, boundary excluded
+PASS step pause resume end 181 1102
+PASS hole strict interior 0 points, boundary excluded
+PASS only fill changed, other three blocks identical, color order unchanged
++ /usr/bin/python3 thread_check.py
+PASS manual coordinates and alternating zigzag independently predicted
+PASS metadata only edit preserves every DST byte
+PASS separate start/end and manual both; coordinates, order, mapping, save/open
+PASS exact change and jump records including added routes
+PASS both exports match preview
+PASS conflicting adjacent same RGB blocked
++ /usr/bin/python3 studio_check.py
+PASS Tk reference, add four kinds, polygon/path drag, params, order, delete, undo, RGB, save/open
+PASS DST independent coordinates / order / preview bytes [402, 28, 57, 97]
+PASS changed stitches {'base': True} 402 536
+PASS changed stitches {'angle': 0} 402 391
+PASS changed stitches {'pitch': 0.8} 402 289
+PASS changed stitches {'center': False} 97 85
+PASS changed stitches {'spacing': 0.8} 97 77
+PASS changed stitches {'step': 3} 28 22
+PASS bean has more penetrations than plain
++ /usr/bin/python3 desktop_check.py
+PASS Tk canvas/list, fill, color, move, preview, undo, bounds, run, reopen, export x4
++ python pn03/test_quantization.py -v
+test_diagonals_respect_rounded_step_limit (__main__.QuantizationTest.test_diagonals_respect_rounded_step_limit) ... ok
+test_original_cli_golden_files (__main__.QuantizationTest.test_original_cli_golden_files) ... ok
+test_plan_enforces_step_for_diagonal_run (__main__.QuantizationTest.test_plan_enforces_step_for_diagonal_run) ... ok
+test_preserves_valid_subdivision (__main__.QuantizationTest.test_preserves_valid_subdivision) ... ok
+Ran 4 tests in 0.082s
+OK
++ python pn03/check_short.py
+DST grid [(0, 0), (1, 1), (2, 2), (3, 3), (4, 4)] max mm 0.1414213562373095
+PASS grid 49284
++ python pn03/check.py
+PASS: golden files, edit isolation, all stitch coordinates, order, holes rejected
++ python ink/check.py /tmp/inkstitch/bin/inkstitch
+PASS CLI + fixtures
++ python tests/sources_check.py
+PASS SRT = VTT, exact ms and UTF-8
+PASS combined media, text, link and restart
+PASS reversed timestamps and missing guide
+PASS 54 sources, 14164 s catalog, chapter card and EMB link
++ python tests/check.py example/capture
+/tmp/tmps1aw3vjh/browser/001 cue 1.3065625 dialog 1.5 field 2.7
+/tmp/tmps1aw3vjh/browser/002 cue 1.3065625 dialog 1.4 field 2.6
+PASS two recordings
+/tmp/tmps1aw3vjh/clean/001 cue 1.3000625 dialog 1.3 field 2.5
+PASS three inputs + offset
+PASS missing track + malformed + absent
+PASS restart exact files and unique SQL keys
++ python tests/browser.py
+PASS invalid URL
+PASS single
++ python tests/check.py output/browser
+/tmp/tmp1zwkox2q/browser/001 cue 1.3065625 dialog 1.4 field 2.6
+/tmp/tmp1zwkox2q/browser/002 cue 1.3065625 dialog 1.4 field 2.6
+PASS two recordings
+/tmp/tmp1zwkox2q/clean/001 cue 1.3000625 dialog 1.3 field 2.5
+PASS three inputs + offset
+PASS missing track + malformed + absent
+PASS restart exact files and unique SQL keys

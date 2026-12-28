@@ -1,0 +1,27 @@
+{
+  "id": 2,
+  "video": "PN-2.webm",
+  "source": "http://127.0.0.1:8765/?p=2",
+  "video_probe": {
+    "types": [
+      "audio",
+      "video"
+    ],
+    "duration": null,
+    "starts": [
+      "0.000000",
+      "0.031000"
+    ]
+  },
+  "audio_probe": {
+    "types": [
+      "audio",
+      "video"
+    ],
+    "duration": null,
+    "starts": [
+      "0.000000",
+      "0.031000"
+    ]
+  }
+}

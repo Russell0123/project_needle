@@ -1,0 +1,6 @@
+[
+ {"id":1,"video":"測試1.webm","subtitle":"events.srt","guide":"guide.txt","title":"合成音畫"},
+ {"id":2,"subtitle":"events.vtt","title":"合成字幕"},
+ {"id":3,"guide":"guide.txt","title":"合成文字"},
+ {"id":4,"source":"https://example.invalid/","title":"僅連結"}
+]

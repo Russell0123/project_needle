@@ -1,0 +1,5 @@
+PN03 before 50x50 mm #143a52 #f4a137 #168578 [81, 115, 62] 258
+Ink/Stitch before 50x50 mm #143a52 #f4a137 #168578 [93, 192, 71] 356
+PN03 after 50x50 mm #143a52 #f4a137 #168578 [81, 60, 62] 203
+Ink/Stitch after 50x50 mm #143a52 #f4a137 #168578 [93, 109, 71] 273
+PASS CLI + fixtures

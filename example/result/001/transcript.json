@@ -1,0 +1,5 @@
+{
+  "status": "skipped",
+  "reason": "faster-whisper backend unavailable",
+  "segments": []
+}

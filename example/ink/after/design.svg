@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkstitch="http://inkstitch.org/namespace" width="50mm" height="50mm" viewBox="0 0 50 50">
+  <metadata>
+    <inkstitch:inkstitch_svg_version>4</inkstitch:inkstitch_svg_version>
+  </metadata>
+  <path style="fill:none;stroke:#143A52;stroke-width:0.25;stroke-dasharray:1,1" inkstitch:stroke_method="running_stitch" inkstitch:running_stitch_length_mm="2.5" id="frame" d="M 0,0 L 50,0 L 50,50 L 0,50 L 0,0" />
+  <path style="stroke:none;fill:#F4A137" inkstitch:fill_method="tatami_fill" inkstitch:row_spacing_mm="1" inkstitch:max_stitch_length_mm="3" id="sun" d="M 30,7 H 41 V 18 H 30 Z" />
+  <path style="fill:none;stroke:#168578;stroke-width:0.25;stroke-dasharray:1,1" inkstitch:stroke_method="running_stitch" inkstitch:running_stitch_length_mm="2" id="ridge" d="M 4,39 L 18,14 L 28,31 L 34,24 L 46,39 L 4,39" />
+</svg>

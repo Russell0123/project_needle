@@ -1,0 +1,14 @@
+Interpreter: /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python 3.12.14
+Tk import OK
+Pillow 11.1.0
+pyembroidery 1.5.1
+Ink/Stitch CLI: /tmp/inkstitch/bin/inkstitch
+Desktop imports: OK
+Studio imports: OK
+Recompute dependencies: detected
+No GUI or CLI launched. Check versions against WINDOWS.md.
+/workspace/src/Needle-Studio-EMB-first/QA/ridge-l8lnc2mq
+PASS Studio open edit save reopen
+795 stitches
+PASS DST 795 penetrations [202, 533, 60] ['#cc425c', '#137e79', '#203957']
+PASS DST 795 penetrations [202, 533, 60] ['#cc425c', '#137e79', '#203957']

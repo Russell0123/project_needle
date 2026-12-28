@@ -1,0 +1,352 @@
+"""Needle Studio v2 mm documents and shared GUI / batch commands."""
+
+import machine
+import json, os, re, tempfile
+from studio_geometry import (
+    simple,
+    check_rungs,
+    spacing_mm,
+    area2,
+    check_geometry,
+    path as make_path,
+)
+from copy import deepcopy
+from pathlib import Path
+from xml.etree import ElementTree as ET
+from ink.export import export
+from thread_plan import validate_thread, write_sheet
+
+FILL_METHODS = {
+    "fill": "tatami_fill",
+    "contour": "contour_fill",
+    "circular": "circular_fill",
+}
+CLOSED = dict(fill="榻榻米", contour="輪廓", circular="圓形", ripple="Ripple")
+KINDS = {
+    "run": "平針",
+    "bean": "三次繡",
+    "satin": "平包針",
+    "fill": "填針",
+    "manual": "手動針點",
+    "zigzag": "Zigzag",
+    "contour": "輪廓填針",
+    "circular": "圓形填針",
+    "ripple": "Ripple",
+}
+# label, default, low, high, supported kinds, Ink/Stitch attribute
+FIELDS = {
+    "clockwise": ("順時針", True, None, None, ("contour",), "clockwise"),
+    "lines": ("波紋線數", 8, 2, 100, ("ripple",), "line_count"),
+    "width": ("寬度 mm", 2, 0.3, 8, ("zigzag",), None),
+    "peak": ("峰距 mm", 1.6, 0.2, 8, ("zigzag",), "zigzag_spacing_mm"),
+    "tie_in": ("起針鎖針", True, None, None, ("zigzag",), None),
+    "tie_out": ("退針鎖針", True, None, None, ("zigzag",), None),
+    "lock": ("首尾鎖針", False, None, None, ("manual",), None),
+    "step": (
+        "針距 mm",
+        2.5,
+        0.2,
+        8,
+        ("run", "bean", "circular", "ripple"),
+        "running_stitch_length_mm",
+    ),
+    "max": ("最大針長 mm", 3, 0.5, 8, ("fill", "contour"), "max_stitch_length_mm"),
+    "pitch": ("填針行距 mm", 0.45, 0.2, 5, tuple(FILL_METHODS), "row_spacing_mm"),
+    "angle": ("方向 °", 0, -180, 180, ("fill",), "angle"),
+    "base": ("填針底針", True, None, None, tuple(FILL_METHODS), "fill_underlay"),
+    "spacing": ("包針間距 mm", 0.4, 0.2, 3, ("satin",), "zigzag_spacing_mm"),
+    "center": ("中心底針", False, None, None, ("satin",), "center_walk_underlay"),
+}
+
+
+def defaults(kind):
+    return {k: v[1] for k, v in FIELDS.items() if kind in v[4]}
+
+
+def blank():
+    return dict(version=2, units="mm", reference="", objects=[])
+
+
+def check_params(k, params):
+    if not isinstance(params, dict) or params.keys() != defaults(k).keys():
+        raise ValueError("欄位與針法不符")
+    for name, v in params.items():
+        label, default, lo, hi, *_ = FIELDS[name]
+        if lo is None:
+            if type(v) != bool:
+                raise ValueError(label)
+        elif type(v) not in (int, float) or not lo <= v <= hi:
+            raise ValueError(f"{label} 需介於 {lo} 和 {hi}")
+        elif name == "lines" and int(v) != v:
+            raise ValueError("波紋線數請填整數")
+
+
+def validate(doc):
+    if (
+        doc["version"] != 2
+        or doc["units"] != "mm"
+        or not isinstance(doc["reference"], str)
+        or not isinstance(doc["objects"], list)
+    ):
+        raise ValueError("需要 Studio v2 mm 專案")
+    for o in doc["objects"]:
+        machine.validate_commands(o)
+        k, p = o["kind"], o["points"]
+        if k not in KINDS or not re.fullmatch("#[0-9a-fA-F]{6}", o["color"]):
+            raise ValueError("需有效針法與 #RRGGBB")
+        if len(p) < (3 if k in CLOSED else 2) or (
+            k == "satin" and (len(p) < 4 or len(p) % 2)
+        ):
+            raise ValueError(
+                "平包針每軌需相同點數且至少兩點，填針至少三點，其餘至少兩點"
+            )
+        if not all(0 <= x <= 50 and 0 <= y <= 50 for x, y in p) or any(
+            a == b for a, b in zip(p, p[1:])
+        ):
+            raise ValueError("座標超界或相鄰點重合")
+        if k in CLOSED:
+            if not simple(p[:-1] if p[0] == p[-1] else p):
+                raise ValueError("封閉輪廓不可自交、重複節點或退化")
+            if k == "ripple" and o.get("hole"):
+                raise ValueError("Ripple 使用單條封閉線，無法保留孔洞。請改用填針。")
+            for method, settings in o.get("saved_params", {}).items():
+                if method not in CLOSED or method == k:
+                    raise ValueError("填法歷史不符")
+                check_params(method, settings)
+        validate_thread(o.get("thread", {}))
+        if k == "manual" and o.get("smooth"):
+            raise ValueError("手動針點不能平滑")
+        check_geometry(o)
+        check_rungs(o)
+        check_params(k, o["params"])
+    return doc
+
+
+def execute(doc, op, **args):
+    d = deepcopy(doc)
+    a = d["objects"]
+    i = args.get("index", 0)
+    if op == "reference":
+        d["reference"] = args["path"]
+    elif op == "add":
+        k = args["kind"]
+        a.append(
+            dict(
+                kind=k,
+                color=args["color"],
+                points=args["points"],
+                params={**defaults(k), **args.get("params", {})},
+            )
+        )
+        if args.get("thread"):
+            a[-1]["thread"] = dict(args["thread"])
+    elif op == "method":
+        obj = a[i]
+        previous = obj["kind"]
+        target = args["kind"]
+        if previous not in CLOSED or target not in CLOSED:
+            raise ValueError("請選封閉物件")
+        if previous != target:
+            saved = obj.setdefault("saved_params", {})
+            saved[previous] = obj["params"]
+            initial = defaults(target)
+            initial.update(
+                {key: value for key, value in obj["params"].items() if key in initial}
+            )
+            obj["params"] = saved.pop(target, initial)
+            obj["kind"] = target
+    elif op == "set":
+        if "thread" in args:
+            validate_thread(args["thread"])
+            thread = {**a[i].get("thread", {}), **args["thread"]}
+            thread = {k: v for k, v in thread.items() if v}
+            if thread:
+                a[i]["thread"] = thread
+            else:
+                a[i].pop("thread", None)
+        a[i]["color"] = args.get("color", a[i]["color"])
+        a[i]["params"].update(args.get("params", {}))
+        if "cycles" in args:
+            if args["cycles"] is None:
+                a[i].pop("cycles", None)
+            else:
+                a[i]["cycles"] = args["cycles"]
+    elif op == "commands":
+        if args["settings"]:
+            a[i]["commands"] = deepcopy(args["settings"])
+        else:
+            a[i].pop("commands", None)
+    elif op == "reverse":
+        if a[i]["kind"] not in ("run", "bean"):
+            raise ValueError("限平針、三次繡")
+        a[i]["points"].reverse()
+    elif op == "rungs":
+        if args["lines"]:
+            a[i]["rungs"] = deepcopy(args["lines"])
+        else:
+            a[i].pop("rungs", None)
+    elif op == "smooth":
+        a[i]["smooth"] = args["enabled"]
+    elif op == "hole":
+        if args["points"]:
+            a[i]["hole"] = args["points"]
+        else:
+            a[i].pop("hole", None)
+    elif op == "node":
+        target = "hole" if args.get("hole") else "points"
+        a[i][target][args["node"]] = args["point"]
+    elif op == "delete":
+        a.pop(i)
+    elif op == "order":
+        if not 0 <= args["to"] < len(a):
+            raise ValueError("已在邊界")
+        a.insert(args["to"], a.pop(i))
+    else:
+        raise ValueError(op)
+    return validate(d)
+
+
+def svg(doc):
+    validate(doc)
+    if not doc["objects"]:
+        raise ValueError("請先建立物件")
+    root = ET.Element(
+        "svg",
+        {
+            "xmlns": "http://www.w3.org/2000/svg",
+            "xmlns:inkstitch": "http://inkstitch.org/namespace",
+            "width": "50mm",
+            "height": "50mm",
+            "viewBox": "0 0 50 50",
+        },
+    )
+    ET.SubElement(
+        ET.SubElement(root, "metadata"), "inkstitch:inkstitch_svg_version"
+    ).text = "4"
+    if any(o.get("hole") for o in doc["objects"]):
+        root.set("xmlns:xlink", "http://www.w3.org/1999/xlink")
+        ET.SubElement(ET.SubElement(root, "defs"), "symbol", id="inkstitch_origin")
+        ET.SubElement(
+            root,
+            "use",
+            {
+                "xlink:href": "#inkstitch_origin",
+                "x": "25",
+                "y": "25",
+                "id": "studio-origin",
+            },
+        )
+    for i, o in enumerate(doc["objects"]):
+        k, c, p = o["kind"], o["color"], o["points"]
+
+        smooth = o.get("smooth", False)
+        if k in CLOSED and p[-1] == p[0]:
+            p = p[:-1]
+        path = make_path(p, smooth)
+        style = f"fill:none;stroke:{c};stroke-width:0.25"
+        attr = {}
+        if k in FILL_METHODS:
+            style = f"fill:{c};stroke:none"
+            attr["fill_method"] = FILL_METHODS[k]
+            path += " Z"
+            if o.get("hole"):
+                h = o["hole"]
+                if area2(h) * area2(p) > 0:
+                    h = h[::-1]
+                path += " " + make_path(h) + " Z"
+                style += ";fill-rule:evenodd"
+        elif k == "satin":
+            attr["satin_column"] = "true"
+            n = len(p) // 2
+            path = make_path(p[:n], smooth) + " " + make_path(p[n:], smooth)
+            for line in o.get("rungs", []):
+                path += " " + make_path(line)
+        else:
+            style += ";stroke-dasharray:1,1"
+            attr["stroke_method"] = "running_stitch"
+            if k == "bean":
+                attr["bean_stitch_repeats"] = "1"
+        params = o["params"]
+        if k == "ripple":
+            path += " Z"
+            attr["stroke_method"] = "ripple_stitch"
+        if k == "manual":
+            attr["stroke_method"] = "manual_stitch"
+            attr["force_lock_stitches"] = str(params["lock"]).lower()
+            attr["ties"] = "0" if params["lock"] else "3"
+        if k == "zigzag":
+            attr["stroke_method"] = "zigzag_stitch"
+            attr["ties"] = str(
+                (0 if params["tie_in"] else 2) + (0 if params["tie_out"] else 1)
+            )
+            style = f"fill:none;stroke:{c};stroke-width:{params['width']}"
+        for n, v in params.items():
+            if n == "lines":
+                v = int(v)
+            if n == "spacing":
+                v = spacing_mm(o)
+            if FIELDS[n][-1]:
+                attr[FIELDS[n][-1]] = str(v).lower()
+        ET.SubElement(
+            root,
+            "path",
+            {"inkstitch:" + n: v for n, v in attr.items()},
+            id=f"piece{i}",
+            style=style,
+            d=path,
+        )
+    machine.attach(root, doc["objects"])
+    return ET.tostring(root, encoding="utf-8")
+
+
+def render(doc, folder, cli=None):
+    import pyembroidery as pe
+
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "design.svg"
+        source.write_bytes(svg(doc))
+        export(source, folder, cli or os.environ.get("INKSTITCH_CLI") or "inkstitch")
+    write_sheet(doc, folder)
+    from route_audit import audit
+
+    (folder / "audit.json").write_text(
+        json.dumps(audit(doc, folder), indent=2), encoding="utf8"
+    )
+    dst = pe.read_dst(str(folder / "design.dst"))
+    colors = re.findall(
+        r"#[0-9a-fA-F]{6}", (folder / "threads.txt").read_text(encoding="utf8")
+    )
+    parts = []
+    index = 0
+    segment = None
+    for x, y, cmd in dst.stitches:
+        if cmd == pe.STITCH:
+            if segment is None:
+                segment = []
+                parts.append((colors[index], segment))
+            segment.append((x / 10, y / 10))
+        else:
+            segment = None
+            if cmd == pe.COLOR_CHANGE:
+                index += 1
+    if not parts:
+        raise ValueError("DST 無落針")
+    return parts
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("project", type=Path)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--commands", type=Path)
+    parser.add_argument("--cli")
+    opt = parser.parse_args()
+    doc = validate(json.loads(opt.project.read_text(encoding="utf8")))
+    if opt.commands:
+        for cmd in json.loads(opt.commands.read_text(encoding="utf8")):
+            doc = execute(doc, **cmd)
+    parts = render(doc, opt.folder, opt.cli)
+    (opt.folder / "project.json").write_text(json.dumps(doc, indent=2), encoding="utf8")
+    print(sum(len(p) for _, p in parts), "stitches")

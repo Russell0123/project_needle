@@ -1,0 +1,6 @@
+cancel 中止：cancel []
+tab closed 中止：tab closed []
+disconnect 中止：授權或音訊已中斷 []
+interrupt 中止：cancel during episode 2 [['record', 1], ['play', 1], ['save', 4107, 1, 12578, True], ['record', 4209], ['play', 4209]]
+resume 寫入並回讀完成，請核對每集時長和音訊 [['record', 9], ['play', 9], ['save', 4076, 2, 12578, True]]
+run 寫入並回讀完成，請核對每集時長和音訊 [['record', 0], ['play', 0], ['save', 4074, 1, 12578, True], ['record', 4132], ['play', 4134], ['save', 8236, 2, 12571, True]]

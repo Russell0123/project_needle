@@ -1,0 +1,18 @@
+{
+  "id": 1,
+  "duration": 4.2,
+  "audio": [
+    0.0,
+    4.02
+  ],
+  "video": [
+    0,
+    4.2
+  ],
+  "gaps": [],
+  "review": "unreviewed",
+  "path": "001",
+  "asr": "skipped",
+  "ocr": "skipped",
+  "fingerprint": "775cfde65ca383990fed4ce12889cc5a50805f8ef39d01a161ecc2c37d43c2a1"
+}

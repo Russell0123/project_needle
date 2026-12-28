@@ -1,0 +1,4 @@
+3.12.14 pyembroidery 1.5.1
+before 50x50 mm [81, 115, 62] ['#143A52', '#F4A137', '#168578'] eb3c2c267bb92740619334da00b85ec4387726c5b5d8c929567098f85c927ecf
+after 50x50 mm [81, 60, 62] ['#143A52', '#F4A137', '#168578'] 6c2be8e8ec889c53c4b7593b1ae58396be51af14a48347b3bb2c1c5a449ca450
+PASS: golden files, edit isolation, all stitch coordinates, order, holes rejected

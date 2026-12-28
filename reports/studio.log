@@ -1,0 +1,57 @@
+Studio 0.6.0-dev.1 | Debian 13 x86_64 Xvfb | Tk system Python 3.13.5
+Pillow 11.1.0 / pyembroidery 1.5.1 / Ink/Stitch 3.3.0 official Linux x86_64
+Ink/Stitch tar.xz verified sha256 162bc16bfb80f18e2343050ab03ddb1c3b39c654fbc868a4a742a28d42ff1c79
+File dialogs mocked. Real Tk window. Independent bit decoder verifies all four blocks.
++ /usr/bin/python3 studio_check.py --capture
+PASS Tk reference, add four kinds, polygon/path drag, params, order, delete, undo, RGB, save/open
+PASS DST independent coordinates / order / preview bytes [402, 28, 57, 97]
+PASS changed stitches {'base': True} 402 536
+PASS changed stitches {'angle': 0} 402 391
+PASS changed stitches {'pitch': 0.8} 402 289
+PASS changed stitches {'center': False} 97 85
+PASS changed stitches {'spacing': 0.8} 97 77
+PASS changed stitches {'step': 3} 28 22
+PASS bean has more penetrations than plain
+Baseline regressions | Python 3.12.14 (desktop Tk 3.13.5) | local Chromium harness only
++ /usr/bin/python3 desktop_check.py
+PASS Tk canvas/list, fill, color, move, preview, undo, bounds, run, reopen, export x4
++ python pn03/test_quantization.py -v
+test_diagonals_respect_rounded_step_limit (__main__.QuantizationTest.test_diagonals_respect_rounded_step_limit) ... ok
+test_original_cli_golden_files (__main__.QuantizationTest.test_original_cli_golden_files) ... ok
+test_plan_enforces_step_for_diagonal_run (__main__.QuantizationTest.test_plan_enforces_step_for_diagonal_run) ... ok
+test_preserves_valid_subdivision (__main__.QuantizationTest.test_preserves_valid_subdivision) ... ok
+Ran 4 tests in 0.092s
+OK
++ python pn03/check_short.py
+DST grid [(0, 0), (1, 1), (2, 2), (3, 3), (4, 4)] max mm 0.1414213562373095
+PASS grid 49284
++ python pn03/check.py
+PASS: golden files, edit isolation, all stitch coordinates, order, holes rejected
++ python ink/check.py /tmp/inkstitch/bin/inkstitch
+PASS CLI + fixtures
++ python tests/sources_check.py
+PASS SRT = VTT, exact ms and UTF-8
+PASS combined media, text, link and restart
+PASS reversed timestamps and missing guide
+PASS 54 sources, 14164 s catalog, chapter card and EMB link
++ python tests/check.py example/capture
+/tmp/tmpw2dj_wnh/browser/001 cue 1.3065625 dialog 1.5 field 2.7
+/tmp/tmpw2dj_wnh/browser/002 cue 1.3065625 dialog 1.4 field 2.6
+PASS two recordings
+/tmp/tmpw2dj_wnh/clean/001 cue 1.3000625 dialog 1.3 field 2.5
+PASS three inputs + offset
+PASS missing track + malformed + absent
+PASS restart exact files and unique SQL keys
++ /usr/bin/python3 studio_core.py studio_demo.json output/studio6 --commands studio_commands.json
+638 stitches
++ python tests/browser.py
+PASS invalid URL
+PASS single
++ python tests/check.py output/browser
+/tmp/tmpuo4cosxw/browser/001 cue 1.3065625 dialog 1.4 field 2.6
+/tmp/tmpuo4cosxw/browser/002 cue 1.3065625 dialog 1.4 field 2.6
+PASS two recordings
+/tmp/tmpuo4cosxw/clean/001 cue 1.3000625 dialog 1.3 field 2.5
+PASS three inputs + offset
+PASS missing track + malformed + absent
+PASS restart exact files and unique SQL keys

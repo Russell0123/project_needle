@@ -1,0 +1,1 @@
+{"manifest_version":3,"name":"NeedleLearn","version":"0.1.0","permissions":["storage","scripting"],"host_permissions":["http://127.0.0.1/*","https://www.bilibili.com/video/*"],"action":{},"background":{"service_worker":"worker.js"}}

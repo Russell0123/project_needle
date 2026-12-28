@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="440" viewBox="0 0 980 440" font-family="sans-serif" font-size="16" fill="#18304a"><rect width="980" height="440" fill="#f6f8fa"/><text x="28" y="36" font-size="22" font-weight="bold">底色孔邊  /  3 處局部放大</text><text x="28" y="67" fill="#c54839">原針步 ┄┄</text><text x="170" y="67" fill="#007970">繞行 ━━</text><text x="340" y="67">灰色為孔內　·　單位 mm　·　各圖比例不同</text>
+<rect x="20" y="95" width="304" height="315" rx="12" fill="white"/><text x="34" y="121">#153 → #153 + #154</text>
+<rect x="32" y="151" width="218" height="194" fill="#dfe6ed"/>
+<line x1="75.9999999999996" y1="151.0" x2="250.0" y2="151.0" stroke="#007970" stroke-width="3"/>
+<line x1="250.0" y1="151.0" x2="250.0" y2="325.0000000000004" stroke="#007970" stroke-width="3"/>
+<line x1="75.9999999999996" y1="151.0" x2="250.0" y2="325.0000000000004" stroke="#c54839" stroke-dasharray="6 4" stroke-width="3"/>
+<circle cx="250" cy="151" r="5" fill="#007970"/><text x="35" y="386">新增落點　(30, 10)</text>
+<rect x="338" y="95" width="304" height="315" rx="12" fill="white"/><text x="352" y="121">#227 → #228 + #229</text>
+<rect x="526" y="134" width="104" height="164" fill="#dfe6ed"/>
+<line x1="536.9" y1="298.0" x2="526.0" y2="298.0" stroke="#007970" stroke-width="3"/>
+<line x1="526.0" y1="298.0" x2="340.70000000000005" y2="123.59999999999985" stroke="#007970" stroke-width="3"/>
+<line x1="536.9" y1="298.0" x2="340.70000000000005" y2="123.59999999999985" stroke="#c54839" stroke-dasharray="6 4" stroke-width="3"/>
+<circle cx="526" cy="298" r="5" fill="#007970"/><text x="353" y="386">新增落點　(12, 26)</text>
+<rect x="656" y="95" width="304" height="315" rx="12" fill="white"/><text x="670" y="121">#773 → #775 + #776</text>
+<rect x="668" y="151" width="218" height="194" fill="#dfe6ed"/>
+<line x1="886.0" y1="325.0000000000004" x2="886.0" y2="151.0" stroke="#007970" stroke-width="3"/>
+<line x1="886.0" y1="151.0" x2="770.0000000000005" y2="151.0" stroke="#007970" stroke-width="3"/>
+<line x1="886.0" y1="325.0000000000004" x2="770.0000000000005" y2="151.0" stroke="#c54839" stroke-dasharray="6 4" stroke-width="3"/>
+<circle cx="886" cy="151" r="5" fill="#007970"/><text x="671" y="386">新增落點　(30, 10)</text>
+</svg>
