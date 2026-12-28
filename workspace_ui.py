@@ -1,5 +1,6 @@
 """Studio view controls. All geometry stays in design millimetres."""
 
+import os
 import tkinter as tk
 from tkinter import ttk
 from PIL import ImageTk
@@ -10,12 +11,23 @@ TEAL = "#087b72"
 PAPER = "#dce5ec"
 
 
+def window_sizes(width, height, factor):
+    # Reserve room for borders, title bar and taskbar in device pixels.
+    initial = (min(round(1440 * factor), width - round(24 * factor)),
+               min(round(1040 * factor), height - round(76 * factor)))
+    minimum = (min(round(980 * factor), initial[0]),
+               min(round(620 * factor), initial[1]))
+    return initial, minimum
+
+
 class Workspace:
     def layout(self, family, kinds, closed):
-        self.geometry(
-            f"{min(1440, self.winfo_screenwidth() - 24)}x{min(1040, self.winfo_screenheight() - 76)}"
+        self.dpi_factor = self.winfo_pixels("1i") / 96 if os.name == "nt" else 1
+        initial, minimum = window_sizes(
+            self.winfo_screenwidth(), self.winfo_screenheight(), self.dpi_factor
         )
-        self.minsize(980, 620)
+        self.geometry("%dx%d" % initial)
+        self.minsize(*minimum)
         self.family = family
         self.zoom = 1
         self.dx = self.dy = 0
@@ -112,7 +124,7 @@ class Workspace:
         box = tk.Frame(side, bg="white")
         box.pack(fill="both", expand=True)
         area = self.inspector = tk.Canvas(
-            box, width=280, height=1, bg="white", highlightthickness=0
+            box, width=round(280 * self.dpi_factor), height=1, bg="white", highlightthickness=0
         )
         bar = ttk.Scrollbar(box, command=area.yview)
         area.configure(yscrollcommand=bar.set)
@@ -172,7 +184,7 @@ class Workspace:
         self.cx = self.c.winfo_width() / 2 + self.dx
         self.cy = self.c.winfo_height() / 2 + self.dy
         self.scale = (
-            max(1, (min(self.c.winfo_width(), self.c.winfo_height()) - 62) / 50)
+            max(1, (min(self.c.winfo_width(), self.c.winfo_height()) - 62 * self.dpi_factor) / 50)
             * self.zoom
         )
         for key, button in self.drawing_tools.items():
