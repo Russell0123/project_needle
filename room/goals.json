@@ -268,20 +268,20 @@
   "steps": [
    {
     "text": "修正第 37 集說法",
-    "done": false
+    "done": true
    },
    {
     "text": "4 題答案寫進卡片",
-    "done": false
+    "done": true
    },
    {
     "text": "清單標明 4/12 已查",
-    "done": false
+    "done": true
    }
   ],
   "tasks": [
    70
   ],
-  "at": "2026-12-29 02:33:09"
+  "at": "2026-12-29 02:34:16"
  }
 ]
