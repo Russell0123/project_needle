@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="50mm" height="50mm" viewBox="0 0 50 50">
+  <path id="piece0" fill="#E68B32" fill-rule="evenodd" stroke="none" d="M 40.0,13.0 L 39.71,14.85 L 38.85,16.53 L 37.53,17.85 L 35.85,18.71 L 34.0,19.0 L 32.15,18.71 L 30.47,17.85 L 29.15,16.53 L 28.29,14.85 L 28.0,13.0 L 28.29,11.15 L 29.15,9.47 L 30.47,8.15 L 32.15,7.29 L 34.0,7.0 L 35.85,7.29 L 37.53,8.15 L 38.85,9.47 L 39.71,11.15 Z" />
+  <path id="piece1" fill="#137E79" fill-rule="evenodd" stroke="none" d="M 5,32 L 17,13 L 25,25 L 29,21 L 44,32 Z" />
+  <path id="piece2" fill="none" stroke="#203957" stroke-width="0.25" d="M 6,37 L 14,35 L 24,38 L 35,35 L 44,37" />
+</svg>
