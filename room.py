@@ -65,7 +65,7 @@ def load_state():
 def save_state(**kw):
     with lock:
         state = {**load_state(), **kw}
-        state["crew"] = {k: {f: a[f] for f in ("name", "line", "thread", "cwd", "seen", "running", "briefed")} for k, a in crew.items()}
+        state["crew"] = {k: {f: a[f] for f in ("name", "line", "thread", "cwd", "seen", "running", "briefed", "fork")} for k, a in crew.items()}
         tmp = STATE.with_suffix(".tmp")
         tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), "utf-8")
         tmp.replace(STATE)
@@ -73,8 +73,8 @@ def save_state(**kw):
 
 # ---------- 成員 ----------
 
-def enlist(key, name, line="", thread=None, cwd=None, seen=None, running=None, briefed=False):
-    crew[key] = {"key": key, "name": name, "line": line, "thread": thread, "cwd": cwd, "running": running, "briefed": briefed,
+def enlist(key, name, line="", thread=None, cwd=None, seen=None, running=None, briefed=False, fork=False):
+    crew[key] = {"key": key, "name": name, "line": line, "thread": thread, "cwd": cwd, "running": running, "briefed": briefed, "fork": fork,
                  "seen": len(messages) if seen is None else seen, "jobs": queue.Queue(), "busy": False,
                  "activity": "", "since": 0, "proc": None, "stop": False}
     threading.Thread(target=agent_loop, args=(crew[key],), daemon=True).start()
@@ -88,7 +88,7 @@ def add_agent(name, line="", thread=None, cwd=None):
         raise ValueError("這個名稱已經有人用了")
     with lock:
         key = f"codex{1 + max([int(k[5:]) for k in crew if k[5:].isdigit()] or [0])}"
-        enlist(key, name, line, thread, cwd)
+        enlist(key, name, line, thread, cwd, fork=bool(thread))  # 桌面版可能正開著原會話，所以帶著記憶另開分支
     save_state()
     post("system", f"{name} 已加入" + (f"，負責 {line}" if line else ""))
     return key
@@ -212,7 +212,7 @@ def ask(agent, msg):
     out = DATA / f"{agent['key']}.tmp"
     out.unlink(missing_ok=True)
     thread = agent["thread"]
-    cmd = [needle.codex(), "exec"] + (["resume"] if thread else []) + ["--json", "--skip-git-repo-check", "-o", str(out)]
+    cmd = [needle.codex(), "exec"] + (["fork" if agent["fork"] else "resume"] if thread else []) + ["--json", "--skip-git-repo-check", "-o", str(out)]
     for item in conf:
         cmd += ["-c", item]
     cmd += ([thread] if thread else []) + ["-"]
@@ -235,7 +235,7 @@ def ask(agent, msg):
             continue
         item = event.get("item", {})
         if event.get("type") == "thread.started":
-            agent["thread"] = event["thread_id"]
+            agent.update(thread=event["thread_id"], fork=False)
             save_state()
         elif item.get("type") == "command_execution" and event["type"] == "item.started":
             agent["activity"] = scrub(item.get("command", "").split("-Command", 1)[-1].strip(" \"'"))[:140]
@@ -474,7 +474,7 @@ def serve():
     claude["seen"] = load_state().get("claude", len(messages))
     saved = load_state().get("crew") or {"gpt": {"name": "GPT"}}
     for key, a in saved.items():
-        enlist(key, a["name"], a.get("line", ""), a.get("thread"), a.get("cwd"), a.get("seen"), briefed=a.get("briefed", False))
+        enlist(key, a["name"], a.get("line", ""), a.get("thread"), a.get("cwd"), a.get("seen"), briefed=a.get("briefed", False), fork=a.get("fork", False))
         if a.get("running"):
             post("system", f"中控台上次關閉時 {a['name']} 還在做 #{a['running']}，那一輪已中斷", ["claude"])
         for m in messages:
