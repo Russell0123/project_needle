@@ -1,4 +1,6 @@
 import os, json, shutil, tempfile
+import re
+from time import monotonic
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from datetime import datetime
@@ -58,6 +60,8 @@ class Studio(Workspace, tk.Tk):
         self.history = []
         self.future = []
         self.restoring = False
+        self.edit_group = None
+        self.stale = False
         self.mode = self.drag = self.parts = self.cache = self.photo = None
         self.draft = []
         self.index = -1
@@ -209,7 +213,7 @@ class Studio(Workspace, tk.Tk):
         return answer[0]
 
     def close(self):
-        if not self.busy and self.discard():
+        if not self.busy and self.apply() and self.discard():
             self.stop()
             self.pool.shutdown()
             self.temp.cleanup()
@@ -222,11 +226,13 @@ class Studio(Workspace, tk.Tk):
         self.mode = self.parts = self.drag = None
         self.draft = []
         self.draw()
-        self.tell("選物件後可拖曳白色節點，修改欄位後按套用。")
+        self.tell("選物件後可拖曳白色節點，參數按 Enter 或離開欄位確認。")
 
     def update_doc(self, doc, i):
         self.warning.pack_forget()
         self.folder_button.pack_forget()
+        self.edit_group = None
+        self.stale = (self.stale or bool(self.cache)) and doc != self.saved
         self.doc = doc
         self.index = min(i, len(doc["objects"]) - 1)
         self.cache = self.parts = self.drag = self.mode = None
@@ -243,7 +249,7 @@ class Studio(Workspace, tk.Tk):
             self.future.clear()
             self.history.append((self.doc, self.index))
             self.update_doc(d, self.index if select is None else select)
-            self.tell("已變更，請重算預覽。")
+            self.tell("已變更。可預覽，或直接匯出。")
         return True
 
     def snapshot(self):
@@ -321,7 +327,7 @@ class Studio(Workspace, tk.Tk):
         from svg_import import parse
 
         if self.busy or self.mode or self.pending():
-            self.tell("請先完成編輯並套用變更")
+            self.tell("請先完成編輯並確認變更")
             return
         path = filedialog.askopenfilename(filetypes=[("SVG", "*.svg")])
         if not path:
@@ -394,6 +400,7 @@ class Studio(Workspace, tk.Tk):
                 pass
             self.tell(f"沒有存成，原檔未變。{e}")
             return False
+        self.edit_group = None
         self.path, self.saved = path, self.doc
         self.update_state()
         self.tell(f"已儲存 {path}")
@@ -411,6 +418,7 @@ class Studio(Workspace, tk.Tk):
         self.reset()
         self.panning = False
         self.mode = k
+        self.edit_group = None
         self.draw()
         if k == "fill":
             self.tell("逐點畫封閉輪廓，按完成後在右欄選填針、輪廓、圓形或波紋。")
@@ -435,7 +443,7 @@ class Studio(Workspace, tk.Tk):
         if not self.ready():
             return
         if self.change("method", kind=target):
-            self.tell(f"已選 {CLOSED[target]}。設定會分別保留，請重算預覽。")
+            self.tell(f"已選 {CLOSED[target]}。設定會分別保留，可預覽或直接匯出。")
 
     def smooth(self):
         if self.index < 0 or not self.ready():
@@ -484,30 +492,78 @@ class Studio(Workspace, tk.Tk):
             self.change("delete")
 
     def pick(self, e):
-        selection = self.rows.curselection()
-        if selection:
-            i = selection[0]
-            if self.ready():
-                self.parts = None
-                self.index = i
-                self.refresh()
-            else:
-                self.highlight()
+        selection = self.rows.selection()
+        if not selection:
+            return
+        item = selection[0]
+        if item.startswith("group"):
+            self.jump_layer(int(item[5:]))
+        elif int(item) != self.index and int(item) in self.layer_members:
+            self.jump_layer_member(self.layer_members.index(int(item)))
+        elif int(item) != self.index:
+            self.select_layer_object(int(item))
+        self.highlight()
 
     def highlight(self):
-        self.rows.selection_clear(0, "end")
         if self.index >= 0:
-            self.rows.selection_set(self.index)
-            self.rows.see(self.index)
+            item = str(self.index)
+            if self.rows.selection() != (item,):
+                self.rows.selection_set(item)
+            self.rows.focus(item)
+            self.rows.see(item)
+
+    def row_data(self, i):
+        obj = self.doc["objects"][i]
+        color = obj["color"]
+        size = round(14 * self.dpi_factor)
+        chip = tk.PhotoImage(master=self, width=size, height=size)
+        chip.put(NAVY, to=(0, 0, size, size))
+        chip.put(color, to=(1, 1, size-1, size-1))
+        self.chips[i] = chip
+        name = obj.get("svg_id") or obj.get("name") or f"物件 {i+1}"
+        if obj.get("svg_layer"):
+            name = f"{obj['svg_layer']} / {name}"
+        needle = obj.get("thread", {}).get("needle", "—")
+        details = "、".join(f"{FIELDS[k][0]} {('開' if v else '關') if isinstance(v, bool) else v}"
+                           for k, v in obj["params"].items())
+        text = f"{i+1:02}  {KINDS[obj['kind']]} · {name}  {color}  針 {needle}  {details}"
+        return dict(text=text, image=chip)
+
+    def populate_rows(self):
+        self.layers()
+        self.rows.delete(*self.rows.get_children())
+        self.chips = {}
+        grouped = any(o.get("svg_layer") for o in self.doc["objects"])
+        for n, members in enumerate(self.layer_groups):
+            parent = ""
+            if grouped:
+                parent = self.rows.insert("", "end", iid=f"group{n}", open=True,
+                    text=f"{self.layer_names[n]} · {len(members)} 件", tags=("group",))
+            for i in members:
+                self.rows.insert(parent, "end", iid=str(i), **self.row_data(i))
+        self.highlight()
 
     def show_warning(self, report):
         self.warning.pack_forget()
-        for item in report["fill_limits"]:
-            if item["status"] == "over":
-                self.warning.config(text=limit_warning(item),
-                                    command=lambda i=item["object"]-1: self.select_layer_object(i))
-                self.warning.pack(side="left", before=self.status)
-                break
+        items = [x for x in report["fill_limits"] if x["status"] == "over"]
+        if not items:
+            return
+        pos = 0
+
+        def jump():
+            nonlocal pos
+            if not self.ready() or not self.cache:
+                return
+            self.select_layer_object(items[pos]["object"] - 1)
+            if len(items) > 1:
+                self.tell(limit_warning(items[pos]))
+                pos = (pos + 1) % len(items)
+                self.warning.config(text=f"{len(items)} 件超過設定，下一件：第 {items[pos]['object']} 件")
+
+        label = (limit_warning(items[0]) if len(items) == 1 else
+                 f"{len(items)} 件超過設定，先看第 {items[0]['object']} 件")
+        self.warning.config(text=label, command=jump)
+        self.warning.pack(side="left", before=self.status)
 
     def show_audit(self):
         if not self.ready():
@@ -596,18 +652,10 @@ class Studio(Workspace, tk.Tk):
             self.tell("拖曳藍色端點調整方向。每條線需穿越雙軌各一次，白點只改輪廓。")
 
     def refresh(self):
-        self.rows.delete(0, "end")
-        for i, o in enumerate(self.doc["objects"]):
-            self.rows.insert(
-                "end",
-                (
-                    f"{i + 1:02} {str(o.get('svg_layer') or o.get('svg_id'))[:10]} · {KINDS[o['kind']]} {o['color']} 針 {o.get('thread', {}).get('needle', '—')}"
-                    if o.get("svg_layer") or o.get("svg_id")
-                    else f" {i + 1:02}   {KINDS[o['kind']]}   {o['color']}   針 {o.get('thread', {}).get('needle', '—')}"
-                ),
-            )
-            self.rows.itemconfig(i, fg=NAVY)
-        self.highlight()
+        self.edit_group = None
+        self.populate_rows()
+        self.entries = {}
+        self.errors = {}
         for w in self.panel.winfo_children():
             w.destroy()
         self.vars = {}
@@ -653,6 +701,7 @@ class Studio(Workspace, tk.Tk):
                         ).pack(side="left")
                     entry = tk.Entry(row, textvariable=v, width=14)
                     entry.pack(side="right")
+                    self.watch_field(key, entry)
                     if key == "spacing":
                         self.fixed = entry
                 self.vars[key] = v
@@ -668,6 +717,7 @@ class Studio(Workspace, tk.Tk):
                 mode.pack(fill="x")
                 target = tk.Entry(mode, width=7, textvariable=cycles)
                 target.pack(side="right")
+                self.watch_field("cycles", target)
 
                 def switch():
                     self.fixed.config(state="disabled" if auto.get() else "normal")
@@ -682,14 +732,9 @@ class Studio(Workspace, tk.Tk):
                 )
                 self.toggles["auto"].pack(side="left")
                 switch()
-                effective = spacing_mm(obj)
-                tk.Label(
-                    self.panel,
-                    text=f"套用間距 {effective:.3f} mm    ·    固定值小較密\n急彎內側查堆針，非切邊或包邊規格。",
-                    bg="white",
-                    fg=GREEN,
-                    justify="left",
-                ).pack(anchor="w", pady=3)
+                self.spacing_note = tk.Label(self.panel, bg="white", fg=GREEN, justify="left")
+                self.spacing_note.pack(anchor="w", pady=3)
+                self.show_spacing(obj)
             else:
                 tip = {
                     "contour": "由內向外沿輪廓填繡。急角與內孔請重算檢查。",
@@ -709,21 +754,23 @@ class Studio(Workspace, tk.Tk):
                 ).pack(anchor="w", pady=4)
             actions = tk.Frame(self.panel, bg="white")
             actions.pack(anchor="w")
-            self.button(actions, "套用", self.apply)
+
             if obj["kind"] == "satin":
                 self.button(
                     actions,
                     "移除方向線" if obj.get("rungs") else "建立方向線",
                     self.toggle_rungs,
                 )
-        self.layers()
+        self.inspector.yview_moveto(0)
         self.params_title.config(
             text="針法參數"
             + ("    /    " + KINDS[obj["kind"]] if self.index >= 0 else "")
         )
         self.initial = self.values()
-        for var in self.vars.values():
-            var.trace_add("write", self.update_state)
+        if self.index >= 0:
+            self.paint_color()
+        for key, var in self.vars.items():
+            var.trace_add("write", lambda *args, k=key: self.field_changed(k, *args))
         self.draw()
 
     def values(self):
@@ -737,23 +784,100 @@ class Studio(Workspace, tk.Tk):
         if color:
             self.vars["color"].set(color)
 
-    def apply(self):
-        if not self.pending():
+    def show_spacing(self, obj):
+        self.spacing_note.config(text=f"套用間距 {spacing_mm(obj):.3f} mm    ·    固定值小較密\n"
+                                      "急彎內側查堆針，非切邊或包邊規格。")
+
+    def watch_field(self, key, entry):
+        self.entries[key] = entry
+        self.errors[key] = tk.Label(self.panel, fg="#932222", bg="white",
+                                    anchor="w", justify="left", wraplength=260)
+        entry.bind("<FocusOut>", lambda e: self.apply() if entry.winfo_exists() else None)
+
+    def paint_color(self):
+        color = self.doc["objects"][self.index]["color"]
+        rgb = [v/65535 for v in self.winfo_rgb(color)]
+        linear = [v/12.92 if v <= .04045 else ((v+.055)/1.055)**2.4 for v in rgb]
+        light = sum(v*w for v, w in zip(linear, (.2126, .7152, .0722)))
+        self.buttons["設計色"].config(bg=color, fg="black" if light > .179 else "white",
+                                       relief="solid", bd=1)
+
+    def field_changed(self, key, *args):
+        if self.restoring:
+            return
+        if key in self.errors:
+            self.errors[key].pack_forget()
+            self.entries[key].config(bg="white")
+        self.update_state(*args)
+        if isinstance(self.vars[key], tk.BooleanVar) or (
+            key == "color" and re.fullmatch("#[0-9a-fA-F]{6}", self.vars[key].get())
+        ):
+            self.apply(quiet=True)
+
+    def apply(self, quiet=False):
+        values = self.values()
+        changed = [k for k, value in values.items() if value != self.initial[k]]
+        if not changed:
             return True
-        fields = self.values()
+        key = changed[0]
+        fields = values.copy()
         color = fields.pop("color")
         thread = {k: fields.pop(k).strip() for k in LABELS}
         extra = {}
         try:
+            if not re.fullmatch("#[0-9a-fA-F]{6}", color):
+                key = "color"
+                raise ValueError("請輸入 # 及六位十六進位色碼")
             if "auto" in fields:
+                key = "cycles"
                 auto = fields.pop("auto")
                 count = fields.pop("cycles")
                 extra["cycles"] = int(count) if auto else None
-            params = {k: v if type(v) == bool else float(v) for k, v in fields.items()}
-        except ValueError:
-            self.tell("請輸入數值")
+            params = {}
+            for key, value in fields.items():
+                params[key] = value if type(value) == bool else float(value)
+            key = changed[0]
+            doc = execute(self.doc, "set", index=self.index, color=color,
+                          params=params, thread=thread, **extra)
+        except ValueError as exc:
+            if quiet:
+                return False
+            message = str(exc)
+            if message.startswith(("could not convert", "invalid literal")):
+                message = "請輸入整數" if key == "cycles" else "請輸入有效數值"
+            for k in changed:
+                if k in FIELDS and message.startswith(FIELDS[k][0]):
+                    key = k
+            if key in self.entries:
+                entry = self.entries[key]
+                entry.config(bg="#ffe4e4")
+                error = self.errors[key]
+                error.config(text=message)
+                error.pack(after=entry.master, fill="x")
+            self.tell(message)
             return False
-        return self.change("set", color=color, params=params, thread=thread, **extra)
+        self.initial = values
+        if doc != self.doc:
+            group = (self.index, tuple(changed))
+            now = monotonic()
+            if not self.edit_group or self.edit_group[0] != group or now-self.edit_group[1] > 1:
+                self.history.append((self.doc, self.index))
+            self.edit_group = (group, now)
+            self.future.clear()
+            self.doc = doc
+            self.cache = self.parts = None
+            self.warning.pack_forget()
+            self.folder_button.pack_forget()
+            self.stale = True
+            self.paint_color()
+            self.layers()
+            self.rows.item(str(self.index), **self.row_data(self.index))
+            if doc["objects"][self.index]["kind"] == "satin":
+                self.show_spacing(doc["objects"][self.index])
+            self.draw()
+            self.tell("預覽已過期。可預覽，或直接匯出。")
+        self.update_state()
+        return True
 
     def press(self, e):
         self.c.focus_set()
@@ -864,6 +988,7 @@ class Studio(Workspace, tk.Tk):
     def draw(self, ghost=None):
         c = self.c
         c.delete("all")
+        self.drawing_panel()
         self.navigation()
         if not self.doc["objects"] and not self.mode and not self.photo:
             c.create_window(c.winfo_width()/2, c.winfo_height()/2, window=self.welcome)
@@ -1055,6 +1180,7 @@ class Studio(Workspace, tk.Tk):
                 if self.doc != doc or self.mode or self.pending():
                     self.tell("設計已變更，請重新計算")
                     return
+                self.stale = False
                 self.parts, self.cache = parts, folder
                 self.stitch_center = center or (25, 25)
                 self.draw()

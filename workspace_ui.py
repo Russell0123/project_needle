@@ -18,7 +18,7 @@ HINTS = {
     "匯出 ▾": "打樣包、工作單  Alt+X", "適合視窗": "重設縮放與位置  Ctrl+0",
     "播放": "播放或暫停針路  空白鍵", "刪除": "刪除選取物件  Delete",
     "完成": "完成繪製  Enter", "取消": "取消繪製，可復原  Esc",
-    "套用": "套用欄位變更  Enter", "底圖": "載入描圖參考圖片",
+    "底圖": "載入描圖參考圖片",
     "＋": "放大畫布", "－": "縮小畫布", "匯入 SVG": "附加向量物件",
     "選取": "點選物件或拖曳節點", "平移": "拖曳移動畫布，也可按住滑鼠中鍵",
     "上移": "提前繡製選取物件", "下移": "延後繡製選取物件",
@@ -102,7 +102,7 @@ class Workspace:
         self.state_label = tk.Label(header, bg=RAIL, fg="#ffe0a4")
         self.state_label.pack(side="right", padx=10)
 
-        side = tk.Frame(self, bg="white", padx=12, pady=8)
+        side = self.side = tk.Frame(self, bg="white", padx=12, pady=8)
         side.pack(side="right", fill="y")
 
         def heading(text):
@@ -112,15 +112,8 @@ class Workspace:
             label.pack(anchor="w", pady=4)
             return label
 
-        heading("圖層與物件    /    繡製順序")
-        self.layer = ttk.Combobox(side, state="readonly", width=30)
-        self.layer.pack(fill="x", pady=3)
-        self.layer.bind("<<ComboboxSelected>>", self.jump_layer)
-        self.layer_summary = tk.Label(side, bg="white", fg=RAIL, anchor="w")
-        self.layer_summary.pack(fill="x")
-        self.layer_member = ttk.Combobox(side, state="readonly", width=30)
-        self.layer_member.pack(fill="x", pady=(0, 3))
-        self.layer_member.bind("<<ComboboxSelected>>", self.jump_layer_member)
+        heading("物件    /    繡製順序")
+        self.kinds = kinds
         self.ref_toggle = tk.Checkbutton(
             side,
             text="顯示參考底圖",
@@ -131,25 +124,24 @@ class Workspace:
         )
         self.ref_toggle.pack(anchor="w")
         listing = tk.Frame(side)
-        listing.pack(fill="x", pady=4)
-        self.rows = tk.Listbox(
-            listing,
-            width=32,
-            height=5,
-            relief="flat",
-            bg="#f0f4f7",
-            selectbackground=SELECTED,
-            selectforeground=DARK,
-            selectborderwidth=1,
-            exportselection=False,
-            activestyle="none",
-            highlightthickness=0,
-        )
+        listing.pack(fill="both", expand=True, pady=4)
+        style = ttk.Style(self)
+        style.configure("Objects.Treeview", foreground=DARK, font=(family, 10),
+                        rowheight=round(25 * self.dpi_factor))
+        style.map("Objects.Treeview", foreground=[("selected", DARK)],
+                  background=[("selected", SELECTED)])
+        self.rows = ttk.Treeview(listing, show="tree", height=4,
+                                 selectmode="browse", style="Objects.Treeview")
+        self.rows.column("#0", width=round(302 * self.dpi_factor), minwidth=1)
+        self.rows.tag_configure("group", foreground=DARK, background=PAPER)
         scroll = ttk.Scrollbar(listing, command=self.rows.yview)
         scroll.pack(side="right", fill="y")
         self.rows.config(yscrollcommand=scroll.set)
-        self.rows.pack(fill="x", expand=True)
-        self.rows.bind("<<ListboxSelect>>", self.pick)
+        self.rows.pack(fill="both", expand=True)
+        self.rows.bind("<<TreeviewSelect>>", self.pick)
+        self.rows.bind("<Motion>", self.row_hint)
+        self.rows.bind("<Leave>", lambda e: self.tip.place_forget())
+        self.rows.bind("<ButtonPress>", lambda e: self.tip.place_forget())
         actions = tk.Frame(side, bg="white")
         actions.pack(pady=3)
         for label, delta in [("上移", -1), ("下移", 1), ("刪除", 0)]:
@@ -176,6 +168,18 @@ class Workspace:
             "<Configure>", lambda e: area.configure(scrollregion=area.bbox("all"))
         )
         area.bind("<Configure>", lambda e: area.itemconfigure(win, width=e.width))
+        self.guide = tk.Frame(side, bg="white")
+        self.instructions = tk.Label(self.guide, bg="white", fg=DARK, justify="left",
+                                     wraplength=round(265*self.dpi_factor))
+        self.instructions.pack(anchor="w", pady=12)
+        for label, fn in [("完成", self.finish), ("取消", self.reset)]:
+            b = tk.Button(self.guide, text=label, command=fn, bg=PAPER, fg=DARK,
+                          disabledforeground="#485562")
+            b.pack(side="left", anchor="n", padx=3)
+            self.hint(b, label)
+            if label == "完成":
+                self.guide_finish = b
+        self.side_items = [(w, w.pack_info()) for w in side.pack_slaves()]
         for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             self.bind(event, self.wheel)
         rail = self.rail = tk.Frame(self, bg=DARK, padx=5)
@@ -191,7 +195,7 @@ class Workspace:
                 self.drawing_tools[k] = "＋" + label
                 self.button(rail, "＋" + label, lambda key=k: self.start(key), DARK)
                 self.last_tool = self.buttons["＋" + label]
-        self.button(rail, "完成", self.finish, RAIL)
+        self.button(rail, "完成", self.finish, self.buttons["匯出 DST"].base_bg)
         self.button(rail, "取消", self.reset, RAIL)
         group("編輯")
         self.button(rail, "曲線／折線", self.smooth, DARK)
@@ -239,6 +243,38 @@ class Workspace:
             relief="solid" if selected else "flat", bd=1,
         )
 
+    def row_hint(self, event):
+        item = self.rows.identify_row(event.y)
+        if not item or not item.isdecimal():
+            self.tip.place_forget()
+            return
+        self.tip.config(text=self.rows.item(item, "text"))
+        y = event.y_root - self.winfo_rooty()
+        self.tip.place(x=max(0, self.winfo_width()-self.tip.winfo_reqwidth()-10),
+                       y=y-self.tip.winfo_reqheight()-8)
+        self.tip.lift()
+
+    def drawing_panel(self):
+        if self.mode and not self.guide.winfo_manager():
+            self.side.configure(width=self.side.winfo_reqwidth())
+            self.side.pack_propagate(False)
+            for widget, _ in self.side_items:
+                widget.pack_forget()
+            instructions = {
+                "hole": "在填針區內點至少三點，完成後取代原孔洞。",
+                "fill": "沿外框點至少三點，完成後自動封閉。",
+                "satin": "先畫第一軌，再同向畫第二軌，兩軌點數要相同。",
+                "zigzag": "沿鋸齒中心線點至少兩點，再按完成。",
+            }
+            self.instructions.config(text=instructions.get(
+                self.mode, f"依序點選{self.kinds.get(self.mode, '')}的節點，再按完成。"))
+            self.guide.pack(fill="x")
+        elif not self.mode and self.guide.winfo_manager():
+            self.guide.pack_forget()
+            for widget, options in self.side_items:
+                widget.pack(**options)
+            self.side.pack_propagate(True)
+
     def navigation(self):
         self.cx = self.c.winfo_width() / 2 + self.dx
         self.cy = self.c.winfo_height() / 2 + self.dy
@@ -265,7 +301,8 @@ class Workspace:
         count = len(self.history) + len(self.draft) + int(self.pending())
         if args and not self.restoring:
             self.future.clear()
-        self.state_label.config(text="未儲存" if dirty else "已儲存")
+        self.state_label.config(text=("未儲存" if dirty else "已儲存") +
+                                (" · 預覽已過期" if self.stale else ""))
         objects = self.doc["objects"]
         idle = not self.busy and not self.mode
         selected = idle and 0 <= self.index < len(objects)
@@ -277,6 +314,7 @@ class Workspace:
         enough = n >= (3 if self.mode in ("fill", "hole") else 2)
         if self.mode == "satin":
             enough = n >= 4 and n % 2 == 0
+        self.guide_finish.config(state="normal" if drawing and enough else "disabled")
         states = {
             "重做": bool(self.future) and not self.busy,
             "復原": count and not self.busy, "完成": drawing and enough, "取消": drawing,
@@ -295,9 +333,12 @@ class Workspace:
                 states[label] = idle
         for label, enabled in states.items():
             b = self.buttons[label]
+            light = b.master["bg"] == "white" or b.base_bg == SELECTED
+            muted = SELECTED if b.base_bg == SELECTED else "#e1e5e9"
             b.config(state="normal" if enabled else "disabled",
-                     bg=b.base_bg if enabled or b.base_bg == SELECTED else "#e1e5e9",
-                     disabledforeground="#485562", cursor="hand2" if enabled else "arrow")
+                     bg=b.base_bg if enabled else (muted if light else b.master["bg"]),
+                     disabledforeground="#485562" if light else "#a4b5c3",
+                     cursor="hand2" if enabled else "arrow")
         for label in ("完成", "取消"):
             b = self.buttons[label]
             if self.mode and not b.winfo_manager():
@@ -312,48 +353,27 @@ class Workspace:
         for index, obj in enumerate(objects):
             groups.setdefault(obj.get("svg_layer") or None, []).append(index)
         self.layer_groups = list(groups.values())
-        self.layer.config(
-            values=[
-                f"{group_no:02} · {name if name is not None else '手繪／未分層'}"
-                for group_no, name in enumerate(groups, 1)
-            ]
-        )
-        group_index = next(
-            (i for i, members in enumerate(self.layer_groups) if self.index in members),
-            None,
-        )
-        self.layer_members = (
-            [] if group_index is None else self.layer_groups[group_index]
-        )
-        if group_index is None:
-            self.layer.set("尚未選取物件" if objects else "尚無物件")
-        else:
-            self.layer.current(group_index)
-        self.layer_summary.config(text=f"本層物件：{len(self.layer_members)}")
-        self.layer_member.config(
-            values=[
-                f"{i + 1:02} · {objects[i].get('svg_id') or '未命名'} · {objects[i]['color']}"
-                for i in self.layer_members
-            ],
-            state="readonly" if self.layer_members else "disabled",
-        )
-        if self.layer_members:
-            self.layer_member.current(self.layer_members.index(self.index))
-        else:
-            self.layer_member.set("")
-        self.inspector.yview_moveto(0)
+        self.layer_names = [
+            f"{n:02} · {name or '手繪／未分層'}" for n, name in enumerate(groups, 1)
+        ]
+        self.group_index = next((n for n, members in enumerate(self.layer_groups)
+                                 if self.index in members), None)
+        self.layer_members = [] if self.group_index is None else self.layer_groups[self.group_index]
+        self.member_state = "normal" if self.layer_members else "disabled"
+        self.member_labels = [
+            f"{i+1:02} · {objects[i].get('svg_id') or '未命名'} · {objects[i]['color']}"
+            for i in self.layer_members
+        ]
+        self.layer_summary = f"本層物件：{len(self.layer_members)}"
+        self.layer_title = (self.layer_names[self.group_index] if self.layer_members else
+                            "尚未選取物件" if objects else "尚無物件")
 
-    def jump_layer(self, e):
-        row = self.layer.current()
-        target = (
-            self.layer_groups[row][0] if 0 <= row < len(self.layer_groups) else None
-        )
-        self.select_layer_object(target)
+    def jump_layer(self, row):
+        self.select_layer_object(self.layer_groups[row][0])
 
-    def jump_layer_member(self, e):
-        row = self.layer_member.current()
-        target = self.layer_members[row] if 0 <= row < len(self.layer_members) else None
-        self.select_layer_object(target)
+    def jump_layer_member(self, row):
+        if self.member_state == "normal":
+            self.select_layer_object(self.layer_members[row])
 
     def select_layer_object(self, target):
         if target is not None and self.ready():

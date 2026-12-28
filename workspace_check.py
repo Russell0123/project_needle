@@ -117,8 +117,7 @@ with tempfile.TemporaryDirectory() as tmp:
     ):
         click("開啟")
     for idx in (1, 0):
-        app.layer.current(idx)
-        app.layer.event_generate("<<ComboboxSelected>>")
+        app.rows.selection_set(f"group{idx}")
         app.update()
         assert app.index == idx
     app.geometry("1024x640")

@@ -38,3 +38,16 @@
 #250 沿用 #238 基準與指令，檢查 studio.py 原生按鈕空白鍵只執行一次、route_audit.py 相近值可區分，測例在 studio_actions_check.py。
 
 #257 沿用 #238 指令。workspace_ui.py 底欄與 studio_actions_check.py 負責比較 96、144 DPI 預設及最小視窗，警告、匯出資料夾顯示與隱藏時畫布尺寸和尺規須完全相同。
+
+## #265 即時編輯與物件清單（81bf4f3）
+
+05 負責 studio.py、workspace_ui.py 與相依操作測試。根目錄使用
+`python ../../control/quiet.py .\.studio\Scripts\python.exe -B studio_inspector_check.py`
+驗證改色、欄位確認、復原、非相鄰圖層與描圖提示。以同一隔離入口跑 studio_ux_check、studio_actions_check、studio_states_check、workspace_layers_check 及 workspace_check。
+
+## #280 停用、警告與欄位確認（138c44f）
+
+05 負責 workspace_ui.py、studio.py、route_audit.py 及狀態和操作測試。
+用上述隔離入口跑 studio_states_check.py、studio_actions_check.py、
+studio_pending_check.py、studio_inspector_check.py，檢查深底對比、警告循環、
+六個操作入口各一組合法與錯誤輸入，以及白色色塊邊框。

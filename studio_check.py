@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as tmp:
             {"spacing": 0.55, "center": True},
         ][i].items():
             app.vars[k].set(v)
-        click("套用")
+        assert app.apply(), app.status["text"]
     click("上移")
     assert app.doc["objects"][2]["kind"] == "satin"
     click("下移")
@@ -75,13 +75,11 @@ with tempfile.TemporaryDirectory() as tmp:
     assert len(app.doc["objects"]) == 3
     click("復原")
     assert len(app.doc["objects"]) == 4
-    app.rows.selection_clear(0, "end")
-    app.rows.selection_set(0)
-    app.rows.event_generate("<<ListboxSelect>>")
+    app.rows.selection_set(str(0))
     app.update()
     assert app.index == 0
     app.vars["color"].set("#00887A")
-    click("套用")
+    assert app.apply(), app.status["text"]
     assert app.doc["objects"][0]["params"]["angle"] == 30
     snap("studio-design")
     project = root / "sample.json"
@@ -125,7 +123,7 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     click("重算預覽")
     app.vars["angle"].set(0)
-    click("套用")
+    assert app.apply(), app.status["text"]
     assert not app.cache
     app.saved = app.doc
     app.close()

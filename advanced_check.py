@@ -26,9 +26,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert app.doc == json.loads(Path(p).read_text(encoding="utf8"))
 
     def select(i):
-        app.rows.selection_clear(0, "end")
-        app.rows.selection_set(i)
-        app.rows.event_generate("<<ListboxSelect>>")
+        app.rows.selection_set(str(i))
         app.update()
         assert app.index == i
 
@@ -39,7 +37,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     app.toggles[k].invoke()
             else:
                 app.vars[k].set(v)
-        click("套用")
+        assert app.apply(), app.status["text"]
         assert not app.pending(), app.status["text"]
 
     def add(name, pts):

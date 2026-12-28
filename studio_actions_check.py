@@ -152,6 +152,21 @@ def check(app, out):
     assert message in summary(report) and app.warning["text"] == message
     close = dict(report["fill_limits"][1], requested_mm=3.099999)
     assert "最長 3.1 mm，超過設定 3.099999 mm" in summary(dict(report, fill_limits=[close]))
+    first = dict(close, object=1, block_max_mm=2.46982, requested_mm=2.1)
+    assert "最長 2.47 mm，超過設定 2.1 mm" in summary(dict(report, fill_limits=[first]))
+    halfway = dict(first, block_max_mm=2.675)
+    assert "最長 2.68 mm" in summary(dict(report, fill_limits=[halfway]))
+    shared = dict(first, object=2, status="shared")
+    app.show_warning(dict(report, fill_limits=[first, shared, dict(close, object=3)]))
+    assert app.warning["text"] == "2 件超過設定，先看第 1 件"
+    for index in (0, 2, 0):
+        app.warning.invoke()
+        app.update()
+        assert app.index == index and app.rows.selection() == (str(index),)
+        assert "2 件超過設定" in app.warning["text"]
+        assert f"第 {index+1} 件最長" in app.status["text"]
+    print("PASS warning cycle and precision")
+    app.show_warning(report)
     with patch("studio.filedialog.askdirectory", return_value=str(out)):
         app.output()
     app.update()
@@ -164,7 +179,7 @@ def check(app, out):
         launch.assert_called_once_with(folder)
     app.warning.invoke()
     app.update()
-    assert app.index == 1 and app.rows.curselection() == (1,)
+    assert app.index == 1 and app.rows.selection() == ("1",)
     app.select_layer_object(0)
     app.show_audit()
     app.update()

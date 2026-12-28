@@ -25,7 +25,7 @@ def label(value):
 
 def preset(app, save):
     if app.index < 0 or app.busy or app.mode or app.pending():
-        app.tell("請先完成編輯、套用欄位並選取物件")
+        app.tell("請先完成編輯、按 Enter 確認欄位並選取物件")
         return
     obj = app.doc["objects"][app.index]
     kind = obj["kind"]
@@ -130,7 +130,7 @@ img{{display:block;width:92mm;margin:4mm auto}}table{{width:100%;border-collapse
 
 def print_sheet(app):
     if app.busy or app.pending() or app.mode or not app.cache:
-        app.tell("請先套用變更並重算預覽，再輸出工作單")
+        app.tell("請先按 Enter 確認變更並重算預覽，再輸出工作單")
         return
     title = simpledialog.askstring(
         "生產工作單", "設計名稱與版本（例如 布章 A / R2）", parent=app

@@ -33,9 +33,18 @@ def check(app):
             if b["bg"] == GREEN:
                 primary.append(label)
             fg = "disabledforeground" if b["state"] == "disabled" else "fg"
+            if b["state"] == "disabled" and b.master["bg"] != "white":
+                if b["relief"] == "solid":
+                    assert b["bg"] == "#c5e8f6"
+                else:
+                    assert b["bg"] == b.master["bg"], (label, b["bg"])
             low, high = sorted(luminance(b.winfo_rgb(b[k])) for k in (fg, "bg"))
             assert (high + .05)/(low + .05) >= 4.5, (name, label)
-        assert primary == (["匯出 DST"] if buttons["匯出 DST"]["state"] == "normal" else [])
+        expected_primary = ["匯出 DST"] if buttons["匯出 DST"]["state"] == "normal" else []
+        if buttons["完成"]["state"] == "normal":
+            assert not expected_primary
+            expected_primary = ["完成"]
+        assert primary == expected_primary, (name, primary)
         for label in ("完成", "取消"):
             assert bool(buttons[label].winfo_ismapped()) == bool(app.mode)
         clipped = list(clipped_controls(app, app.winfo_screenwidth(), app.winfo_screenheight()))
@@ -76,8 +85,13 @@ def check(app):
     state("preview", playback + export, ["完成"])
     x, y = app.screen(34, 13)
     app.press(SimpleNamespace(x=round(x), y=round(y)))
-    assert app.parts is None and app.index == 0 and app.rows.curselection() == (0,)
+    assert app.parts is None and app.index == 0 and app.rows.selection() == ("0",)
     state("picked", export + edit, playback)
+    buttons["＋平針"].invoke()
+    app.draft = [[2, 2], [3, 3]]
+    app.draw()
+    buttons["完成"].invoke()
+    assert app.status["text"] == "已變更。可預覽，或直接匯出。"
 
 
 if __name__ == "__main__":

@@ -154,3 +154,15 @@ Windows 實測 `python -B studio_ux_check.py`（真視窗與 Ink/Stitch）：rid
 
 ## 2026-12-29 · Wilcom 交接包補實測欄位（codex/04-handoff）
 `CHECK.md` 新增「實測記錄」：預設樣式、可變針長開關、弦高、Min Length、實量相鄰列距。`objects.csv` 新增「預期 Wilcom 行距 mm（未驗）」與「實測要記」。Tatami 預期填兩倍，實機量過才定案。三個範例重產，獨立檢查與 15 個破壞反例通過。未驗：Wilcom 實機。
+
+### #265 即時編輯、單一物件清單、描圖提示（81bf4f3）
+
+| 合成 | Windows | Linux | 實繡 |
+| --- | --- | --- | --- |
+| 非連續 A／B／A 分組、白色色塊、無效輸入與連續調整已驗 | quiet.py 隔離桌面下 studio_inspector_check、studio_actions_check、studio_states_check、studio_ux_check、workspace_layers_check、workspace_check 通過。晨嶺對位差 0.046 mm，工作區 SVG／DST 逐位元組相同 | 未驗 | 未驗 |
+
+獨立程序停用欄位同步、設計色顯示、白色塊邊框或描圖提示，新測試均失敗。沙盒內部分舊測試透過 output/inspector-265/run.py 將 TemporaryDirectory 換成 output 下獨立目錄。外部原生環境待總控重跑。
+
+### #280 停用按鈕、警告與未確認欄位（138c44f）
+
+Windows 隔離桌面實測：七種狀態按鈕對比達 4.5:1；白線色塊有框；兩件超標跳轉 1→3→1，略過共用段。六入口合成測試使用替代重算器追蹤實際送入值，合法 0.62 與非法 99 共 12/12 通過，換回舊關閉流程即失敗。另跑真實 Ink/Stitch，工作區 SVG／DST 與基準逐位元組相同，晨嶺對位差 0.046 mm。部分舊測試以 output 下的獨立目錄代替沙盒受限暫存目錄。總控外部重跑、Linux 及實繡未驗。
