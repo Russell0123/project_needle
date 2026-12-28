@@ -1,6 +1,8 @@
 """Offline replay of the diagnostic CSV. The synthetic DST is test input only."""
 
 import csv
+from copy import deepcopy
+from io import BytesIO
 import runpy
 import shutil
 import unittest
@@ -81,16 +83,77 @@ class HoleRouteRegression(unittest.TestCase):
                     ):
                         hits = [d["rgb"] for d in details[key]]
                         self.assertEqual([hits.count(c) for c in colors], expected, key)
-                    self.assertEqual(report["hole_preflight"], "blocked")
+                    categories = report["holes"][0]["categories"]
+                    self.assertEqual(len(categories["owner"]), crossings)
+                    self.assertEqual(len(categories["overlay"]), 187)
+                    self.assertEqual([d["jump_status"] for d in details["jump_segments"]],
+                                     ["initial"] * 3)
                     out = folder / f"{stage}.zip"
-                    with self.assertRaisesRegex(ValueError, "停止打包"):
+                    if stage == "before":
+                        self.assertEqual(report["hole_preflight"], "blocked")
+                        with self.assertRaisesRegex(ValueError, "停止打包"):
+                            package(self.doc, folder, out)
+                        self.assertFalse(out.exists())
+                    else:
+                        self.assertEqual(report["hole_preflight"], "review_jumps")
                         package(self.doc, folder, out)
-                    self.assertFalse(out.exists())
+                        self.assertTrue(out.is_file())
         finally:
             shutil.rmtree(folder)
+
+    def check_case(self, body, reason=None, trim=None, shared=False):
+        doc = deepcopy(self.doc)
+        objects = doc["objects"] = doc["objects"][:2]
+        objects[0]["hole"] = [[24, 24], [26, 24], [26, 26], [24, 26]]
+        if shared:
+            objects[1]["color"] = objects[0]["color"]
+        if trim is not None:
+            objects[trim]["commands"] = {"trim": True}
+        folder = ROOT / f"hole-test-{uuid4().hex}"
+        folder.mkdir()
+        self.addCleanup(shutil.rmtree, folder)
+        (folder / "design.svg").write_bytes(svg(doc))
+        colors = [o["color"] for o in objects[:1 if shared else 2]]
+        (folder / "threads.txt").write_text("\n".join(colors), encoding="utf8")
+        (folder / "design.dst").write_bytes(bytes(512) + body + b"\x00\x00\xf3")
+        out = BytesIO()
+        if reason:
+            with self.assertRaisesRegex(ValueError, reason):
+                package(doc, folder, out)
+            self.assertFalse(out.getvalue())
+            return audit(doc, folder)
+        return package(doc, folder, out)
+
+    def test_local_ownership(self):
+        change = b"\x00\x00\xc3"
+        start = record(-15, 10, True) + record(30, 0)
+        other = change + record(-15, -10)
+        result = self.check_case(start + other)
+        self.assertEqual(result["holes"][0]["categories"]["overlay"], [4])
+        self.assertEqual(result["hole"]["stitch_segments"], [4])
+        self.check_case(start + record(-15, -10) + other, "主人")
+        self.check_case(start + record(-15, -10), "來源不明", shared=True)
+
+    def test_trim_order(self):
+        start = record(-20, 0, True) + record(-5, 0)
+        marker = record(2, 2, True) + record(-4, -4, True) + record(2, 2, True)
+        move = record(50, 0, True)
+        end = b"\x00\x00\xc3" + record(1, 0)
+        body = start + marker + move + end
+        self.check_case(body, "跨孔")
+        self.check_case(body, "跨孔", trim=1)
+        self.check_case(start + move + marker + end, "跨孔", trim=0)
+        self.check_case(start + marker + move + record(1, 0) + end, "跨孔", trim=0)
+        result = self.check_case(body, trim=0)
+        hits = result["holes"][0]["details"]["jump_segments"]
+        self.assertEqual([d["jump_status"] for d in hits], ["initial", "trim_requested"])
 
     def test_budget_rejections(self):
         for extra, cap, failure in ((0.1, 3, 153), (0.2, 2, 773)):
             with self.subTest(extra=extra, cap=cap):
                 with self.assertRaisesRegex(ValueError, f"exhausted at {failure}$"):
                     reroute(self.doc, self.before, extra_mm=extra, max_edits=cap)
+
+
+if __name__ == "__main__":
+    unittest.main()

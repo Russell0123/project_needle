@@ -68,12 +68,13 @@ def package(doc, cache, out):
     blocks = report["blocks"]
     total = sum(b["count"] for b in blocks)
     hole = report["hole"]
-    if hole and (hole["interior_points"] or hole["stitch_segments"]):
-        hit = next(h for h in report["holes"] if h["stitch_segments"] or h["interior_points"])
-        d = (hit["details"]["stitch_segments"] or hit["details"]["interior_points"])[0]
+    if report["hole_blockers"]:
+        d = report["hole_blockers"][0]
+        reason = {"owner": "孔內有主人針步", "unknown": "孔內針步來源不明",
+                  "jump": "跨孔跳針未確認剪線要求"}[d["category"]]
         raise ValueError(
-            "布章孔內有落針或針線切入孔角，停止打包。"
-            f" 孔物件 {hit['object']}、色段 {d['color_block']}、指令 {d['record']}："
+            f"{reason}，停止打包。"
+            f" 孔物件 {d['object']}、色段 {d['color_block']}、指令 {d['record']}："
             f"{d['from_mm']} → {d['to_mm']} mm；完整位置見 audit.json。"
         )
     if any(x["status"] == "over" for x in report["fill_limits"]):
@@ -118,7 +119,9 @@ DST 落針外框 {width} × {height} mm。實物尺寸與縮率未驗。
     ):
         note += "範例線品牌、色號與針位皆為測試資料，請先更換並核對機台。\n"
     if hole:
-        note += f"布章孔洞嚴格內部沒有落針或縫線穿入。與孔內相交的跳針指令 {hole['jump_segments']}，邊界不算孔內。\n"
+        for h in report["holes"]:
+            note += f"孔物件 {h['object']}，其他物件覆蓋 {len(h['categories']['overlay'])} 筆，詳見 audit.json。\n"
+        note += f"跨孔跳針 {hole['jump_segments']}。起始定位假設換色已斷線，實機未驗。\n"
     else:
         note += "設計未定義留空孔洞。\n"
     note += summary(report) + "\n填針檢查含底針與連接針，同色合併段不推定單件結果。\n"

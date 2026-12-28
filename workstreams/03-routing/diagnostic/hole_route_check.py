@@ -70,6 +70,13 @@ def verify(folder, raw, doc, writer, stage):
             for b, hits in zip(report["blocks"], counts)
         ],
     )
+    if stage == "after":
+        assert report["hole_preflight"] == "review_jumps"
+        assert len(report["holes"][0]["categories"]["overlay"]) == 187
+        assert all(d["jump_status"] == "initial"
+                   for d in report["holes"][0]["details"]["jump_segments"])
+        package(doc, folder, folder / "after.zip")
+        return blocks, counts
     assert report["hole_preflight"] == "blocked"
     out = folder / "blocked.zip"
     try:

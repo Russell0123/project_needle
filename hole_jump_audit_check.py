@@ -62,3 +62,7 @@ class JumpAudit(unittest.TestCase):
     def test_crossing_without_landing(self):
         result = report(jump(-40) + CHANGE + record(80, 0))
         self.assertEqual(result["specified_overlay"], dict(commands=1, points=0, segments=1))
+
+
+if __name__ == "__main__":
+    unittest.main()
