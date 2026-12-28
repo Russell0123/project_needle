@@ -200,6 +200,36 @@ check("未完成交件保留等待", pending["state"] == "等使用者" and look
 a["report"] = None
 check("無等待回報交件仍卡住", room.finish_goal(a, g)["state"] == "卡住")
 
+print("\n畫面文字與停止確認")
+page = (room.HERE / "room.html").read_text("utf-8")
+js = page[page.index("// 進度板「等使用者」"):page.index("// 每個人現在的樣子。")] + next(x for x in page.splitlines() if x.startswith("const ago=")) + r"""
+const T=new Date(2026,11,29,5,0).getTime(),t=(h,m)=>new Date(2026,11,29,h,m).getTime(),out=[],ok=(n,x)=>out.push([n,!!x]);
+const B=s=>asksOf("# 板\n\n## 等使用者\n\n"+s+"\n\n## 已知限制\n\n1. 別的\n"),off={online:false,gone:7200,text:"省額度暫停巡查，07:04 恢復",upd:3600};
+ok("板上寫沒有事，不算在等使用者",B("1. 目前沒有要你做的事。\n2. 已暫緩：試用。").need.length===0&&B("1. 目前沒有要你做的事。\n2. 已暫緩：試用。").held.length===1);
+ok("真的要使用者做的事都留著",B("1. 請確認畫面\n2. 無法登入，請你登入\n3. 沒收到檔案，請重傳").need.length===3);
+ok("在線就不提暫停",away({...off,online:true},T)==="");
+ok("回報過暫停，寫出幾點恢復",away(off,T)==="暫停接收，07:04 恢復");
+ok("過了恢復時間還沒連上，照實說",away(off,t(7,30))==="原定 07:04 恢復，還沒連上");
+ok("跨夜恢復會寫日期",away({...off,text:"暫停，01:00 恢復",upd:0},t(23,0))==="暫停接收，12/30 01:00 恢復");
+ok("沒說原因就不猜是暫停",away({...off,text:"改好 07:04 的檔案"},T)==="2 小時沒連上，原因沒有回報"&&away({online:false},T)==="還沒連上過");
+ok("第一次按停止不會送出",!askStop("gpt:1",1000)&&sure("gpt:1",1200));
+ok("連按兩下不算確認",!askStop("gpt:1",1200));
+ok("別人的停止不會被順便確認",!askStop("codex1:2",2000)&&!sure("gpt:1",2000));
+ok("再按一次才送出，送出後恢復",askStop("codex1:2",3000)&&!sure("codex1:2",3000));
+ok("5 秒沒確認就恢復，之後要重新按兩次",!askStop("gpt:1",10000)&&!sure("gpt:1",15000)&&!askStop("gpt:1",15000));
+console.log(JSON.stringify(out))"""
+if node := shutil.which("node"):
+    p = subprocess.run([node, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    check("畫面程式跑得起來", p.returncode == 0)
+    for what, ok in json.loads(p.stdout or "[]"):
+        check(what, ok)
+    if p.returncode:
+        print(p.stderr[-600:])
+else:
+    check("找不到 node，畫面文字與停止確認沒驗到", False)
+check("停止按鈕只走確認這條路", page.count('"/api/stop"') == 1 and 'if(askStop(id))api("/api/stop"' in page)
+check("不再只寫「離線」", "（離線" not in page)
+
 print(f"\n{'全部通過' if not failed else f'{failed} 項失敗'}")
 sys.stdout.flush()
 shutil.rmtree(DATA, ignore_errors=True)
