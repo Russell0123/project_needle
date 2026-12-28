@@ -1,11 +1,16 @@
 """Recreate the three-color case. Keep machine files only in temporary storage."""
 
-import csv, json, tempfile, sys
+import argparse, csv, os, shutil, sys
 from pathlib import Path
+from uuid import uuid4
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT))
+
 import pyembroidery as pe
 from studio_core import execute, svg
 from ink.export import export
-import os
 from svg_import import parse
 from dst_audit import records
 from route_audit import audit
@@ -91,9 +96,9 @@ def verify(folder, raw, doc, writer, stage):
     return blocks, counts
 
 
-def run(tmp, out):
+def run(tmp, out, offline=False):
     doc = execute(
-        parse(Path("tests/hole/input.svg").read_bytes())[0],
+        parse((HERE / "tests/hole/input.svg").read_bytes())[0],
         "node",
         index=2,
         node=0,
@@ -103,8 +108,17 @@ def run(tmp, out):
     # The diagnostic needs the raw CLI stream before Studio repairs it.
     source = tmp / "design.svg"
     source.write_bytes(svg(doc))
-    export(source, folder, os.environ["INKSTITCH_CLI"])
-    raw = (folder / "design.dst").read_bytes()
+    if offline:
+        from hole_route_regression_check import replay
+
+        folder.mkdir()
+        (folder / "design.svg").write_bytes(source.read_bytes())
+        (folder / "threads.txt").write_text("\n".join(o["color"] for o in doc["objects"]))
+        with (HERE / "reports/hole-route.csv").open(newline="") as f:
+            raw = replay([r for r in csv.DictReader(f) if r["stage"] == "before"])
+    else:
+        export(source, folder, os.environ["INKSTITCH_CLI"])
+        raw = (folder / "design.dst").read_bytes()
     new, edits = reroute(doc, raw, extra_mm=0.2)
     assert [n for n, *_ in edits] == [153, 227, 773]
     assert reroute(doc, new, extra_mm=0.2) == (new, [])
@@ -143,5 +157,20 @@ def run(tmp, out):
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("enable assertions")
-    with tempfile.TemporaryDirectory() as t:
-        run(Path(t), Path(sys.argv[1]))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("out", type=Path, nargs="?", default=ROOT / "output/routes.csv")
+    parser.add_argument("--offline", action="store_true", help="Replay the recorded before rows")
+    args = parser.parse_args()
+    reference = HERE / "reports/hole-route.csv"
+    if args.out.resolve() == reference.resolve():
+        parser.error("Choose a different output path from the reference CSV")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = args.out.parent / uuid4().hex
+    tmp.mkdir()
+    try:
+        run(tmp, args.out, args.offline)
+        if args.out.read_text() != reference.read_text():
+            raise AssertionError("CSV differs from reference")
+        print("PASS CSV", args.out)
+    finally:
+        shutil.rmtree(tmp)
