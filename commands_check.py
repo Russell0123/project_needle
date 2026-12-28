@@ -165,8 +165,9 @@ with tempfile.TemporaryDirectory() as tmp:
     pack("before", True)
     pins(5, 2, False)
     bad, r = inspect("unsafe")
-    assert r["hole"]["stitch_segments"]
-    pack("unsafe", False)
+    assert [e["original"] for e in r["detours"]] == [447, 536, 542]
+    assert not r["hole"]["stitch_segments"] and not r["hole_blockers"]
+    pack("unsafe", True)
     pins(2, 6, False)
     select(3)
     click("定位與移動")

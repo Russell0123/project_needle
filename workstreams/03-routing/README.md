@@ -1,5 +1,17 @@
 # 03 Ink/Stitch、針路與 DST
 
+## #132 排針｜短針（接續 #98 未提交版）
+
+hole_detour.py、hole_detour_check.py、rung_check.py。用下方回放驗證五例改動針步至少 0.3 mm、其他物件位元組相同。原步不足 0.6 mm 時優先挪動同段鄰點，無法達標時記錄局部最佳最短針長。最不確定的是轉角附近的可用針距。
+
+局部搜尋限原轉角各軸 ±0.3 mm、鄰點移動最多 0.4 mm，前後各可納入一筆同物件連續普通針步。禁止跨跳針、換色或已修區間。每處 audit.json 的 detours 記 replaced 原指令閉區間及 min_mm，未達 0.3 mm 時取候選中最短針長最大的解。夾在跳針間的反例為 0.282843 mm。五例皆達 0.3 mm，原本已有的其他短針保留。Windows 回放 25/25，分別停用主人與輪廓檢查均被測試抓到。
+
+## #98 排針｜主人切角修正（基準 f66d8f1）
+
+負責 studio_core.render、hole_detour.py、hole_detour_check.py 及診斷入口。保留原 SVG 和 Ink/Stitch 排針，只在量化後嘗試短繞行。最不確定的是非格點孔角是否存在合格轉點。根目錄執行 `python -B -m unittest hole_detour_check integration_hole_check hole_route_regression_check hole_jump_audit_check -v`，要求三色、多孔、菱形、非首色、無孔及拒出反例通過。
+
+使用含 pyembroidery 的 Studio Python 才能跑完整 render 回放。每個主人切角試孔頂點周圍 0.1 mm 格點，只加一針，增長最多 0.2 mm，限制在既有落針範圍與外輪廓內。多孔按每物件一孔處理。端點在孔內、沒有 max、混合來源、未解決跳針或無可行點時整檔保留原路徑，audit.json 的 detour_error 記原因。成功時 detours 記原指令、物件與轉點（相對原點，0.1 mm），重新回讀後才打包。短針、重複落針仍須實繡。
+
 ## #41、#47 物件局部孔洞（基準 86df717）
 
 排針負責 route_audit、sample_pack 與離線回歸。沿用色段順序與 DST 解碼，驗證其他物件可覆蓋、主人及混合來源仍擋。剪線時序最不確定。重跑下列三組 unittest，另回讀既有合格範例。
@@ -20,6 +32,6 @@
 
 - 負責 `ink/`、`route_audit.py`、`sample_pack.py`、`studio_geometry.py` 及相關測試。以 `python -m unittest integration_hole_check -v` 跑不需 CLI 的小測；設定 `INKSTITCH_CLI` 後跑 `python route_check.py`、`python sample_check.py`。
 - [接線](../../docs/inkstitch-adapter/README.md)／[孔洞預檢](../../docs/preflight/README.md)。診斷分支 5962d76 把深藍底色切角 3→0，另兩色逐筆不變；仍有跨孔跳針與疊繡在孔內落針，原安全檢查保留。本線診斷不是整合版正式引擎的修正。
-- **下一步**：重跑 CLI 驗收，處理正式引擎主人切角，實機驗剪線與浮線。
+- **下一步**：在沙盒外重跑 CLI、commands_check.py 與 rung_check.py，實機驗剪線、堆線與浮線。
 
 - [孔邊路由診斷](diagnostic/HOLE_ROUTE.md)｜[候選補丁，未併入引擎](Hole-route.patch)

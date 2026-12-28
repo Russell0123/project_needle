@@ -118,7 +118,7 @@ with tempfile.TemporaryDirectory() as tmp:
         packs = list(parent.glob("*.zip"))
         assert len(packs) == int(ok), app.status["text"]
         if ok:
-            if capture:
+            if capture and name == "offset":
                 Path("output").mkdir(exist_ok=True)
                 shutil.copyfile(packs[0], "output/Needle-Offset.zip")
             with zipfile.ZipFile(packs[0]) as z:
@@ -209,14 +209,17 @@ with tempfile.TemporaryDirectory() as tmp:
     assert bad[-1] == [(-160, -100), (-40, -100), (-100, -100), (-40, -90)]
     assert (
         len(h["interior_points"]) == 1
-        and h["stitch_segments"] == [403, 571, 572, 573]
+        and h["stitch_segments"] == [571, 572, 573]
         and r["max_stitch_mm"] == 12
     )
     assert h["interior_points"] == [572]
+    assert r["holes"][0]["categories"]["overlay"] == [571, 572, 573]
+    assert [e["original"] for e in r["detours"]] == [403]
     events = list(records((app.cache / "design.dst").read_bytes()))
-    assert events[402] == (403, "stitch", (-50, -147), (-52, -150))
+    assert events[402] == (403, "stitch", (-50, -147), (-50, -150))
+    assert events[403] == (404, "stitch", (-50, -150), (-71, -167))
     assert events[570] == (571, "stitch", (-160, -100), (-40, -100))
-    print("PASS corner chord 403 and both-outside chord 571")
+    print("PASS repaired corner 403 and unchanged overlay chord 571")
     click("針路檢查")
     if capture:
         subprocess.run(
@@ -229,7 +232,7 @@ with tempfile.TemporaryDirectory() as tmp:
             check=True,
         )
     app.audit_window.destroy()
-    pack("crossing", False)
+    pack("crossing", True)
     click("重算預覽")
     add("手動針點", [(9, 16), (8, 16)])
     jumped, r = check("movement")
@@ -246,12 +249,18 @@ with tempfile.TemporaryDirectory() as tmp:
     print("PASS concave, edge, tangent; Tk closed")
     from studio_core import render
 
-    for stage, reason in [("before", "孔內"), ("after", "超過")]:
+    for stage, reason in [("before", None), ("after", "超過")]:
         doc = json.loads(Path(f"example/badge/{stage}/project.json").read_text())
         dest = root / ("legacy-" + stage)
         render(doc, dest)
         from sample_pack import package
 
+        if reason is None:  # Corner cuts are now repaired, then audited again.
+            fixed = json.loads((dest / "audit.json").read_text())
+            assert len(fixed["detours"]) == 2 and not fixed["hole_blockers"]
+            package(doc, dest, root / "repaired.zip")
+            print("PASS repaired legacy", stage)
+            continue
         try:
             package(doc, dest, root / "reject.zip")
         except ValueError as e:
