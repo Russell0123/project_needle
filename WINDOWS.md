@@ -45,3 +45,7 @@ Test-Path -LiteralPath $env:INKSTITCH_CLI -PathType Leaf
 Test-Path 應為 True。變數只在當前 PowerShell 及其子程序有效，每次新開終端需重設，直接在檔案總管雙擊不會沿用。若 inkstitch 已在 PATH 可省略變數。開啟 sample-badge.json，按「重算預覽」，再選「打樣包」核對 ZIP 內六個檔案。若失敗請保留終端輸出與診斷結果。
 
 影音 requirements.txt、Chrome 外掛及 Wilcom 均不需要，Wilcom 保持停用。[Studio 操作](STUDIO.md) · [舊版操作](DESKTOP.md) · [雲端測試](reports/windows-launch.log)
+
+### Studio 自動尋找 Ink/Stitch
+
+一般直接雙擊 Start-Studio.cmd 即可。重算時依序查找 INKSTITCH_CLI、PATH、`%APPDATA%\inkscape\extensions\inkstitch\bin`，最後從專案逐層往上找 `tools\inkscape-profile\extensions\inkstitch\bin\inkstitch.exe`。最後一種會在本程序補上缺少的 INKSCAPE_PROFILE_DIR。只使用可信任的專案和工具目錄。上方 PowerShell 設定僅供手動指定位置。Check-Needle 未涵蓋全部自動搜尋位置，請以實際重算結果為準。

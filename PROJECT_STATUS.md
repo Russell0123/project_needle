@@ -108,3 +108,7 @@ Claude 在 2560×1600、144 DPI 實測 #22 字體清晰，但最小視窗有 9 �
 ## 2026-12-29｜01 教材 #44
 
 Windows 文件檢查（95349e1）｜Python -B 以 csv 比對 50 個標題，8 張卡欄位通過，urllib 預設驗證查 15 個官方來源均 HTTP 200。合成、Linux、實繡未測。正式課程完整核看 0/50。下一步由 Claude 核對 workstreams/01-lesson/cards/README.md 的 12 題。
+
+### #89 Windows 自動尋找 Ink/Stitch（78cd2a4）
+
+合成查找與缺檔回呼 3/3 通過。Windows 清空 PATH、移除 CLI 和設定檔變數，改色晨嶺匯出後回讀 795 落針、三色段，與 QA 參考 DST 位元組一致。測試程序使用 output 下普通目錄替代沙盒受限的暫存目錄。Linux、檔案總管雙擊及實繡未驗。
