@@ -59,6 +59,15 @@ a{color:var(--cobalt);text-underline-offset:3px}
 details{font-size:14px;color:var(--soft)}summary{cursor:pointer;width:fit-content;font-size:13px}details .text{padding:8px 0 4px}
 .empty{color:var(--soft);padding-left:30px}
 
+/* 現在：每個正在做事的人一條會走的縫線 */
+#now{list-style:none;margin:0;padding:12px 32px;border-bottom:1px solid var(--edge);display:grid;gap:8px;max-height:38%;overflow:auto;flex:none}
+#now li{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:2px 12px;max-width:780px}
+#now li::before{content:"";grid-row:1/3;border-radius:2px;background:linear-gradient(var(--t) 62%,transparent 0) 0 0/4px 12px;animation:sew .7s linear infinite}
+#now li.wait::before{animation:none;opacity:.45}
+#now b{font:400 15px/1.45 var(--round);color:var(--t);margin-right:8px}#now time{font:13px/1.6 var(--num);color:var(--soft)}
+#now p{margin:0;grid-column:2/4;font-size:13px;line-height:1.5;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#now .idle{display:block;color:var(--soft);font-size:13px}#now .idle::before{display:none}
+
 /* 輸入 */
 form#say{margin:0 32px 24px;max-width:780px;position:relative;background:var(--cloth);border:1px solid var(--edge);border-radius:16px 16px 4px 16px;padding:12px 14px 10px}
 form#say:focus-within{border-color:var(--soft)}
@@ -101,7 +110,7 @@ body{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr)}
 #people,#talk,#board{grid-row:3;grid-column:1}#people{padding:12px 20px}
 body[data-tab=talk] :is(#people,#board),body[data-tab=people] :is(#talk,#board),body[data-tab=board] :is(#people,#talk){display:none}
 #talk{border:0;border-top:1px solid var(--edge)}#people,#board{border-top:1px solid var(--edge)}
-#log{padding:18px 16px 4px}form#say{margin:0 12px 12px}.head .reply{opacity:1}
+#log{padding:18px 16px 4px}#now{padding:10px 16px}form#say{margin:0 12px 12px}.head .reply{opacity:1}
 }
 @media(min-width:1081px){#side{grid-row:1}#top{display:contents}#top h1{order:0}#people{order:1;flex:1;min-height:0;display:flex;flex-direction:column}#usage{order:2;flex-direction:column;gap:16px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -113,6 +122,7 @@ body[data-tab=talk] :is(#people,#board),body[data-tab=people] :is(#talk,#board),
   <section id="people" aria-label="成員"><ul id="crew"></ul><button class="quiet" id="add" style="align-self:flex-start;margin-left:-8px">加入 Codex</button></section>
 </div>
 <main id="talk">
+  <ul id="now" aria-label="現在誰在做什麼"></ul>
   <div id="log" aria-live="polite"></div>
   <form id="say">
     <div id="to" hidden><span></span><button type="button" class="quiet">取消</button></div>
@@ -131,7 +141,7 @@ body[data-tab=talk] :is(#people,#board),body[data-tab=people] :is(#talk,#board),
 <script>
 const TOKEN="__TOKEN__",$=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)];
 let after=0,S={},cache={},reply=null,all=new Map();
-const hues=["jade","cobalt","ochre","plum"],hue=k=>k==="claude"?"madder":k==="gpt"?"jade":/^codex/.test(k)?hues[k.slice(5)%4]:k;
+const hues=["jade","cobalt","ochre","plum"],hue=k=>/^claude/.test(k)?"madder":k==="gpt"?"jade":/^codex/.test(k)?hues[k.slice(5)%4]:k;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const name=k=>k==="user"?"你":S.names?.[k]||k;
 const api=async(path,body)=>{const r=await fetch(path,{method:body?"POST":"GET",headers:{"X-Room-Token":TOKEN},body:body&&JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.error);return d};
@@ -176,15 +186,19 @@ function spool(k,u){
   <div>${a?`<b>${a.left}%</b><small class="who">${k}</small><small>${a.label==="5 小時"?a.reset.slice(6)+" 重置":a.reset}</small>${w[1]?`<small class="week">本週 ${w[1].left}%</small>`:""}`:`<small>${u?"讀不到":"讀取中"}</small>`}</div></div>`}
 // 完成度就是縫線：一個檢查項一針，縫好的是執行者的線色，沒縫的只留針孔
 function goal(g){
-  const a=S.crew.find(c=>c.key===g.who),on=g.state==="進行中"&&(g.who==="claude"?S.claude:a?.busy&&g.tasks.includes(a.task)),n=g.steps.filter(s=>s.done).length;
+  const a=S.crew.find(c=>c.key===g.who),on=g.state==="進行中"&&(/^claude/.test(g.who)?S.claude:a?.busy&&g.tasks.includes(a.task)),n=g.steps.filter(s=>s.done).length;
   const state=on?"正在執行":g.state==="進行中"?"目前沒有人在跑":g.state==="待驗收"?"等 Claude 驗收":"已完成";
   return`<div class="goal ${hue(g.who)} ${on?"on":""}"><p class="aim">${inline(g.goal)}</p><div class="seam" role="progressbar" aria-valuemin="0" aria-valuemax="${g.steps.length}" aria-valuenow="${n}" aria-label="完成度">${g.steps.map(s=>`<i class="${s.done?"done":""}" title="${esc(s.text)}"></i>`).join("")}<span>${Math.round(n/g.steps.length*100)}%</span></div><p class="by"><b>${esc(name(g.who))}</b> ${state}</p><ul>${g.steps.map(s=>`<li class="${s.done?"done":""}">${inline(s.text)}</li>`).join("")}</ul></div>`}
 const lineName=l=>(S.board.match(new RegExp(`^\\| (${l}[^|]*?) \\|`,"m"))||[,l])[1];
 function draw(){
   put($("#usage"),"use",["Claude","Codex"].map(k=>spool(k,S.usage[k])).join(""));
   const t=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+  const busy=S.crew.filter(a=>a.busy).map(a=>{const g=S.goals.find(g=>g.tasks.includes(a.task));return{k:a.key,what:g?.goal||all.get(a.task)?.title||"回覆訊息",now:a.activity,time:t(a.seconds)}}),
+    mine=S.goals.filter(g=>/^claude/.test(g.who)&&g.state==="進行中").map(g=>({k:g.who,what:g.goal,now:g.note||"",time:`${g.steps.filter(s=>s.done).length}/${g.steps.length}`,wait:!S.claude}));
+  const rest=S.crew.filter(a=>!a.busy).map(a=>a.name);
+  put($("#now"),"now",[...mine,...busy].map(x=>`<li class="${hue(x.k)} ${x.wait?"wait":""}"><span><b>${esc(name(x.k))}</b>${inline(x.what)}</span><time>${x.time}</time>${x.now?`<p title="${esc(x.now)}">${inline(x.now)}</p>`:""}</li>`).join("")+(rest.length?`<li class="idle">待命：${esc(rest.join("、"))}</li>`:""));
   put($("#crew"),"crew",`<li class="madder ${S.claude?"":"off"}"><span class="name">Claude<span class="now">${S.claude?"監督中":"離線，訊息會留著"}</span></span></li>`+
-    S.crew.map(a=>`<li class="${hue(a.key)} ${a.busy?"busy":""}"><span class="name">${esc(a.name)}<span class="now" title="${esc(a.activity)}">${a.busy?`${t(a.seconds)} ${esc(a.activity)}`:`${a.key==="gpt"?"主力 Codex":"Codex"}${a.line?"，負責 "+esc(lineName(a.line)):""}`}</span></span>${a.busy?`<button class="quiet" data-stop="${a.key}">停止</button>`:""}</li>`).join(""));
+    S.crew.map(a=>`<li class="${hue(a.key)} ${a.busy?"busy":""}"><span class="name">${esc(a.name)}<span class="now" >${`${a.key==="gpt"?"主力 Codex":"Codex"}${a.line?"，負責 "+esc(lineName(a.line)):""}`}</span></span>${a.busy?`<button class="quiet" data-stop="${a.key}">停止</button>`:""}</li>`).join(""));
   const B=S.board,rows=B.split("\n").filter(l=>l.startsWith("|")).slice(2).map(l=>l.replace(/^\||\|\s*$/g,"").split("|").map(c=>c.trim()));
   const open=new Set($$("#lines details[open]").map(d=>d.dataset.k));
   put($("#lines"),"lines",rows.map(r=>{const line=r[0].split(" ")[0],mine=S.goals.filter(g=>g.line===line&&g.state!=="停止"),live=mine.filter(g=>g.state!=="完成"),show=live.length?live:mine.slice(-1),old=mine.filter(g=>!show.includes(g)).length;
@@ -193,7 +207,7 @@ function draw(){
   $("#ask").hidden=!asks.length;put($("#ask ol"),"ask",asks.map(a=>`<li>${inline(a)}</li>`).join(""));
   const sig=S.crew.map(a=>a.key+a.name).join();if(cache.tags!==sig){cache.tags=sig;$("#tags").innerHTML=[["claude","Claude"],...S.crew.map(a=>[a.key,a.name])].map(([k,n])=>`<button type="button" class="tag ${hue(k)}" data-at="${esc(n)}" title="${esc(k==="claude"?"總控":"Codex"+(S.crew.find(a=>a.key===k)?.line?"，負責 "+lineName(S.crew.find(a=>a.key===k).line):""))}">@${esc(n)}</button>`).join("")}
   const people=[["claude","Claude"],...S.crew.map(a=>[a.key,a.name])];
-  for(const m of[...all.values()].slice(-12)){const el=$(`#m${m.id} .seen`);if(el&&m.from!=="system"){const r=people.filter(([k])=>k!==m.from&&(m.to.includes(k)||m.to.includes("all"))&&S.seen[k]>=m.id).map(p=>p[1]);el.textContent=r.length?`${r.join("、")} 已讀`:""}}
+  for(const m of[...all.values()].slice(-12)){const el=$(`#m${m.id} .seen`);if(el&&m.from!=="system"){const r=people.filter(([k])=>k!==m.from&&(m.from==="user"||m.to.includes(k)||m.to.includes("all"))&&S.seen[k]>=m.id).map(p=>p[1]);el.textContent=r.length?`${r.join("、")} 已讀`:""}}
   marks()}
 async function poll(){
   try{const r=await api(`/api/messages?after=${after}`),log=$("#log"),end=log.scrollHeight-log.scrollTop-log.clientHeight<90;S=r;

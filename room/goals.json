@@ -1,0 +1,134 @@
+[
+ {
+  "id": 1,
+  "line": "03",
+  "goal": "孔洞只管挖孔的物件，與 Wilcom、Ink/Stitch 一致；真正會留浮線的跨孔跳針才擋",
+  "who": "codex1",
+  "state": "進行中",
+  "steps": [
+   {
+    "text": "違規依物件歸屬分類",
+    "done": false
+   },
+   {
+    "text": "異色合法覆蓋可過，主人侵孔仍擋",
+    "done": false
+   },
+   {
+    "text": "同色混合段歸屬不明時擋下",
+    "done": false
+   },
+   {
+    "text": "起始定位不擋，中途跨孔無剪線才擋",
+    "done": false
+   },
+   {
+    "text": "現有合格範例全部維持合格",
+    "done": false
+   },
+   {
+    "text": "文件改成新規則",
+    "done": false
+   }
+  ],
+  "tasks": [
+   47
+  ],
+  "at": "2026-12-29 02:19:19"
+ },
+ {
+  "id": 2,
+  "line": "01",
+  "goal": "先讀官方手冊，把 50 集課程變成 8 張可用的製版知識卡",
+  "who": "gpt",
+  "state": "進行中",
+  "steps": [
+   {
+    "text": "50 集分級並寫理由",
+    "done": false
+   },
+   {
+    "text": "4 張卡：剪線、進退針、平針、返回針跡",
+    "done": false
+   },
+   {
+    "text": "4 張卡：三次繡、兩張參數、平包針",
+    "done": false
+   },
+   {
+    "text": "影片問題清單 12 題內",
+    "done": false
+   },
+   {
+    "text": "來源連結與數值逐一核對",
+    "done": false
+   }
+  ],
+  "tasks": [
+   44
+  ],
+  "at": "2026-12-29 02:19:19"
+ },
+ {
+  "id": 3,
+  "line": "04",
+  "goal": "把 Studio 設計打包成 Wilcom 可直接轉換的檔案",
+  "who": "claude:EMB 交接",
+  "state": "進行中",
+  "steps": [
+   {
+    "text": "乾淨 SVG",
+    "done": false
+   },
+   {
+    "text": "物件參數表",
+    "done": false
+   },
+   {
+    "text": "一頁驗收表",
+    "done": false
+   },
+   {
+    "text": "檢查與反例通過",
+    "done": false
+   },
+   {
+    "text": "提交並推到自己的分支",
+    "done": false
+   }
+  ],
+  "tasks": [],
+  "at": "2026-12-29 02:19:19"
+ },
+ {
+  "id": 4,
+  "line": "00",
+  "goal": "中控台看得到每件事的目標、完成度、誰在做",
+  "who": "claude",
+  "state": "進行中",
+  "steps": [
+   {
+    "text": "沒有目標就不能派工",
+    "done": false
+   },
+   {
+    "text": "各線顯示目標、完成度、執行者",
+    "done": false
+   },
+   {
+    "text": "對話上方顯示每個人正在做什麼",
+    "done": false
+   },
+   {
+    "text": "使用者的話所有成員都看得到",
+    "done": false
+   },
+   {
+    "text": "上線並實測",
+    "done": false
+   }
+  ],
+  "tasks": [],
+  "at": "2026-12-29 02:19:19"
+ }
+]

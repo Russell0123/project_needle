@@ -28,7 +28,7 @@ GUIDE = """Needle 中控台是 Project Needle 的共用對話與進度中心。�
 2. room_read 讀最近對話；之後用 after 帶上最後讀到的編號，只拿新訊息。
 3. 發言用 room_send，用 @名稱 指定對象；沒有指定就是給 Claude。
 4. 派工（只有 Claude）用 room_assign。先寫執行目標 goal 與可驗證的檢查項 steps，沒有目標就派不出去。系統會自動 @ 執行方，並附上既定決策、進度板該線現況與引用的訊息。
-5. 執行者每真正完成一個檢查項，就用 goal_check 勾選；使用者在進度頁看到的完成度由此計算。做完由 Claude 驗收，驗收不過會取消勾選。
+5. 執行者每真正完成一個檢查項，就用 goal_check 勾選；使用者在進度頁看到的完成度由此計算。做完由 Claude 驗收，驗收不過會取消勾選。使用者的新訊息會附在工具回覆後面，所有人都會看到。
 6. Claude 自己執行或評估前，先用 goal_set 設目標。
 7. 狀態改變時（只有 Claude）用 board_update。
 
@@ -81,7 +81,7 @@ def save_state(**kw):
 def enlist(key, name, line="", thread=None, cwd=None, seen=None, running=None, briefed=False, fork=False):
     crew[key] = {"key": key, "name": name, "line": line, "thread": thread, "cwd": cwd, "running": running, "briefed": briefed, "fork": fork,
                  "seen": len(messages) if seen is None else seen, "jobs": queue.Queue(), "busy": False,
-                 "activity": "", "since": 0, "proc": None, "stop": False}
+                 "activity": "", "since": 0, "proc": None, "stop": False, "eyes": 0}
     threading.Thread(target=agent_loop, args=(crew[key],), daemon=True).start()
 
 
@@ -100,7 +100,8 @@ def add_agent(name, line="", thread=None, cwd=None):
 
 
 def names():
-    return {**FIXED, **{k: a["name"] for k, a in crew.items()}}
+    helpers = {g["who"]: g["who"].split(":", 1)[1] for g in goals() if g["who"].startswith("claude:")}
+    return {**FIXED, **helpers, **{k: a["name"] for k, a in crew.items()}}
 
 
 def mentions(text):
@@ -227,7 +228,7 @@ def goal_new(line, goal, steps, who, task=None):
         return rows[-1]
 
 
-def goal_set(gid, sender, done=(), undo=(), state="", who="", task=None):
+def goal_set(gid, sender, done=(), undo=(), state="", who="", task=None, note=None):
     with lock:
         rows = goals()
         g = next((g for g in rows if g["id"] == int(gid)), None)
@@ -246,6 +247,8 @@ def goal_set(gid, sender, done=(), undo=(), state="", who="", task=None):
         g.update({k: v for k, v in (("state", state), ("who", who)) if v})
         if task:
             g["tasks"].append(task)
+        if note is not None:
+            g["note"] = scrub(note)[:200]
         g["at"] = now()
         save_goals(rows)
         return g
@@ -297,7 +300,7 @@ def ask(agent, msg):
     save_state()
     proc = subprocess.Popen(cmd, cwd=agent["cwd"] or needle.workdir(agent["key"]), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
-    agent.update(proc=proc, activity="思考中")
+    agent.update(proc=proc, activity="正在讀任務")
     errors = []
     threading.Thread(target=lambda: errors.extend(proc.stderr), daemon=True).start()
     limit = threading.Timer(300 if mode == "read" else 1800, stop, [agent])
@@ -314,10 +317,8 @@ def ask(agent, msg):
         if event.get("type") == "thread.started":
             agent.update(thread=event["thread_id"], fork=False)
             save_state()
-        elif item.get("type") == "command_execution" and event["type"] == "item.started":
-            agent["activity"] = scrub(item.get("command", "").split("-Command", 1)[-1].strip(" \"'"))[:140]
         elif item.get("type") == "agent_message" and item.get("phase") == "commentary":
-            agent["activity"] = scrub(item["text"])[:140]
+            agent["activity"] = scrub(item["text"])[:300]
             if msg["kind"] == "task":
                 post(agent["key"], item["text"], [], kind="progress", task=msg["id"])
     proc.wait()
@@ -443,7 +444,7 @@ def sync_loop():
 
 def snapshot(after):
     fresh = [m for m in messages if m["id"] > after]
-    seen = {k: a["seen"] for k, a in crew.items()}
+    seen = {k: max(a["seen"], a["eyes"]) for k, a in crew.items()}
     return {"messages": fresh, "last": len(messages), "names": names(), "usage": usage, "board": BOARD.read_text("utf-8"), "goals": goals(),
             "seen": {**seen, "claude": claude["seen"]}, "claude": time.time() - claude["at"] < 40,
             "crew": [{"key": a["key"], "name": a["name"], "line": a["line"], "busy": a["busy"], "activity": a["activity"], "task": a["running"],
@@ -481,6 +482,8 @@ class Handler(BaseHTTPRequestHandler):
         if not found:
             return self.reply(404, {"error": "找不到"})
         body = snapshot(int(found[1]))
+        if sender in crew:
+            crew[sender]["eyes"] = max(crew[sender]["eyes"], body["last"])
         if sender == "claude":
             claude["at"] = time.time()
             if int(found[1]) <= claude["seen"] < body["last"]:  # 真的讀到新訊息才算已讀
@@ -504,14 +507,14 @@ class Handler(BaseHTTPRequestHandler):
                 mode = "write" if boss and b.get("mode") == "write" else "read"
                 return self.reply(200, post(sender, b["text"], mode=mode, **({"reply": int(b["reply"])} if b.get("reply") else {})))
             if self.path == "/api/goal/check":
-                return self.reply(200, goal_set(b["goal"], sender, b.get("done") or (), b.get("undo") or (), b.get("state") or "", b.get("who") or ""))
+                return self.reply(200, goal_set(b["goal"], sender, b.get("done") or (), b.get("undo") or (), b.get("state") or "", b.get("who") or "", note=b.get("note")))
             if not boss:
                 raise ValueError("只有總控可以做這件事")
             if self.path == "/api/goal":
                 if sender != "claude":
                     raise ValueError("目標由 Claude 設定")
                 who = b.get("who") or "claude"
-                who = next((k for k, n in names().items() if who in (k, n)), None)
+                who = who if re.fullmatch(r"claude:[\w\- ]{1,16}", who) else next((k for k, n in names().items() if who in (k, n)), None)
                 if not who:
                     raise ValueError("找不到執行者")
                 return self.reply(200, goal_new(b["line"], b["goal"], b["steps"], who, b.get("task")))
@@ -622,7 +625,7 @@ API = {
     "room_send": ("發言。用 @名稱 指定對象，沒有指定就是給 Claude。", {"text": TEXT, "reply": NUM}, ["text"], lambda a: f"已寫入 #{call('/api/send', a)['id']}"),
     "goal_set": ("設定執行目標與檢查項，只有 Claude 可用。Claude 自己執行或評估前也要先設。", {"line": TEXT, "goal": TEXT, "steps": TEXTS, "who": TEXT}, ["line", "goal", "steps"],
                  lambda a: goal_done(call("/api/goal", a))),
-    "goal_check": ("勾選目標已完成的檢查項。執行者只能勾自己的目標；undo、state 只有 Claude 可用。", {"goal": NUM, "done": NUMS, "undo": NUMS, "state": {"type": "string", "enum": list(GOAL_STATES)}},
+    "goal_check": ("勾選目標已完成的檢查項。執行者只能勾自己的目標；undo、state 只有 Claude 可用。", {"goal": NUM, "done": NUMS, "undo": NUMS, "note": TEXT, "state": {"type": "string", "enum": list(GOAL_STATES)}},
                    ["goal"], lambda a: goal_done(call("/api/goal/check", a))),
     "room_assign": ("派工給 Codex，只有 Claude 可用。必須附 goal 與 steps，或用 goal_id 接續既有目標。自動 @ 執行方並附上必要上下文。", {"to": TEXT, "title": TEXT, "text": TEXT,
                     "mode": {"type": "string", "enum": list(MODES)}, "line": TEXT, "reply": NUM, "goal": TEXT, "steps": TEXTS, "goal_id": NUM}, ["to", "title", "text"], lambda a: f"已派工 #{call('/api/task', a)['id']}"),
@@ -633,6 +636,7 @@ API = {
 
 def mcp():
     sys.stdin.reconfigure(encoding="utf-8")
+    heard = None
     for line in sys.stdin:
         req = json.loads(line)
         if "id" not in req:
@@ -648,6 +652,14 @@ def mcp():
                 text, bad = API[params["name"]][3](params.get("arguments") or {}), False
             except (ValueError, OSError) as exc:
                 text, bad = f"失敗：{exc}", True
+            try:  # 使用者的話要讓所有人即時看到
+                s = call(f"/api/messages?after={999999999 if heard is None else heard}")
+                said = [m for m in s["messages"] if m["from"] == "user"]
+                heard = s["last"]
+                if said:
+                    text += "\n\n【使用者剛說】\n" + "\n".join(show(m, s["names"], 600) for m in said) + "\n沒有點名你時不必回覆，但方向若受影響要照做。"
+            except (ValueError, OSError):
+                pass
             out["result"] = {"content": [{"type": "text", "text": text}], "isError": bad}
         elif method == "ping":
             out["result"] = {}
@@ -687,7 +699,7 @@ if __name__ == "__main__":
     a = s.add_parser("goal"); a.add_argument("line"); a.add_argument("goal"); a.add_argument("--step", dest="steps", action="append", required=True)
     a.add_argument("--who", default="claude"); a.add_argument("--task", type=int)
     a = s.add_parser("check"); a.add_argument("goal", type=int); a.add_argument("--done", type=int, nargs="+", default=[]); a.add_argument("--undo", type=int, nargs="+", default=[])
-    a.add_argument("--state", default="", choices=("",) + GOAL_STATES)
+    a.add_argument("--state", default="", choices=("",) + GOAL_STATES); a.add_argument("--note")
     a = s.add_parser("board"); a.add_argument("line")
     for f in ("state", "result", "next", "owner"):
         a.add_argument("--" + f)
