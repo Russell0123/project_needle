@@ -75,3 +75,6 @@ Linux Tk 已實測兩個使用者自訂榻榻米預設關閉重開、同針法�
 
 ## dev.10 整合候選：並行分工
 參見 [執行樹](docs/EXECUTION.md)。合併候選包含單孔 SVG 匯入、孔邊稽核與來源群組成員檢視。原生 EMB 即日起列為獨立優先驗證，不以 53 項移植完成度阻擋。尚未合併到外部遠端。
+
+## 2026-12-29 · Wilcom 交接包（codex/04-handoff）
+自 main 95349e1 新增 `wilcom_handoff.py` 與 `wilcom_handoff_check.py`，把 Studio JSON 轉成 `clean.svg`、`objects.csv`、`CHECK.md`。Windows Python 3.12.10 實測晨嶺 3 物件、布章 4 物件（含 1 孔）、單物件矩形 1 物件，獨立解析後尺寸、物件數、順序、顏色、節點、曲線與孔洞相符，重跑逐位元組相同；其餘針法用自製夾具核對；10 個破壞反例與交叉雙軌都被抓到。產出在 `workstreams/04-emb/handoff`。未驗：Wilcom 匯入、轉換、行距換算、另存與重開 EMB。未改製版核心，未安裝 Wilcom。

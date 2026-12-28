@@ -8,6 +8,14 @@
 
 - [一物件測試包](case-one/README.md)
 
+## Wilcom 交接包
+
+`python wilcom_handoff.py 設計.json 輸出資料夾` 產生 `clean.svg`（乾淨向量）、`objects.csv`（逐物件設定）和 `CHECK.md`（驗收表）。`python wilcom_handoff_check.py` 獨立解析並核對，含破壞反例。三個設計的現成包在 [handoff](handoff/)。
+
+- 平包針雙軌合成一個封閉輪廓：兩條開放線轉換後會是兩條線，不是包針面。角度線端點列在 `CHECK.md`。
+- 行距要在 Wilcom 量一次：官方文件對 Tatami 行距有「每列之間」和「兩個前進列之間」兩種說法，可能差兩倍。
+- 針法對應標「官方」或「推論」。**Wilcom 匯入、轉換和另存 EMB 都未驗。**
+
 ## C1b｜單物件樣本驗收
 
 乾淨副本套補丁後 6 項測試通過。固定樣本：1 個填針物件，色值 `#165CA3`、設定行距 0.40 mm；DST 實測 459 針、51 行。五份 MIT 授權舊檔的摘要重跑一致。這些結果是樣本與讀取器驗證，不是可編輯 EMB 通過。

@@ -1,0 +1,5 @@
+﻿順序,id,Studio 針法,建議 Wilcom 物件,對應依據,顏色,行距 mm,針長 mm,角度 °,底針,拉補償 mm,孔數,其他設定
+1,piece0,平針,Run,官方,#17354B,,2.5,,,,0,
+2,piece1,填針,Complex Fill + Tatami,官方,#087B72,0.65,2.9,0,填針底針 開,,1,
+3,piece2,平包針,Complex Turning + Satin,官方,#E37838,0.4,,,中心底針 關,,0,
+4,piece3,三次繡,Triple Run（Run Count 3）,官方,#A04662,,2.5,,,,0,
