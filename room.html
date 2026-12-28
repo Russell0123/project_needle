@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Needle 聊天室</title>
+<style>
+:root{--bg:#f3f5f4;--panel:#fff;--ink:#1c2b2a;--dim:#5d6d6b;--line:#d5dddb;--navy:#18475b;--copper:#9c5518;--mine:#dcebef;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#121b1d;--panel:#1a2528;--ink:#e3eae9;--dim:#9aabaa;--line:#314044;--navy:#8cc4d8;--copper:#e2a566;--mine:#21414d;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(300px,400px);background:var(--bg);color:var(--ink);font:15px/1.65 "Segoe UI","Microsoft JhengHei UI",sans-serif}
+header{grid-column:1/-1;display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font-size:17px;margin:0}
+#status{color:var(--dim);font-size:13px;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{display:flex;flex-direction:column;min-height:0}
+#log{flex:1;overflow:auto;padding:20px}
+.msg{max-width:760px;margin:0 0 18px;overflow-wrap:anywhere}
+.msg .who{font-size:13px;color:var(--dim)}
+.msg .who b{color:var(--ink);margin-right:6px}
+.msg.claude .who b{color:var(--copper)}.msg.gpt .who b,.msg.dot .who b{color:var(--navy)}
+.msg.user{margin-left:auto;width:fit-content;max-width:min(620px,88%);background:var(--mine);padding:8px 14px;border-radius:10px}
+.msg.system,.msg.progress{color:var(--dim);font-size:14px}
+.body>:first-child{margin-top:2px}.body>:last-child{margin-bottom:0}
+.body p,.body ul,.body ol{margin:6px 0}.body h4{margin:12px 0 4px;font-size:15px}
+.wrap{overflow-x:auto}table{border-collapse:collapse;font-size:14px;margin:8px 0}td,th{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
+code{font:13px Consolas,monospace;background:color-mix(in srgb,var(--line) 45%,transparent);padding:1px 4px;border-radius:4px}
+pre{overflow:auto;padding:10px;border:1px solid var(--line);border-radius:6px}pre code{background:none;padding:0}
+form{padding:12px 20px 16px;background:var(--panel);border-top:1px solid var(--line)}
+fieldset{border:0;padding:0;margin:0 0 8px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.row{display:flex;gap:10px;align-items:flex-end}
+textarea{flex:1;min-width:0;resize:vertical;min-height:52px;max-height:240px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+button{font:inherit;padding:8px 18px;border-radius:8px;border:1px solid var(--navy);background:var(--navy);color:var(--panel);cursor:pointer}
+button.plain{background:none;color:var(--navy);padding:3px 12px;font-size:13px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--copper);outline-offset:2px}
+#note{font-size:13px;color:var(--dim);margin:8px 0 0}
+#note.bad{color:#b3261e}@media(prefers-color-scheme:dark){#note.bad{color:#ffb4ab}}
+aside{overflow:auto;padding:16px 20px;border-left:1px solid var(--line);background:var(--panel);font-size:14px}
+aside table,aside tbody,aside tr,aside td{display:block;border:0;padding:0}aside thead{display:none}
+aside tr{padding:10px 0;border-top:1px solid var(--line)}aside td:first-child{font-weight:600}aside td:nth-child(2){color:var(--copper)}aside td:nth-child(n+3){color:var(--dim)}
+[hidden]{display:none!important}
+@media(max-width:820px){body{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}aside{grid-row:3;max-height:30dvh;border-left:0;border-top:1px solid var(--line)}}
+</style>
+<header><h1>Needle 聊天室</h1><span id="status" role="status">連線中</span><button id="stop" class="plain" hidden>停止 GPT</button></header>
+<main>
+  <div id="log" aria-live="polite"></div>
+  <form id="form">
+    <fieldset><span>傳給</span>
+      <label><input type="radio" name="to" value="all" checked> 全體</label>
+      <label><input type="radio" name="to" value="claude"> Claude</label>
+      <label><input type="radio" name="to" value="gpt"> GPT</label></fieldset>
+    <div class="row"><textarea id="text" aria-label="訊息" placeholder="輸入訊息，Enter 送出，Shift+Enter 換行"></textarea><button id="send">送出</button></div>
+    <p id="note">對話會同步到你的私有 GitHub，請勿貼密碼或金鑰。</p>
+  </form>
+</main>
+<aside id="board" aria-label="進度板"></aside>
+<script>
+const token="__TOKEN__",$=id=>document.getElementById(id),names={user:"你",claude:"Claude",gpt:"GPT",dot:"dot",system:"系統",all:"全體"};
+let after=0,lastBoard="";
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function inline(s){
+  return s.split(/(`[^`]+`)/).map(p=>/^`[^`]+`$/.test(p)?`<code>${esc(p.slice(1,-1))}</code>`:
+    esc(p).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>').replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")).join("");
+}
+function md(src){
+  const L=src.split("\n"),out=[];let i=0;
+  const cells=r=>r.trim().replace(/^\||\|$/g,"").split("|").map(c=>inline(c.trim()));
+  while(i<L.length){
+    const l=L[i];let m;
+    if(/^\s*```/.test(l)){const b=[];i++;while(i<L.length&&!/^\s*```/.test(L[i]))b.push(L[i++]);i++;out.push(`<pre><code>${esc(b.join("\n"))}</code></pre>`)}
+    else if(/^\s*\|/.test(l)&&/^\s*\|?[\s:|-]+$/.test(L[i+1]||"")){const h=cells(l);i+=2;let r="";while(i<L.length&&/^\s*\|/.test(L[i]))r+="<tr>"+cells(L[i++]).map(c=>`<td>${c}</td>`).join("")+"</tr>";
+      out.push(`<div class="wrap"><table><thead><tr>${h.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${r}</tbody></table></div>`)}
+    else if(m=l.match(/^#{1,6}\s+(.*)/)){out.push(`<h4>${inline(m[1])}</h4>`);i++}
+    else if(/^\s*([-*]|\d+\.)\s/.test(l)){const t=/^\s*\d/.test(l)?"ol":"ul";let r="";while(i<L.length&&(m=L[i].match(/^\s*(?:[-*]|\d+\.)\s+(.*)/))){r+=`<li>${inline(m[1])}</li>`;i++}out.push(`<${t}>${r}</${t}>`)}
+    else if(!l.trim())i++;
+    else{const b=[];do b.push(inline(L[i++]));while(i<L.length&&L[i].trim()&&!/^\s*([-*]\s|\d+\.\s|\||#|```)/.test(L[i]));out.push(`<p>${b.join("<br>")}</p>`)}
+  }
+  return out.join("");
+}
+function add(m){
+  const d=document.createElement("div");d.className=`msg ${m.from} ${m.kind==="progress"?"progress":""}`;
+  const to=m.to==="all"||m.from==="system"?"":` 給 ${names[m.to]}`,job=m.from==="claude"&&m.mode!=="read"?"，派工":"";
+  d.innerHTML=`<div class="who"><b>${names[m.from]}</b>${to}${job} ${m.at.slice(5,16)}</div><div class="body">${md(m.text)}</div>`;$("log").append(d);
+}
+async function poll(){
+  try{
+    const r=await(await fetch(`/api/messages?after=${after}`)).json(),box=$("log"),end=box.scrollHeight-box.scrollTop-box.clientHeight<80;
+    for(const m of r.messages){if(m.id>after){add(m);after=m.id}}
+    if(r.messages.length&&end)box.scrollTop=box.scrollHeight;
+    if(!after)box.innerHTML='<p id="empty">還沒有訊息。直接問 GPT 或 Claude 目前進度。</p>';else $("empty")?.remove();
+    $("status").textContent=r.busy?`GPT 工作中 ${Math.floor(r.seconds/60)}:${String(r.seconds%60).padStart(2,"0")}　${r.activity}${r.waiting?`　後面還有 ${r.waiting} 則`:""}`:"GPT 待命中";
+    $("stop").hidden=!r.busy;
+    if(r.board!==lastBoard){lastBoard=r.board;$("board").innerHTML=md(r.board)}
+  }catch{$("status").textContent="聊天室沒有回應，請確認它還開著"}
+  setTimeout(poll,1500);
+}
+async function send(path,body){
+  const r=await fetch(path,{method:"POST",headers:{"X-Room-Token":token,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(!r.ok)throw new Error((await r.json()).error);
+}
+$("form").onsubmit=async e=>{
+  e.preventDefault();const t=$("text"),v=t.value.trim();if(!v)return;$("send").disabled=true;
+  try{await send("/api/send",{text:v,to:document.querySelector("[name=to]:checked").value});t.value="";$("log").scrollTop=1e9;$("note").className="";$("note").textContent="對話會同步到你的私有 GitHub，請勿貼密碼或金鑰。"}
+  catch(x){$("note").className="bad";$("note").textContent=`沒有送出：${x.message}`}
+  $("send").disabled=false;t.focus();
+};
+$("text").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("form").requestSubmit()}};
+$("stop").onclick=()=>send("/api/stop",{}).catch(()=>{});
+poll();
+</script>
+</html>

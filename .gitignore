@@ -1,1 +1,5 @@
 __pycache__/
+room/state.json
+room/state.tmp
+room/claude.token
+room/reply.tmp
