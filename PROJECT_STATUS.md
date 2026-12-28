@@ -105,3 +105,6 @@ Claude 在 2560×1600、144 DPI 實測 #22 字體清晰，但最小視窗有 9 �
 沙盒內以 runpy 在測試行程將 tempfile.TemporaryDirectory 換成 output 下的一般唯一目錄。Claude 在沙盒外以真視窗驗過：預設與最小尺寸均無裁切，12 支 GUI／CLI 回歸全部通過（步驟見 [05](workstreams/05-windows/README.md)）。跨螢幕縮放未驗。
 ## 2026-12-29 · Wilcom 交接包（codex/04-handoff）
 自 main 95349e1 新增 `wilcom_handoff.py` 與 `wilcom_handoff_check.py`，把 Studio JSON 轉成 `clean.svg`、`objects.csv`、`CHECK.md`。Windows Python 3.12.10 實測晨嶺 3 物件、布章 4 物件（含 1 孔）、單物件矩形 1 物件，獨立解析後尺寸、物件數、順序、顏色、節點、曲線與孔洞相符，重跑逐位元組相同；其餘針法用自製夾具核對；10 個破壞反例與交叉雙軌都被抓到。產出在 `workstreams/04-emb/handoff`。未驗：Wilcom 匯入、轉換、行距換算、另存與重開 EMB。未改製版核心，未安裝 Wilcom。
+## 2026-12-29｜01 教材 #44
+
+Windows 文件檢查（95349e1）｜Python -B 以 csv 比對 50 個標題，8 張卡欄位通過，urllib 預設驗證查 15 個官方來源均 HTTP 200。合成、Linux、實繡未測。正式課程完整核看 0/50。下一步由 Claude 核對 workstreams/01-lesson/cards/README.md 的 12 題。
