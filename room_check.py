@@ -162,6 +162,23 @@ check("EMB 交接（名稱有空白）能發言", cli("claude:EMB 交接", "say"
 check("不存在的身分被拒絕", cli("claude:老闆", "say", "x")[0] != 0)
 check("不能用身分名稱跳出資料夾找權杖", cli("../claude", "status")[0] != 0)
 
+a = room.crew["gpt"]
+a.update(busy=True, since=time.time(), report=None)
+room.activity(a, "讀任務")
+room.report("gpt", "正在做", "核對")
+check("近況採最新回報", look("gpt")["text"] == "核對")
+room.report("gpt", "卡住", "缺檔")
+check("卡住與忙碌狀態同步", look("gpt")["state"] == "stuck")
+room.activity(a, "續做")
+check("近況採更新的自動活動", look("gpt")["state"] == "work" and look("gpt")["text"] == "續做")
+room.report("gpt", "等使用者", "請確認")
+check("忙碌等待", look("gpt")["state"] == "wait")
+pending = room.finish_goal(a, g)
+a["busy"] = False
+check("未完成交件保留等待", pending["state"] == "等使用者" and look("gpt")["state"] == "wait" and not all(x["done"] for x in pending["steps"]))
+a["report"] = None
+check("無等待回報交件仍卡住", room.finish_goal(a, g)["state"] == "卡住")
+
 print(f"\n{'全部通過' if not failed else f'{failed} 項失敗'}")
 sys.stdout.flush()
 shutil.rmtree(DATA, ignore_errors=True)
