@@ -118,16 +118,29 @@ form#say:focus-within{border-color:var(--soft)}
 #board{overflow:auto;padding:28px 22px;display:flex;flex-direction:column;gap:30px}
 #board ol,#lines{list-style:none;margin:12px 0 0;padding:0}
 #board ol li{font-size:14px;line-height:1.6;padding:0 0 12px}
-#lines>li{border-top:1px solid var(--edge);padding:16px 0 12px}
-.line{display:flex;justify-content:space-between;align-items:baseline}.line b{font:400 17px/1.4 var(--round)}.line span{font-size:13px;color:var(--soft)}.line.wait span{color:var(--alert)}
-#lines p{margin:0;font-size:14px;line-height:1.6}#lines .none{color:var(--soft);font-size:13px}
-.goal{margin:8px 0 12px}#lines .aim{margin-bottom:6px}
-.seam{display:flex;gap:4px;align-items:center}.seam i{flex:1;height:5px;border-radius:3px;border:1px solid var(--soft);opacity:.45}.seam i.done{background:var(--t);border-color:var(--t);opacity:1}
-.seam span{font:15px/1 var(--num);min-width:42px;text-align:right}
-.goal.on .seam i:not(.done){animation:wait 1.6s ease-in-out infinite}.goal.on .seam i:not(.done)~i:not(.done){animation:none}@keyframes wait{50%{background:var(--t);opacity:.9}}
-#lines .by{font-size:13px;color:var(--soft);margin-top:5px}.by b{font:400 14px var(--round);color:var(--t)}
-.goal ul{list-style:none;margin:6px 0 0;padding:0;font-size:13px;line-height:1.6;color:var(--soft)}.goal li{padding-left:18px;position:relative}.goal li::before{content:"";position:absolute;left:2px;top:.55em;width:7px;height:7px;border:1px solid var(--soft);border-radius:50%}.goal li.done::before{background:var(--t);border-color:var(--t)}
-#lines details p{margin:0 0 8px}#lines details p+p{color:var(--ink)}#lines summary{padding:2px 0 6px}
+/* 任務樹：線、目標、檢查項；右邊（窄時在下方）共用一條時間軸 */
+#board{container-type:inline-size}#lines{--w:100cqi;margin:6px 0 0;display:block}
+.bh{display:flex;align-items:baseline;gap:4px}.bh h2{margin-right:auto}
+.rw{display:grid;grid-template-columns:minmax(0,1fr);row-gap:3px}.tk{position:relative;width:var(--w);justify-self:end;height:20px;background:var(--grid)}
+.axis{position:sticky;top:-28px;z-index:2;background:var(--cloth);padding:6px 0 0;font:13px/20px var(--num);color:var(--soft)}.axis .tk{height:24px}.axis span span{position:absolute;transform:translateX(-50%);white-space:nowrap}.axis .now{color:var(--ink);font-family:var(--round);transform:translateX(-100%)}
+#lines summary{list-style:none;width:auto;padding:0;font-size:inherit;color:var(--ink)}#lines summary::-webkit-details-marker{display:none}
+.lb{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:0 6px;align-items:baseline;overflow-wrap:anywhere}
+.lb::before{content:"";width:7px;height:7px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(-45deg);align-self:start;margin-top:.5em}details[open]>summary>.lb::before{transform:rotate(45deg)}
+#lines .ln{border-top:1px solid var(--edge);padding:12px 0 10px;font-size:14px;line-height:1.55;color:var(--ink)}.ln>summary .lb{font:400 17px/1.4 var(--round)}.lb>small{font:13px "Noto Sans TC",sans-serif;color:var(--soft)}.lb>small.hot{color:var(--alert)}
+.kids{margin-left:6px;padding-left:14px;border-left:2px dashed var(--edge)}.kids>p{padding-top:4px}
+.gl{padding-top:12px;font-size:14px}.gl .who{grid-column:2/4;font-size:13px;color:var(--soft)}.gl .who b{font:400 14px var(--round);color:var(--t)}
+.gl ul{list-style:none;margin:6px 0 0 6px;padding:0;font-size:13px;line-height:1.6;color:var(--soft)}.gl li{padding-left:22px;position:relative}.gl li::before{content:"";position:absolute;left:2px;top:.5em;width:8px;height:8px;border:1px solid var(--soft);border-radius:50%}.gl li.done::before{background:var(--t);border-color:var(--t)}.gl li.cur{color:var(--ink)}.gl li.cur::before{border:2px solid var(--t)}
+.gl p.when{margin:4px 0 0 28px;font-size:13px;color:var(--soft)}
+.sp{position:absolute;top:4px;height:12px;min-width:7px;border-radius:6px;background:repeating-linear-gradient(62deg,#fff6 0 1px,transparent 1px 3px) var(--f)}
+.sp.run{border-radius:6px 0 0 6px;background:linear-gradient(90deg,transparent 70%,#fff8 0) 0/14px 100% var(--f);animation:run .9s linear infinite}@keyframes run{to{background-position-x:14px}}
+.sp.cutl{border-top-left-radius:0;border-bottom-left-radius:0}
+.sp.lag{top:9px;height:2px;min-width:0;border-radius:0;background:repeating-linear-gradient(90deg,var(--soft) 0 5px,transparent 5px 9px)}.sp.lag.hot{background:repeating-linear-gradient(90deg,var(--alert) 0 5px,transparent 5px 9px)}
+.sp.dot{width:11px;height:11px;margin-left:-5px;background:none;border:2px solid var(--f);border-radius:50%}
+.kn{position:absolute;top:7px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--cloth);box-shadow:0 0 0 1.5px var(--ink)}.ln>summary .kn{display:none}.gl time{font:13px var(--num);margin-left:4px;white-space:nowrap}
+.ln>summary .sp{top:6px;height:8px}.ln>summary .sp.lag{display:none}.ln>summary .sp.dot{width:8px;height:8px}
+@container(min-width:600px){#lines{--w:54cqi}#lines .rw{grid-template-columns:minmax(0,1fr) var(--w);column-gap:18px}.kids{position:relative;isolation:isolate}.kids::before{content:"";position:absolute;z-index:-1;inset:0 0 0 auto;width:var(--w);background:var(--grid)}.kids .tk{background:none;align-self:stretch;height:auto;min-height:24px}.gl{padding-top:0}.gl>summary{padding:0}.gl .lb{padding:8px 0}.kids>p{max-width:calc(46cqi - 40px)}.sp{top:calc(50% - 6px)}.kn{top:calc(50% - 3px)}.sp.lag{top:calc(50% - 1px)}.sp.dot{top:calc(50% - 6px)}}
+#wide{display:none}@media(min-width:1280px){#wide{display:block}body[data-wide] #talk{display:none}body[data-wide] #board{grid-area:2/2/3/4;border-left:1px solid var(--edge);padding-inline:32px}}
+#lines p{margin:0;line-height:1.6}#lines .none{color:var(--soft);font-size:13px}#lines .ev{font-size:13px;color:var(--soft);padding-top:4px}#lines .ev summary{color:var(--soft);width:fit-content;text-decoration:underline;text-underline-offset:3px}#lines .ev p{margin:4px 0}
 dialog{border:1px solid var(--edge);border-radius:16px 16px 4px 16px;background:var(--sheet);color:var(--ink);padding:24px;width:min(400px,calc(100vw - 32px))}dialog::backdrop{background:#10142699}
 dialog form{display:grid;gap:14px}dialog label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
 dialog input,dialog select{background:var(--cloth);border:1px solid var(--edge);border-radius:8px;padding:9px 11px;width:100%;color:var(--ink)}
@@ -175,7 +188,7 @@ body:not([data-tab=people]) #people,body[data-tab=people] #talk{display:none}
     <p class="err" role="alert" hidden></p>
   </form>
 </main>
-<aside id="board" aria-label="進度"><section id="ask"><h2>其他等你的事</h2><ol></ol></section><section><h2>進度</h2><ul id="lines"></ul></section></aside>
+<aside id="board" aria-label="進度"><section id="ask"><h2>其他等你的事</h2><ol></ol></section><section><div class="bh"><h2>進度</h2><button class="quiet" id="span" hidden></button><button class="quiet" id="wide">放大</button></div><div id="lines"></div></section></aside>
 <dialog id="join" aria-labelledby="jt"><form method="dialog"><h2 id="jt">加入 Codex</h2>
   <label>會話（現有的會複製一份，原會話不變）<select name="thread"><option value="">開新會話</option></select></label>
   <label>名稱<input name="name" required maxlength="16" autocomplete="off"></label>
@@ -245,7 +258,7 @@ function steps(m){ // 過程收在一起，不洗版
   if(!box&&job){job.insertAdjacentHTML("beforeend",`<details id="steps${m.task}"><summary></summary><div class="text"></div></details>`);box=$(`#steps${m.task}`)}
   if(!box){const d=document.createElement("div");d.className=`msg steps ${hue(m.from)}`;d.dataset.from=m.from;d.dataset.to="[]";d.innerHTML=`${face(m.from)}<details${m.task?` id="steps${m.task}"`:""}><summary></summary><div class="text"></div></details>`;$("#log").append(d);sift(d);box=$("details",d)}
   $(".text",box).insertAdjacentHTML("beforeend",`<p>${inline(m.text)}</p>`);$("summary",box).textContent=`${name(m.from)} 的過程 ${$$("p",box).length} 則`}
-const plain=s=>s.replace(/`?codex\/(\d\d)[\w-]*`?/g,(_,l)=>`${lineName(l).replace(/^\d+\s*/,"")}的修改`).replace(/`main`/g,"正式版").replace(/（`?[0-9a-f]{7,40}`?）|`[0-9a-f]{7,40}`/g,"").replace(/([\u4e00-\u9fff，。：；]) +(?=[\u4e00-\u9fff])/g,"$1").replace(/的修改 /g,"的修改");
+const plain=s=>s.replace(/`?codex\/(\d\d)[\w-]*`?/g,(_,l)=>`${lineName(l).replace(/^\d+\s*/,"")}的修改`).replace(/`main`/g,"正式版").replace(/（?`?\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b`?）?/g,"").replace(/([\u4e00-\u9fff，。：；]) +(?=[\u4e00-\u9fff])/g,"$1").replace(/的修改 /g,"的修改");
 function first(s,max=90){ // 第一句結論；不留半截的粗體或程式碼
   s=s.replaceAll("**","").split("\n").map(l=>l.replace(/^(\s*@\S+|\s*#\d+[｜|　]?)+\s*/,"").replace(/^#+\s*/,"").trim()).find(l=>l&&!/^[|`-]/.test(l))||s.trim();
   let cutAt=s.search(/[。；！？]/);s=cutAt>5?s.slice(0,cutAt+1):s;if(s.length>max)s=s.slice(0,max)+"…";
@@ -262,11 +275,37 @@ function add(m){
 function fuel(k,u){ // 和 Claude app 同方向：顯示已用
   const w=u?.windows||[],a=w[0],at=a&&(a.label==="5 小時"?a.reset.slice(6):a.reset);
   return`<div class="fuel ${hue(k==="Claude"?"claude":"gpt")}">${w.map((x,i)=>{const n=100-x.left,low=n>75?"low":"",c=i?"week":"";return`${i?'<span class="week">本週</span>':`<h2>${k}</h2>`}<b class="${c} ${low}"><small>已用</small> ${n}%</b><div class="bar ${c} ${low}" role="meter" aria-label="${k} ${x.label}已用" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${n}" title="${x.label}，${x.reset} 重置"><i style="width:${n}%"></i></div>`}).join("")||`<h2>${k}</h2>`}<span class="when">${a?`${at} 重置<br>${u.at||""} 讀取`:u?"讀不到":"讀取中"}</span></div>`}
-// 完成度就是縫線：一個檢查項一針，縫好的是執行者的線色，沒縫的只留針孔
-function goal(g){
-  const on=crewNow().some(p=>p.key===g.who&&p.state==="work"&&g.state==="進行中"),n=g.steps.filter(s=>s.done).length;
-  const w=crewNow().find(p=>p.key===g.who),state=g.state==="完成"?"已完成":g.state==="卡住"?"卡住":g.state==="等使用者"?"等你":g.state==="待驗收"||n===g.steps.length?"檢查中":on?"正在做":["wait","stuck","stale"].includes(w?.state)?word[w.state]:"暫停";const next=cur(g);
-  return`<div class="goal ${hue(g.who)} ${on?"on":""}"><p class="aim">${inline(g.goal)}</p><div class="seam" role="progressbar" aria-valuemin="0" aria-valuemax="${g.steps.length}" aria-valuenow="${n}" aria-label="完成度">${g.steps.map(s=>`<i class="${s.done?"done":""}" title="${esc(s.text)}"></i>`).join("")}<span>${n}/${g.steps.length}</span></div>${next?`<p class="none">下一項：${inline(next)}</p>`:""}<p class="by">${face(g.who,"",1)}<b>${esc(name(g.who))}</b> ${state}</p></div>`}
+// 任務樹的時間：只畫有紀錄的。沒記錄開始時間的，只畫最後更新的那一點
+const tm=s=>new Date(s.replace(" ","T")).getTime(),hm=x=>{const d=new Date(x),p=n=>String(n).padStart(2,"0");return`${new Date().toDateString()===d.toDateString()?"":`${d.getMonth()+1}/${d.getDate()} `}${p(d.getHours())}:${p(d.getMinutes())}`};
+function life(g,now){
+  const jobs=g.tasks.map(i=>all.get(i)).filter(Boolean),starts=[g.since,jobs[0]?.at].filter(Boolean).map(tm),start=starts.length?Math.min(...starts):null;
+  const run=g.state==="進行中",ans=[...all.values()].filter(m=>m.from===g.who&&m.kind==="message"&&m.reply===g.tasks.at(-1)&&g.tasks.length).at(-1);
+  const n=g.steps.filter(s=>s.done).length,w=crewNow().find(p=>p.key===g.who),on=run&&w?.state==="work"&&(!w.a||g.tasks.includes(w.a.task));
+  const held=run&&!on&&n<g.steps.length&&["wait","stuck","stale"].includes(w?.state)&&word[w.state]; // 目標還開著，但負責人等你、卡住或沒消息
+  const state=g.state==="完成"?"完成":g.state==="卡住"?"卡住":g.state==="等使用者"?"等你":g.state==="待驗收"?"檢查中":on?"進行中":n===g.steps.length?"檢查中":held||"暫停";
+  const ago=held?(w.a||w.state==="stale"?w.upd:w.time)??w.upd:null,halt=ago==null?null:Math.round((Date.now()-ago*1e3)/1e3)*1e3,live=run&&halt===null;
+  const real=g.state==="完成"&&g.done_at,end=live?now:Math.max(halt??tm(real||ans?.at||g.at),start||0);
+  return{g,start,end,n,on,live,state,held,fin:real?"完成":ans?"交件":"最後更新",about:g.state==="完成"&&!real,open:g.state!=="完成",hot:/卡住|等你|可能已停/.test(state)}}
+let zoomAll=false;const opened=new Map();
+function tree(rows){
+  const now=Math.floor(Date.now()/6e4)*6e4+6e4,H=36e5,items=S.goals.filter(g=>g.state!=="停止").map(g=>life(g,now)).sort((a,b)=>(a.start??a.end)-(b.start??b.end));
+  const first0=Math.min(now-H,...items.map(i=>i.start??i.end)),need=Math.min(now-3*H,...items.filter(i=>i.open).map(i=>i.start??i.end)),span=[3,6,12,24,72,168,720].map(h=>h*H).find(s=>s*1.02>=now-need)||now-need,near=Math.max(first0,now-span);
+  const A=zoomAll?first0:near,B=now+(now-A)*.03,x=v=>Math.max(0,Math.min(100,(v-A)/(B-A)*100)),btn=$("#span");btn.hidden=near<=first0;btn.textContent=zoomAll?"只看近期":"看全部時間";
+  const room=$("#board").clientWidth-40,wide=room>600?room*.54:room,most=room>600?7:4,gap=[.25,.5,1,2,3,6,12,24,48,96,168,336,720].map(h=>h*H).find(s=>(B-A)/s<=most)||(B-A)/most,zero=new Date(now);zero.setHours(0,0,0,0);
+  const ticks=[];for(let v=+zero+Math.ceil((A-zero)/gap)*gap;v<now;v+=gap)ticks.push(v);
+  const day=v=>{const d=new Date(v);return gap>=24*H||!d.getHours()&&!d.getMinutes()?`${d.getMonth()+1}/${d.getDate()}`:`${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`};
+  const line=(v,c,w)=>`linear-gradient(${c},${c}) ${v.toFixed(2)}% 0/${w}px 100% no-repeat`,grid=[line(x(now),"var(--ink)",2),...ticks.map(v=>line(x(v),"var(--edge)",1))].join(",");
+  const when=i=>i.start===null?`開始時間沒有記錄，${hm(i.end)} 最後更新`:i.live?`${hm(i.start)} 開始，到現在 ${dur((now-i.start)/1e3).replace("剛開始","不到 1 分鐘")}`:i.held?`${hm(i.start)} 開始，${i.state==="可能已停"?`${hm(i.end)} 後沒有消息`:`${hm(i.end)} 起${i.state}`}`:`${hm(i.start)} 開始，${i.about?"約 ":""}${hm(i.end)} ${i.fin}，共${i.about?"約":""} ${dur((i.end-i.start)/1e3).replace("剛開始","不到 1 分鐘")}`;
+  const bar=i=>{const t=`title="${esc(i.g.goal)}，${when(i)}"`,h=hue(i.g.who);if(i.end<A)return"";if(i.start===null)return`<i class="sp dot ${h}" style="left:${x(i.end)}%" ${t}></i>`;
+    const l=x(i.start),w=x(i.end)-l;return`<i class="sp ${h} ${i.on?"run":""} ${i.start<A?"cutl":""}" style="left:${l}%;width:${w}%" ${t}></i>${i.g.steps.filter(s=>s.done&&s.at&&tm(s.at)>=Math.max(A,i.start)&&tm(s.at)<=i.end).map(s=>`<i class="kn" style="left:${x(tm(s.at))}%" title="${esc(s.text)}，${hm(tm(s.at))} 完成"></i>`).join("")}${i.open&&!i.live?`<i class="sp lag ${i.hot?"hot":""}" style="left:${l+w}%;width:${x(now)-l-w}%"></i>`:""}`};
+  const isOpen=(k,d)=>(opened.has(k)?opened.get(k):d)?"open":"";
+  const node=i=>{const g=i.g,k="G"+g.id,next=cur(g);return`<details class="gl ${hue(g.who)}" data-k="${k}" ${isOpen(k,false)}><summary class="rw"><span class="lb"><span>${inline(plain(g.goal))}</span><small class="${i.hot?"hot":""}">${i.state} ${i.n}/${g.steps.length}</small><span class="who">${face(g.who,"",1)}<b>${esc(name(g.who))}</b>${i.open&&next?`，下一項：${inline(plain(next))}`:""}</span></span><span class="tk">${bar(i)}</span></summary><p class="when">${when(i)}</p><ul>${g.steps.map(s=>`<li class="${s.done?"done":s.text===next?"cur":""}">${inline(s.text)}${s.done&&s.at?` <time>${hm(tm(s.at))}</time>`:""}</li>`).join("")}</ul></details>`};
+  return`<div style="--grid:${grid}"><div class="axis rw"><span></span><span class="tk">${ticks.filter(v=>x(v)>5&&x(v)<x(now)-11e3/wide).map(v=>`<span style="left:${x(v)}%">${day(v)}</span>`).join("")}<span class="now" style="left:calc(${x(now)}% - 6px)">現在 ${hm(now-6e4)}</span></span></div>${rows.map(r=>{
+    const id=r[0].split(" ")[0],mine=items.filter(i=>i.g.line===id),live=mine.filter(i=>i.open),old=mine.filter(i=>!i.open),state=mine.some(i=>i.state==="卡住")?"卡住":{等使用者:"等你",待派:"暫停",待驗收:"檢查中"}[r[1]]||r[1],k="L"+id,ok="O"+id;
+    const past=old.map(node).join("");
+    return`<details class="ln" data-k="${k}" data-name="${esc(r[0])}" ${isOpen(k,live.length>0||/等你|卡住|進行中/.test(state))}><summary class="rw"><span class="lb"><span>${esc(r[0])}</span><small class="${/等你|卡住/.test(state)?"hot":""}">${esc(state)}</small></span><span class="tk">${mine.map(bar).join("")}</span></summary>
+      <div class="kids"><p><span class="none">現在　</span>${inline(first(plain(r[2]),44))}</p><p><span class="none">下一步　</span>${inline(first(plain(r[3]),44))}</p>${live.map(node).join("")}${live.length&&old.length?`<details class="gl" data-k="${ok}" ${isOpen(ok,false)}><summary class="rw"><span class="lb"><span class="none">已完成 ${old.length} 個</span></span><span class="tk">${old.map(bar).join("")}</span></summary>${past}</details>`:past}
+      <details class="ev" data-k="E${id}" ${isOpen("E"+id,false)}><summary>證據</summary><p>${inline(r[2])}</p><p>${inline(r[3])}</p></details></div></details>`}).join("")}</div>`}
 // 每個人現在的樣子。舊伺服器沒有 claudes 時，從目標猜出有哪些 Claude
 const ago=at=>(Date.now()-new Date(at.replace(" ","T")))/1e3,dur=s=>s<60?"剛開始":s<3600?`${Math.floor(s/60)} 分鐘`:s<86400?`${Math.floor(s/3600)} 小時${Math.floor(s%3600/60)?` ${Math.floor(s%3600/60)} 分`:""}`:`${Math.floor(s/86400)} 天`;
 function people(){
@@ -320,10 +359,7 @@ function draw(){
   $(".none-yet")?.remove();if(sel&&!$$("#log .msg").some(d=>!d.hidden))$("#log").insertAdjacentHTML("beforeend",`<p class="empty none-yet">還沒有和${esc(sel.name)}有關的對話</p>`);
   const def=all_.find(p=>p.key===(S.default||"claude"));box.placeholder=`直接說就是給${def?.name||"Claude"}${def&&!def.online?"（離線，訊息會留著）":""}`;
   const B=S.board,rows=B.split("\n").filter(l=>l.startsWith("|")).slice(2).map(l=>l.replace(/^\||\|\s*$/g,"").split("|").map(c=>c.trim()));
-  const open=new Set($$("#lines details[open]").map(d=>d.dataset.k));
-  put($("#lines"),"lines",rows.map(r=>{const line=r[0].split(" ")[0],mine=S.goals.filter(g=>g.line===line&&g.state!=="停止"),live=mine.filter(g=>g.state!=="完成"),show=live.length?live:mine.slice(-1),old=mine.filter(g=>!show.includes(g)).length;
-    const state=mine.some(g=>g.state==="卡住")?"卡住":{等使用者:"等你",待派:"暫停",待驗收:"檢查中"}[r[1]]||r[1];
-    return`<li><div class="line ${/等你|卡住/.test(state)?"wait":""}"><b>${esc(r[0])}</b><span>${esc(state)}</span></div><p><span class="none">現在　</span>${inline(first(plain(r[2]),44))}</p><p><span class="none">下一步　</span>${inline(first(plain(r[3]),44))}</p>${live.map(goal).join("")}<details data-k="${esc(r[0])}"><summary>證據</summary><p>${inline(r[2])}</p><p>${inline(r[3])}</p>${show.flatMap(g=>g.steps).map(s=>`<p class="none">${s.done?"已完成":"未完成"}：${inline(s.text)}</p>`).join("")}${old?`<p class="none">另有 ${old} 個已完成的目標</p>`:""}</details></li>`}).join(""))&&$$("#lines details").forEach(d=>d.open=open.has(d.dataset.k));
+  const at=document.activeElement?.closest?.("#lines summary")?.parentNode.dataset.k;if(put($("#lines"),"lines",tree(rows))&&at)$(`#lines [data-k="${at}"]>summary`)?.focus();
   const asks=(B.split(/## 等使用者\s*\n/)[1]||"").split(/\n## /)[0].split("\n").filter(l=>/^\d+\./.test(l)).map(l=>l.replace(/^\d+\.\s*/,""));
   const ask0=asks[0]||(needs[0]?`${needs[0].name}：${needs[0].text}`:""),pin=$("#pin");pin.hidden=false;pin.className=ask0?"need":"";put(pin,"pin",`${face("user")}<span>${ask0?inline(plain(ask0)):`目前不用你處理${busy[0]?`：${esc(busy[0].name)} 正在${inline(first(busy[0].goal?.goal||busy[0].text,40)).replace(/^正在/,"")}`:"，也沒有人在工作"}`}</span>`);
   $("#ask").hidden=asks.length<2;put($("#ask ol"),"ask",asks.slice(1).map(a=>`<li>${inline(plain(a))}</li>`).join(""));
@@ -348,7 +384,8 @@ async function poll(){
   catch(e){if(/身分不符/.test(e.message)&&!box.value)return location.reload();fail(say,/fetch/i.test(e.message)?"中控台沒有回應。執行 Start-Room.cmd 重新開啟":e.message,true)}
   timer=setTimeout(poll,1000)}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&timer){clearTimeout(timer);poll()}});
-const go=tab=>{document.body.dataset.tab=tab;$$("#tabs button").forEach(t=>t.setAttribute("aria-selected",t.dataset.go===tab))};
+const widen=on=>{on?document.body.dataset.wide="":delete document.body.dataset.wide;$("#wide").textContent=on?"回對話":"放大";cache.lines="";draw()};
+const go=tab=>{if(tab==="talk"&&"wide"in document.body.dataset)widen(false);document.body.dataset.tab=tab;$$("#tabs button").forEach(t=>t.setAttribute("aria-selected",t.dataset.go===tab))};
 const say=$("#say"),box=$("textarea"),check=$("#edit input");let sticky=false;
 function fail(form,text,conn){if(conn&&!text&&!sticky)return;const p=$(".err",form);p.textContent=text;p.hidden=!text;sticky=conn&&!!text}
 const has=n=>box.value.toLowerCase().includes("@"+n.toLowerCase());
@@ -358,9 +395,10 @@ const quote=id=>{reply=id;$("#to").hidden=!id;if(id){const m=all.get(id);$("#to 
 $("#to button").onclick=()=>quote(null);
 say.onsubmit=async e=>{e.preventDefault();if(!box.value.trim())return;const b=$(".main",say);b.disabled=true;
   try{const m=await api("/api/send",{text:box.value,mode:check.checked?"write":"read",reply});box.value="";quote(null);fail(say,"");if(focus&&m.from!==focus&&!m.to.includes(focus))pick(focus);$("#log").scrollTop=1e9;marks()}catch(x){fail(say,`沒有送出：${x.message}`)}b.disabled=false;box.focus()};
-document.onclick=e=>{const b=e.target.closest("button");if(!b)return;
+document.onclick=e=>{const sm=e.target.closest("#lines summary");if(sm)opened.set(sm.parentNode.dataset.k,!sm.parentNode.open);const b=e.target.closest("button");if(!b)return;
   if(b.dataset.at){const n="@"+b.dataset.at;box.value=has(b.dataset.at)?box.value.replace(new RegExp(n.replace(/[-]/g,"\\-")+"\\s?","i"),""):`${n} ${box.value}`;box.focus();marks()}
   if(b.dataset.stop)api("/api/stop",{key:b.dataset.stop});
+  if(b.id==="wide")widen(!("wide"in document.body.dataset));if(b.id==="span"){zoomAll=!zoomAll;draw()}
   if(b.dataset.go)go(b.dataset.go);
   if(b.dataset.who)pick(b.dataset.who);
   if(b.dataset.ctx){const d=$$(`#m${b.dataset.ctx} details`).find(d=>!d.id);if(d){d.open=true;d.scrollIntoView({block:"start"})}}
@@ -369,7 +407,7 @@ document.onclick=e=>{const b=e.target.closest("button");if(!b)return;
   if(b.classList.contains("more")){const f=b.previousElementSibling,s=f.previousElementSibling;f.hidden=!f.hidden;if(s?.classList.contains("brief"))s.hidden=!f.hidden;b.textContent=f.hidden?"看全文":"收起"}};
 const join=$("#join"),jf=$("form",join);
 $("#no").onclick=()=>join.close();
-$("#add").onclick=async()=>{jf.reset();fail(jf,"");jf.line.innerHTML='<option value="">不限</option>'+$$("#lines details").map(d=>`<option value="${esc(d.dataset.k.split(" ")[0])}">${esc(d.dataset.k)}</option>`).join("");join.showModal();
+$("#add").onclick=async()=>{jf.reset();fail(jf,"");jf.line.innerHTML='<option value="">不限</option>'+$$("#lines .ln").map(d=>`<option value="${esc(d.dataset.name.split(" ")[0])}">${esc(d.dataset.name)}</option>`).join("");join.showModal();
   try{jf.thread.innerHTML='<option value="">開新會話</option>'+(await api("/api/sessions")).map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}catch(x){fail(jf,`讀不到現有會話：${x.message}`)}};
 jf.onsubmit=async e=>{e.preventDefault();try{await api("/api/agents",{name:jf.name.value,line:jf.line.value,thread:jf.thread.value});join.close()}catch(x){fail(jf,x.message)}};
 poll();

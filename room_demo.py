@@ -18,7 +18,8 @@ for f in ("room/messages.jsonl", "room/goals.json", "BOARD.md"):
 os.environ.update(ROOM_DIR=str(data), ROOM_PORT=o.port)
 import room
 
-crew = {k: {"name": n, "line": l, "thread": None, "cwd": None, "seen": 10**9, "running": None} for k, n, l in (("gpt", "GPT", ""), ("codex1", "排針", "03"), ("codex2", "Windows", "05"), ("codex3", "實機", "04"))}
+last = json.loads((data / "messages.jsonl").read_text("utf-8").splitlines()[-1])["id"]
+crew = {k: {"name": n, "line": l, "thread": None, "cwd": None, "seen": last, "running": None} for k, n, l in (("gpt", "GPT", ""), ("codex1", "排針", "03"), ("codex2", "Windows", "05"), ("codex3", "實機", "04"))}
 if o.crowd:
     crew |= {f"codex{i}": {**crew["gpt"], "name": n, "line": "01"} for i, n in ((4, "超級長名稱的成員測試一二三四"), (5, "VeryLongName_123"))}
 (data / "state.json").write_text(json.dumps({"crew": crew}, ensure_ascii=False), "utf-8")

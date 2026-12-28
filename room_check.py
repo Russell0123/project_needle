@@ -92,6 +92,27 @@ check("沒全勾完，總控也不能標完成", hit(B, "/api/goal/check", {"goa
 hit(D, "/api/goal/check", {"goal": gid, "done": [2]})
 check("總控能驗收", hit(B, "/api/goal/check", {"goal": gid, "state": "完成"})[1]["state"] == "完成")
 
+print("\n完成時間")
+mark = lambda **b: hit(B, "/api/goal/check", {"goal": gid, **b})[1]
+real, ticks = room.now, iter(range(60))
+room.now = lambda: f"2026-01-01 00:00:{next(ticks):02}"
+t = mark(undo=[1, 2], state="進行中")
+check("取消勾選與重開會清掉時間", "done_at" not in t and not any("at" in x for x in t["steps"]))
+first = mark(done=[1])["steps"][0].get("at")
+t = mark(done=[1, 2])
+check("勾選會記時間，重複勾不改", first and t["steps"][0]["at"] == first and t["steps"][1]["at"] > first and "done_at" not in t)
+end = mark(state="完成").get("done_at")
+check("標完成會記時間，重複標不改", end and mark(state="完成", note="再標一次")["done_at"] == end)
+check("總控重開後再完成是新時間", "done_at" not in mark(state="進行中") and mark(state="完成")["done_at"] > end)
+rows = room.goals()
+old = next(x for x in rows if x["id"] == gid)
+[x.pop(k, None) for x in (old, *old["steps"]) for k in ("at", "done_at", "since")]
+old["at"] = "2025-12-31 00:00:00"
+room.save_goals(rows)
+t = mark(done=[1], state="完成")
+check("舊資料讀得進來，也不補造時間", t["state"] == "完成" and "done_at" not in t and not any("at" in x for x in t["steps"]))
+room.now = real
+
 print("\n訊息送給誰")
 send = lambda who, text, **kw: hit(who, "/api/send", {"text": text, **kw})[1]
 check("使用者沒點名，給聯絡窗口", send("user", "大家好")["to"] == [W])

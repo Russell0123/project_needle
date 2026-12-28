@@ -267,12 +267,21 @@ def goal_set(gid, sender, done=(), undo=(), state="", who="", task=None, note=No
         for i, value in [(int(i), True) for i in done] + [(int(i), False) for i in undo]:
             if not 1 <= i <= len(g["steps"]):
                 raise ValueError(f"目標 {gid} 沒有第 {i} 項")
-            g["steps"][i - 1]["done"] = value
+            x = g["steps"][i - 1]
+            if value and not x["done"]:  # 完成時間只記真的勾下去的那一刻，舊資料沒有就留白
+                x["at"] = now()
+            elif not value:
+                x.pop("at", None)
+            x["done"] = value
         if state in ("待驗收", "完成") and not all(x["done"] for x in g["steps"]):
             raise ValueError(f"還有檢查項沒完成，不能標成{state}；做不下去請標卡住")
         g.setdefault("since", g["at"])
         if state == "進行中" and g["state"] != state:
             g["since"] = now()
+        if state == "完成" and g["state"] != state:
+            g["done_at"] = now()
+        elif state and state != "完成":
+            g.pop("done_at", None)
         g.update({k: v for k, v in (("state", state), ("who", who)) if v})
         if task:
             g["tasks"].append(task)
