@@ -239,7 +239,7 @@
   "line": "04",
   "goal": "Wilcom 裝好，可以開始首次實測",
   "who": "codex3",
-  "state": "待驗收",
+  "state": "完成",
   "steps": [
    {
     "text": "確認 Codex 能不能操作桌面",
@@ -247,17 +247,17 @@
    },
    {
     "text": "安裝精靈走完",
-    "done": false
+    "done": true
    },
    {
     "text": "核對版本、路徑與簽章",
-    "done": false
+    "done": true
    }
   ],
   "tasks": [
    65
   ],
-  "at": "2026-12-29 02:29:59",
+  "at": "2026-12-29 02:36:58",
   "note": "Sky 與 CUA 僅列出 Claude，Setup 兩行程無可選視窗，無法操作。"
  },
  {
