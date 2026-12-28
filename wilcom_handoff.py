@@ -110,6 +110,11 @@ def clean_svg(doc):
 def extras(o):
     """沒有專屬欄位的 Studio 設定，避免交接時默默遺失。"""
     q, out = o["params"], []
+    if q.get("split_mm"):
+        out.append(f"分割針長 {num(q['split_mm'])} mm")
+    for key, label in (("edge_base", "沿邊底針"), ("zig_base", "鋸齒底針")):
+        if q.get(key):
+            out.append(label + "開")
     for key, label in (("width", "寬度 mm"), ("lines", "波紋線數")):
         if key in q:
             out.append(f"{label} {num(q[key])}")
@@ -195,7 +200,8 @@ def settings(o, r):
     if "base" in q:
         out.append("底針開（類型依布料選）" if q["base"] else "底針關")
     if "center" in q:
-        out.append("底針 Center Run" if q["center"] else "底針關")
+        out.append("底針 Center Run" if q["center"] else
+                   "中心底針關" if q.get("edge_base") or q.get("zig_base") else "底針關")
     if r["其他設定"]:
         out.append(r["其他設定"])
     return "；".join(out).replace("|", "\\|")

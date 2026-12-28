@@ -60,7 +60,12 @@ FIELDS = {
     "base": ("填針底針", True, None, None, tuple(FILL_METHODS), "fill_underlay"),
     "spacing": ("包針間距 mm", 0.4, 0.2, 3, ("satin",), "zigzag_spacing_mm"),
     "center": ("中心底針", False, None, None, ("satin",), "center_walk_underlay"),
+    "edge_base": ("沿邊底針", False, None, None, ("satin",), "contour_underlay"),
+    "zig_base": ("鋸齒底針", False, None, None, ("satin",), "zigzag_underlay"),
+    "split_mm": ("分割針長 mm", 0, 0, 10, ("satin",), "max_stitch_length_mm"),
 }
+
+SATIN_OPTIONS = ("edge_base", "zig_base", "split_mm")
 
 
 def defaults(kind):
@@ -72,7 +77,9 @@ def blank():
 
 
 def check_params(k, params):
-    if not isinstance(params, dict) or params.keys() != defaults(k).keys():
+    expected = defaults(k).keys()
+    optional = set(SATIN_OPTIONS) if k == "satin" else set()
+    if not isinstance(params, dict) or not expected - optional <= params.keys() <= expected:
         raise ValueError("欄位與針法不符")
     for name, v in params.items():
         label, default, lo, hi, *_ = FIELDS[name]
@@ -81,6 +88,8 @@ def check_params(k, params):
                 raise ValueError(label)
         elif type(v) not in (int, float) or not lo <= v <= hi:
             raise ValueError(f"{label} 需介於 {lo} 和 {hi}")
+        elif name == "split_mm" and 0 < v < 0.5:
+            raise ValueError("分割針長 mm 請填 0 或 0.5–10")
         elif name == "lines" and int(v) != v:
             raise ValueError("波紋線數請填整數")
 
@@ -123,7 +132,21 @@ def validate(doc):
         check_geometry(o)
         check_rungs(o)
         check_params(k, o["params"])
-    return doc
+    # Keep UI defaults out of legacy projects. Validate first so false-like
+    # invalid values cannot silently disappear. Never mutate an undo snapshot.
+    objects = None
+    for i, obj in enumerate(doc["objects"]):
+        if obj["kind"] != "satin":
+            continue
+        params = obj["params"]
+        if any(key in params and not params[key] for key in SATIN_OPTIONS):
+            if objects is None:
+                objects = list(doc["objects"])
+            objects[i] = {**obj, "params": {
+                key: value for key, value in params.items()
+                if key not in SATIN_OPTIONS or value
+            }}
+    return doc if objects is None else {**doc, "objects": objects}
 
 
 def execute(doc, op, **args):
@@ -286,6 +309,10 @@ def svg(doc, origin=False):
             )
             style = f"fill:none;stroke:{c};stroke-width:{params['width']}"
         for n, v in params.items():
+            if n in SATIN_OPTIONS and not v:
+                continue
+            if n == "split_mm" and params.get("zig_base"):
+                attr["zigzag_underlay_max_stitch_length_mm"] = str(v)
             if n == "lines":
                 v = int(v)
             if n == "spacing":

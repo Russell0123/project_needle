@@ -7,7 +7,7 @@ from tkinter import filedialog, simpledialog
 from thread_plan import assignments
 from route_audit import audit, summary
 from sample_pack import picture
-from studio_core import DISPLAY_KINDS as KINDS, check_params
+from studio_core import DISPLAY_KINDS as KINDS, check_params, defaults
 
 VERSION = "0.6.0-dev.10"
 
@@ -74,7 +74,7 @@ def preset(app, save):
                 raise ValueError("預設不符，請選 " + KINDS[kind] + " 預設")
             name = label(data["name"])
             check_params(kind, data["params"])
-            if app.change("set", params=data["params"], cycles=data.get("cycles")):
+            if app.change("set", params={**defaults(kind), **data["params"]}, cycles=data.get("cycles")):
                 app.tell(f"物件 {app.index + 1} 已套用 {name}，請重算預覽")
     except Exception as e:
         app.tell("預設失敗 " + str(e))

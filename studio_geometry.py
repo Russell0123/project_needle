@@ -129,10 +129,13 @@ def check_geometry(o):
         raise ValueError("曲線控制點超出畫布")
     if k == "satin":
         a, b = [sample(r, smooth) for r in rails]
-        if not all(0.4 <= math.dist(u, v) <= 10 for u, v in zip(a, b)) or (
+        widths = [round(math.dist(u, v), 12) for u, v in zip(a, b)]
+        if not all(0.4 <= w <= 20 for w in widths) or (
             n > 2 and not simple(a + b[::-1])
         ):
-            raise ValueError("兩軌應同向、不可交叉，對應寬度 0.4–10 mm")
+            raise ValueError("兩軌應同向、不可交叉，對應寬度 0.4–20 mm")
+        if max(widths) > 10 and not o.get("params", {}).get("split_mm"):
+            raise ValueError("平包針超過 10 mm，開啟長針分割即可（上限 20 mm）")
 
 
 def rails_for(obj):
