@@ -3,7 +3,9 @@
 import csv, json, tempfile, sys
 from pathlib import Path
 import pyembroidery as pe
-from studio_core import execute, render
+from studio_core import execute, svg
+from ink.export import export
+import os
 from svg_import import parse
 from dst_audit import records
 from route_audit import audit
@@ -98,7 +100,10 @@ def run(tmp, out):
         point=[7, 8],
     )
     folder = tmp / "engine"
-    render(doc, folder)
+    # The diagnostic needs the raw CLI stream before Studio repairs it.
+    source = tmp / "design.svg"
+    source.write_bytes(svg(doc))
+    export(source, folder, os.environ["INKSTITCH_CLI"])
     raw = (folder / "design.dst").read_bytes()
     new, edits = reroute(doc, raw, extra_mm=0.2)
     assert [n for n, *_ in edits] == [153, 227, 773]
@@ -131,7 +136,7 @@ def run(tmp, out):
     ]
     assert len(after[0]) == len(before[0]) + 3
     print(
-        "PASS independent records, exact clipping, unchanged overlays and jumps, blocked twice"
+        "PASS independent records, exact clipping, unchanged overlays and jumps, blocked before"
     )
 
 

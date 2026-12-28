@@ -339,10 +339,10 @@ def render(doc, folder, cli=None):
         source.write_bytes(svg(doc))
         export(source, folder, cli)
     write_sheet(doc, folder)
-    from route_audit import audit
+    from hole_detour import finish
 
     (folder / "audit.json").write_text(
-        json.dumps(audit(doc, folder), indent=2), encoding="utf8"
+        json.dumps(finish(doc, folder), indent=2), encoding="utf8"
     )
     dst = pe.read_dst(str(folder / "design.dst"))
     colors = re.findall(

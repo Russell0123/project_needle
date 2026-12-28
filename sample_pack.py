@@ -79,6 +79,14 @@ def package(doc, cache, out):
         )
     if any(x["status"] == "over" for x in report["fill_limits"]):
         raise ValueError("填針色段超過專案設定，請檢查面針、底針及連接針後重算")
+    # The final DST cannot reconstruct the original record numbers. Preserve
+    # only the history, after independently checking the entire current audit.
+    previous = cache / "audit.json"
+    if previous.is_file() and hole:
+        saved = json.loads(previous.read_bytes())
+        history = saved.pop("detours", None)
+        if history and saved == json.loads(json.dumps(report)):
+            report["detours"] = history
     form = [["試繡項目", "填寫欄", "單位或說明"]]
     for i, b in enumerate(blocks, 1):
         form.append([f"第 {i} 段實體線號", "", b["rgb"] + "，請填品牌及線號"])
