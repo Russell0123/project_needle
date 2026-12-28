@@ -128,3 +128,10 @@ Windows 文件檢查（95349e1）｜Python -B 以 csv 比對 50 個標題，8 �
 ### #89 Windows 自動尋找 Ink/Stitch（78cd2a4）
 
 合成查找與缺檔回呼 3/3 通過。Windows 清空 PATH、移除 CLI 和設定檔變數，改色晨嶺匯出後回讀 795 落針、三色段，與 QA 參考 DST 位元組一致。測試程序使用 output 下普通目錄替代沙盒受限的暫存目錄。Linux、檔案總管雙擊及實繡未驗。
+
+### Studio 體驗修正 F1、F2（4597083 → codex/studio-ux）
+
+- F1：預覽與編輯的位置一致，尺規、格線和底圖保留。沒有孔的設計，Ink/Stitch 會先置中再寫 DST，所以預覽同時多算一份原點固定的對照，以兩份實際落針相減取得中心。對照失敗只提醒，不擋匯出。
+- F2：Ctrl+S 存回目前檔案，Ctrl+Shift+S 另存；標題顯示檔名與未存記號；關閉或開啟別的檔案時問「儲存／不儲存／取消」。先寫暫存檔再替換，失敗時原檔與內容都保留。
+
+Windows 實測 `python -B studio_ux_check.py`（真視窗與 Ink/Stitch）：ridge、離中心且有寬度的 Zigzag、孔邊繞行，對位差都在 0.05 mm 內；ridge 的 DST 仍是 794aaa7c468b。五種故意改壞都會失敗。workspace、layers、studio、production、svg、commands、windows_cli、hole_detour、windows_dpi（含 --gui、--dst）檢查通過。未驗：Linux、系統選檔視窗的外觀、實繡。F3～F5 未做。

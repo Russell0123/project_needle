@@ -18,7 +18,7 @@ from studio_core import (
     FIELDS,
     blank,
     execute,
-    render,
+    render_preview,
     validate,
 )
 
@@ -45,7 +45,6 @@ class Studio(Workspace, tk.Tk):
     def __init__(self):
         enable_windows_dpi()
         super().__init__()
-        self.title("Project Needle    /    Studio  " + production.VERSION)
         family = "Microsoft JhengHei" if os.name == "nt" else "Noto Sans CJK TC"
         self.option_add("*Font", (family, 10))
         self.configure(bg=BG)
@@ -53,6 +52,8 @@ class Studio(Workspace, tk.Tk):
         self.pool = ThreadPoolExecutor(1)
         self.buttons = {}
         self.doc = self.saved = blank()
+        self.path = None  # 目前的專案檔，Ctrl+S 直接存回這裡
+        self.stitch_center = (25, 25)  # DST 零點在畫布上的位置
         self.history = []
         self.mode = self.drag = self.parts = self.cache = self.photo = None
         self.draft = []
@@ -73,7 +74,8 @@ class Studio(Workspace, tk.Tk):
             ("底圖", self.reference),
             ("匯入 SVG", self.import_svg),
             ("開啟", self.open),
-            ("另存", self.save),
+            ("儲存", self.save),
+            ("另存", self.save_as),
             ("復原", self.undo),
             ("重算預覽", self.preview),
             ("匯出 DST", self.output),
@@ -123,9 +125,55 @@ class Studio(Workspace, tk.Tk):
         self.status.config(text=str(msg)[:105])
 
     def discard(self):
-        return (
-            self.saved == self.doc and not self.draft and not self.pending()
-        ) or messagebox.askyesno("未儲存", "放棄目前變更？")
+        """可以離開目前設計才回 True。選儲存卻沒存成，就留在原地。"""
+        if self.saved == self.doc and not self.draft and not self.pending():
+            return True
+        answer = self.ask_save()
+        return self.save() if answer == "儲存" else answer == "不儲存"
+
+    def ask_save(self):
+        """回傳按鈕文字；按 Esc 或關掉視窗等於取消。"""
+        box = tk.Toplevel(self, bg="white", padx=24, pady=18)
+        box.title("尚未儲存")
+        box.resizable(False, False)
+        box.transient(self)
+        answer = ["取消"]
+
+        def choose(label):
+            answer[0] = label
+            box.destroy()
+
+        name = self.path.name if self.path else "未命名"
+        tk.Label(
+            box, text=f"要儲存「{name}」的變更嗎？", bg="white", fg=NAVY, wraplength=420
+        ).pack(anchor="w", pady=(0, 16))
+        row = tk.Frame(box, bg="white")
+        row.pack(anchor="e")
+        for label in ("儲存", "不儲存", "取消"):
+            b = tk.Button(
+                row,
+                text=label,
+                command=lambda label=label: choose(label),
+                bg=GREEN if label == "儲存" else "#dce8ec",
+                fg="white" if label == "儲存" else NAVY,
+                relief="flat",
+                padx=14,
+                pady=5,
+            )
+            b.bind("<Return>", lambda e, label=label: choose(label))
+            b.pack(side="left", padx=(8, 0))
+            if label == "儲存":
+                b.focus_set()
+        box.bind("<Escape>", lambda e: choose("取消"))
+        box.update_idletasks()
+        box.geometry(
+            f"+{self.winfo_rootx() + (self.winfo_width() - box.winfo_reqwidth()) // 2}"
+            f"+{self.winfo_rooty() + (self.winfo_height() - box.winfo_reqheight()) // 3}"
+        )
+        box.wait_visibility()
+        box.grab_set()
+        self.wait_window(box)
+        return answer[0]
 
     def close(self):
         if not self.busy and self.discard():
@@ -237,6 +285,7 @@ class Studio(Workspace, tk.Tk):
         try:
             doc = validate(json.loads(Path(path).read_text(encoding="utf8")))
             self.saved = doc
+            self.path = Path(path)
             self.history = []
             self.tell("已開啟")
             self.load_photo(doc["reference"])
@@ -245,19 +294,42 @@ class Studio(Workspace, tk.Tk):
             self.tell(e)
 
     def save(self):
+        """存回目前檔案，還沒有檔案才問位置。存成才回 True。"""
+        if not self.path:
+            return self.save_as()
+        return self.ready() and self.write(self.path)
+
+    def save_as(self):
         if not self.ready():
-            return
+            return False
         path = filedialog.asksaveasfilename(
-            defaultextension=".json", filetypes=[("Studio", "*.json")]
+            defaultextension=".json",
+            filetypes=[("Studio", "*.json")],
+            initialfile=self.path.name if self.path else "未命名.json",
+            initialdir=str(self.path.parent) if self.path else None,
         )
-        if path:
+        return bool(path) and self.write(Path(path))
+
+    def write(self, path):
+        # 先寫同資料夾的暫存檔再替換，中途失敗時原檔完好。
+        temp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+        try:
+            with temp.open("w", encoding="utf8") as f:
+                json.dump(self.doc, f, indent=2)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(temp, path)
+        except OSError as e:
             try:
-                Path(path).write_text(json.dumps(self.doc, indent=2), encoding="utf8")
-                self.saved = self.doc
-                self.update_state()
-                self.tell("已儲存 " + path)
-            except OSError as e:
-                self.tell(e)
+                temp.unlink(missing_ok=True)
+            except OSError:
+                pass
+            self.tell(f"沒有存成，原檔未變。{e}")
+            return False
+        self.path, self.saved = path, self.doc
+        self.update_state()
+        self.tell(f"已儲存 {path}")
+        return True
 
     def ready(self):
         if self.mode:
@@ -689,7 +761,19 @@ class Studio(Workspace, tk.Tk):
         x1, y1 = self.screen(50, 50)
         c.create_rectangle(x0 + 4, y0 + 5, x1 + 4, y1 + 5, fill="#c0cdd7", outline="")
         c.create_rectangle(x0, y0, x1, y1, fill="white", outline="#acbcc9")
+        self.background()
+        for j in range(51):
+            if j % 5 and self.scale < 10:
+                continue
+            x, y = self.screen(j, j)
+            ink = "#d0dbea" if j % 5 == 0 else "#f0f4fa"
+            c.create_line(x, y0, x, y1, fill=ink)
+            c.create_line(x0, y, x1, y, fill=ink)
+            if j % 5 == 0:
+                c.create_text(x, y0 - 15, text=j, fill=NAVY, tags="ruler")
+                c.create_text(x0 - 16, y, text=j, fill=NAVY, tags="ruler")
         if self.parts:
+            ox, oy = self.stitch_center
             count = sum(len(p) for _, p in self.parts)
             left = count if self.position is None else self.position
             self.info.config(
@@ -699,11 +783,11 @@ class Studio(Workspace, tk.Tk):
             for col, points in self.parts:
                 if left <= 0:
                     break
-                xy = [self.screen(25 + x, 25 + y) for x, y in points[:left]]
+                xy = [self.screen(ox + x, oy + y) for x, y in points[:left]]
                 last = xy[-1]
                 left -= len(xy)
                 if len(xy) > 1:
-                    c.create_line(*xy, fill=col, width=1.4)
+                    c.create_line(*xy, fill=col, width=1.4, tags="stitches")
                 for x, y in xy:
                     c.create_oval(
                         x - 1.5, y - 1.5, x + 1.5, y + 1.5, fill=col, outline=""
@@ -731,17 +815,6 @@ class Studio(Workspace, tk.Tk):
                 + "    /    50 × 50 mm    ·    主格 5 mm"
             )
         )
-        self.background()
-        for j in range(51):
-            if j % 5 and self.scale < 10:
-                continue
-            x, y = self.screen(j, j)
-            ink = "#d0dbea" if j % 5 == 0 else "#f0f4fa"
-            c.create_line(x, y0, x, y1, fill=ink)
-            c.create_line(x0, y, x1, y, fill=ink)
-            if j % 5 == 0:
-                c.create_text(x, y0 - 15, text=j, fill=NAVY)
-                c.create_text(x0 - 16, y, text=j, fill=NAVY)
         handles = []
         for i, o in enumerate(
             self.doc["objects"] + [dict(kind=self.mode, points=self.draft, color=GREEN)]
@@ -851,7 +924,7 @@ class Studio(Workspace, tk.Tk):
         doc = self.doc
         folder = Path(self.temp.name) / datetime.now().strftime("%H%M%S%f")
         self.tell("Ink/Stitch 計算中…")
-        job = self.pool.submit(render, doc, folder)
+        job = self.pool.submit(render_preview, doc, folder)
 
         def poll():
             if not job.done():
@@ -860,16 +933,18 @@ class Studio(Workspace, tk.Tk):
             self.busy = False
             self.buttons["重算預覽"].config(text="重算預覽", state="normal")
             try:
-                parts = job.result()
+                parts, center = job.result()
                 if self.doc != doc or self.mode or self.pending():
                     self.tell("設計已變更，請重新計算")
                     return
                 self.parts, self.cache = parts, folder
+                self.stitch_center = center or (25, 25)
                 self.draw()
                 self.tell(
                     summary(
                         json.loads((folder / "audit.json").read_text(encoding="utf8"))
                     )
+                    + ("" if center else "　預覽位置沒對準，匯出不受影響")
                 )
                 if done:
                     done()

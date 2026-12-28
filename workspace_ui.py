@@ -5,6 +5,8 @@ import tkinter as tk
 from tkinter import ttk
 from PIL import ImageTk
 
+import production
+
 DARK = "#202932"
 RAIL = "#30404d"
 TEAL = "#087b72"
@@ -178,7 +180,9 @@ class Workspace:
         self.bind("<Control-0>", lambda e: self.fit())
         self.bind("<Control-Return>", lambda e: self.preview())
         self.bind("<Control-e>", lambda e: self.output())
-        self.bind("<Control-s>", lambda e: self.save())
+        for key in "sS":  # 大寫鎖定時 Tk 會給另一個字母
+            self.bind(f"<Control-{key}>", lambda e: self.save())
+            self.bind(f"<Control-Shift-{key}>", lambda e: self.save_as())
 
     def navigation(self):
         self.cx = self.c.winfo_width() / 2 + self.dx
@@ -201,6 +205,10 @@ class Workspace:
 
     def update_state(self, *args):
         dirty = self.doc != self.saved or self.pending() or bool(self.draft)
+        name = self.path.name if self.path else "未命名"
+        title = f"{name}{' ●' if dirty else ''} - Project Needle Studio {production.VERSION}"
+        if title != self.title():
+            self.title(title)
         count = len(self.history) + len(self.draft) + int(self.pending())
         self.state_label.config(
             text=("未儲存" if dirty else "無待存變更") + f"    ·    復原 {count} 步"

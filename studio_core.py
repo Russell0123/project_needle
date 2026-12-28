@@ -11,6 +11,7 @@ from studio_geometry import (
     check_geometry,
     path as make_path,
 )
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -207,7 +208,8 @@ def execute(doc, op, **args):
     return validate(d)
 
 
-def svg(doc):
+def svg(doc, origin=False):
+    """origin=True 只供預覽對位，匯出一律用預設值。"""
     validate(doc)
     if not doc["objects"]:
         raise ValueError("請先建立物件")
@@ -224,7 +226,7 @@ def svg(doc):
     ET.SubElement(
         ET.SubElement(root, "metadata"), "inkstitch:inkstitch_svg_version"
     ).text = "4"
-    if any(o.get("hole") for o in doc["objects"]):
+    if origin or any(o.get("hole") for o in doc["objects"]):
         root.set("xmlns:xlink", "http://www.w3.org/1999/xlink")
         ET.SubElement(ET.SubElement(root, "defs"), "symbol", id="inkstitch_origin")
         ET.SubElement(
@@ -326,14 +328,54 @@ def windows_inkstitch(project):
     raise FileNotFoundError("找不到 Ink/Stitch，請確認已安裝或指定 inkstitch.exe 的位置。")
 
 
+def find_cli():
+    if os.name == "nt":
+        return windows_inkstitch(Path(__file__).resolve().parent)
+    return os.environ.get("INKSTITCH_CLI") or "inkstitch"
+
+
+def needles(path):
+    import pyembroidery as pe
+
+    return [(x / 10, y / 10) for x, y, cmd in pe.read_dst(str(path)).stitches if cmd == pe.STITCH]
+
+
+def render_preview(doc, folder, cli=None):
+    """回傳 (parts, 中心)。DST 零點在畫布上的位置取自實際針路，匯出檔不變。
+
+    沒有孔的設計，Ink/Stitch 會先置中再寫 DST，檔案裡查不到移了多少。
+    因此同時另算一份原點固定在 (25, 25) 的對照，兩份落針相減就是中心。
+    """
+    cli = cli or find_cli()
+    if any(o.get("hole") for o in doc["objects"]):
+        return render(doc, folder, cli), (25, 25)
+
+    def fixed():
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "design.svg"
+            source.write_bytes(svg(doc, origin=True))
+            export(source, Path(tmp) / "out", cli)
+            return needles(Path(tmp) / "out/design.dst")
+
+    with ThreadPoolExecutor(1) as pool:
+        job = pool.submit(fixed)
+        parts = render(doc, folder, cli)
+        try:
+            there = job.result()
+        except Exception:
+            return parts, None  # 對照只管畫面位置，失敗也不能擋匯出
+    here = [p for _, line in parts for p in line]
+    if len(here) != len(there):
+        return parts, None
+    return parts, tuple(
+        25 + sum(b[k] - a[k] for a, b in zip(here, there)) / len(here) for k in (0, 1)
+    )
+
+
 def render(doc, folder, cli=None):
     import pyembroidery as pe
 
-    if not cli:
-        if os.name == "nt":
-            cli = windows_inkstitch(Path(__file__).resolve().parent)
-        else:
-            cli = os.environ.get("INKSTITCH_CLI") or "inkstitch"
+    cli = cli or find_cli()
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(tmp) / "design.svg"
         source.write_bytes(svg(doc))
