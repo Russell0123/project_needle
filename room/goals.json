@@ -768,7 +768,7 @@
   "line": "05",
   "goal": "一眼看出下一步，不能按的看得出來",
   "who": "codex2",
-  "state": "進行中",
+  "state": "完成",
   "steps": [
    {
     "text": "實心綠只剩匯出",
@@ -787,15 +787,17 @@
    },
    {
     "text": "總控外部重跑通過",
-    "done": false
+    "done": true,
+    "at": "2026-12-29 05:10:48"
    }
   ],
   "tasks": [
    210
   ],
   "since": "2026-12-29 05:02:40",
-  "at": "2026-12-29 05:06:21",
-  "note": "workspace_check 真 GUI 匯出 design.svg、design.dst 與 example/svg/after 逐位元組相同。"
+  "at": "2026-12-29 05:10:48",
+  "note": "workspace_check 真 GUI 匯出 design.svg、design.dst 與 example/svg/after 逐位元組相同。",
+  "done_at": "2026-12-29 05:10:48"
  },
  {
   "id": 29,
