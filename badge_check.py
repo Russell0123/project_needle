@@ -24,9 +24,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not errors, errors
 
     def select(i):
-        app.rows.selection_clear(0, "end")
-        app.rows.selection_set(i)
-        app.rows.event_generate("<<ListboxSelect>>")
+        app.rows.selection_set(str(i))
         app.update()
         assert app.index == i
 
@@ -176,7 +174,7 @@ with tempfile.TemporaryDirectory() as tmp:
     click("重算預覽")
     select(1)
     app.vars["pitch"].set(0.65)
-    click("套用")
+    assert app.apply(), app.status["text"]
     assert app.cache is None
     after = preview("after")
     snap("badge-preview")

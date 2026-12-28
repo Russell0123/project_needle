@@ -164,7 +164,7 @@ def check(app, out):
         launch.assert_called_once_with(folder)
     app.warning.invoke()
     app.update()
-    assert app.index == 1 and app.rows.curselection() == (1,)
+    assert app.index == 1 and app.rows.selection() == ("1",)
     app.select_layer_object(0)
     app.show_audit()
     app.update()

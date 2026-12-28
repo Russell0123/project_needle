@@ -76,7 +76,7 @@ def check(app):
     state("preview", playback + export, ["完成"])
     x, y = app.screen(34, 13)
     app.press(SimpleNamespace(x=round(x), y=round(y)))
-    assert app.parts is None and app.index == 0 and app.rows.curselection() == (0,)
+    assert app.parts is None and app.index == 0 and app.rows.selection() == ("0",)
     state("picked", export + edit, playback)
 
 

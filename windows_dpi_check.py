@@ -47,7 +47,7 @@ def drag(factor):
 
 def controls(parent):
     for widget in parent.winfo_children():
-        if widget.winfo_class() == "Frame":
+        if widget.winfo_class() == "Frame" and widget.winfo_manager():
             yield from controls(widget)
         elif widget.winfo_class() not in ("Canvas", "Menu") and widget.winfo_manager():
             # Canvas contents are scrollable, not fixed startup controls.

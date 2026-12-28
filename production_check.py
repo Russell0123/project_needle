@@ -29,9 +29,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert app.doc == json.loads(Path(p).read_text(encoding="utf8"))
 
     def select(i):
-        app.rows.selection_clear(0, "end")
-        app.rows.selection_set(i)
-        app.rows.event_generate("<<ListboxSelect>>")
+        app.rows.selection_set(str(i))
         app.update()
         assert app.index == i
 
@@ -63,14 +61,14 @@ with tempfile.TemporaryDirectory() as tmp:
             brand="測試甲", code=f"T0{i + 1}", material="合成測試線", needle=str(4 - i)
         ).items():
             app.vars[key].set(value)
-        click("套用")
+        assert app.apply(), app.status["text"]
     select(1)
     base = deepcopy(app.doc)
     save(root / "base.json")
     cases = [("A", 0.65), ("B", 0.85)]
     for name, pitch in cases:
         app.vars["pitch"].set(str(pitch))
-        click("套用")
+        assert app.apply(), app.status["text"]
         with (
             patch(
                 "production.simpledialog.askstring", return_value="合成測試布 " + name
@@ -96,7 +94,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert app.doc == base and "不符" in app.status["text"]
     select(1)
     app.vars["pitch"].set("1.0")
-    click("套用")
+    assert app.apply(), app.status["text"]
     counts = []
     routes = []
     for name, pitch in cases:

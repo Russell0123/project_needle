@@ -6,29 +6,6 @@ import unittest
 from workspace_ui import Workspace
 
 
-class Control:
-    def __init__(self):
-        self.row = -1
-        self.val = ""
-        self.settings = {}
-
-    def config(self, **changes):
-        self.settings.update(changes)
-
-    def current(self, row=None):
-        if row is None:
-            return self.row
-        self.row = row
-        self.val = self.settings["values"][row]
-
-    def set(self, val):
-        self.row = -1
-        self.val = val
-
-    def yview_moveto(self, pos):
-        pass
-
-
 class Harness(Workspace):
     def __init__(self, objects, index):
         self.doc = {"objects": objects}
@@ -36,10 +13,6 @@ class Harness(Workspace):
         self.parts = "test"
         self.allowed = True
         self.refresh_count = 0
-        self.layer = Control()
-        self.layer_member = Control()
-        self.layer_summary = Control()
-        self.inspector = Control()
         self.layers()
 
     def ready(self):
@@ -60,46 +33,48 @@ class LayerTests(unittest.TestCase):
         before = deepcopy(objects)
         w = Harness(objects, 0)
         self.assertEqual(w.layer_members, [0, 2])
-        self.assertEqual(w.layer_summary.settings["text"], "本層物件：2")
-        self.assertEqual(w.layer_member.settings["values"], ["01 · a · #445588", "03 · c · #445588"])
-        w.layer_member.current(1)
-        w.jump_layer_member(None)
+        self.assertEqual(w.layer_summary, "本層物件：2")
+        self.assertEqual(w.member_labels, ["01 · a · #445588", "03 · c · #445588"])
+        w.jump_layer_member(1)
         self.assertEqual((w.index, w.refresh_count, w.parts), (2, 1, None))
-        self.assertEqual(w.layer_member.current(), 1)
+        self.assertEqual(w.layer_members.index(w.index), 1)
         self.assertEqual(objects, before)
 
     def test_switch_group_and_guard_refused_edit(self):
         w = Harness([obj("甲"), obj("乙"), obj("甲")], 0)
-        w.layer.current(1)
-        w.jump_layer(None)
+        w.jump_layer(1)
         self.assertEqual(w.index, 1)
         w.allowed = False
-        w.layer.current(0)
-        w.jump_layer(None)
+        w.jump_layer(0)
         self.assertEqual(w.index, 1)
-        self.assertEqual(w.layer.current(), 1)
+        self.assertEqual(w.group_index, 1)
         w.allowed = True
         w.index = 2
         w.layers()
         w.allowed = False
-        w.layer_member.current(0)
-        w.jump_layer_member(None)
+        w.jump_layer_member(0)
         self.assertEqual(w.index, 2)
-        self.assertEqual(w.layer_member.current(), 1)
+        self.assertEqual(w.layer_members.index(w.index), 1)
 
     def test_empty_and_manual_group_separate_from_same_named_svg_layer(self):
         w = Harness([], -1)
-        self.assertEqual(w.layer_member.settings["state"], "disabled")
-        self.assertEqual(w.layer_member.val, "")
+        self.assertEqual(w.member_state, "disabled")
+        w.jump_layer_member(0)
+        self.assertEqual(w.index, -1)
+        self.assertFalse(w.layer_members)
+        self.assertEqual(w.member_labels, [])
         w.doc["objects"] = [obj(), obj("手繪／未分層")]
         w.index = 0
         w.layers()
         self.assertEqual(w.layer_groups, [[0], [1]])
-        self.assertEqual(len(set(w.layer.settings["values"])), 2)
+        self.assertEqual(len(set(w.layer_names)), 2)
         w.index = -1
         w.layers()
-        self.assertEqual(w.layer_member.settings["state"], "disabled")
-        self.assertEqual(w.layer.val, "尚未選取物件")
+        self.assertEqual(w.member_state, "disabled")
+        w.jump_layer_member(0)
+        self.assertEqual(w.index, -1)
+        self.assertFalse(w.layer_members)
+        self.assertEqual(w.layer_title, "尚未選取物件")
 
 
 if __name__ == "__main__":

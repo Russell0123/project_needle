@@ -147,3 +147,11 @@ Windows 實測 `python -B studio_ux_check.py`（真視窗與 Ink/Stitch）：rid
 #250 隔離 Windows Tk 複驗：studio_actions_check.py 修前重現一次空白鍵兩次播放及 3.099999 誤顯示為 3.1，修後 exit 0。獨立建立空暫存目錄，未啟動 Tk、未開檔，列目錄及刪除均回 WinError 5，屬沙盒權限限制。總控外部複驗、Linux、實繡未驗。
 
 #257 Windows 隔離桌面。Tk 模擬 96／144 DPI，預設與最小視窗修前警告使底欄 33→34／41→48 px，四案尺規均移動。修後底欄固定 34／48 px，警告及資料夾出現、消失時畫布尺寸與 22 個尺規座標不變，零裁切。studio_actions_check 通過。studio_ux_check 以 output 代暫存目錄，首次 Ink/Stitch 建快取遇 WinError 183，同目錄重跑通過，晨嶺對位差 0.046 mm，DST 不變。總控外部重跑未驗。
+
+### #265 即時編輯、單一物件清單、描圖提示（81bf4f3）
+
+| 合成 | Windows | Linux | 實繡 |
+| --- | --- | --- | --- |
+| 非連續 A／B／A 分組、白色色塊、無效輸入與連續調整已驗 | quiet.py 隔離桌面下 studio_inspector_check、studio_actions_check、studio_states_check、studio_ux_check、workspace_layers_check、workspace_check 通過。晨嶺對位差 0.046 mm，工作區 SVG／DST 逐位元組相同 | 未驗 | 未驗 |
+
+獨立程序停用欄位同步、設計色顯示、白色塊邊框或描圖提示，新測試均失敗。沙盒內部分舊測試透過 output/inspector-265/run.py 將 TemporaryDirectory 換成 output 下獨立目錄。外部原生環境待總控重跑。
