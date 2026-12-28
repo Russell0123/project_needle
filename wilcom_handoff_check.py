@@ -152,6 +152,12 @@ def inspect(doc, files):
     if len(rows) != len(objects):
         return bad + ["CSV 物件數"]
     note = files["CHECK.md"].decode("utf-8")
+    record = note.partition("## 實測記錄")[2].partition("\n## ")[0]
+    rest = note.replace(record, "", 1) if record else note
+    if "預設樣式" not in record or "☐ 開　☐ 關" not in record:
+        bad.append("CHECK.md 缺預設樣式")
+    if any(o["kind"] == "fill" for o in objects) and "預期要填兩倍，實機量過才定案" not in note:
+        bad.append("CHECK.md 缺行距倍率註記")
     for i, (r, o) in enumerate(zip(rows, objects)):
         q, tag = o["params"], f"CSV 第 {i + 1} 列 "
         fixed = {
@@ -163,6 +169,20 @@ def inspect(doc, files):
             ),
         }
         bad += [tag + k for k, v in fixed.items() if r[k] != v]
+        want = {"run": "可變針長開關、弦高、Min Length", "fill": "Min Length"}
+        want["bean"] = want["run"]
+        if r["實測要記"] != want.get(o["kind"], ""):
+            bad.append(tag + "實測要記")
+        double = r["預期 Wilcom 行距 mm（未驗）"]
+        if (double != "") != (o["kind"] == "fill") or (double and abs(float(double) - 2 * q["pitch"]) > 1e-5):
+            bad.append(tag + "預期 Wilcom 行距")
+        blank = "＿／＿"
+        cells = {
+            "run": [blank, blank, blank, "—"], "bean": [blank, blank, blank, "—"], "fill": ["—", "—", blank, "＿"],
+        }.get(o["kind"])
+        line = f"| {i + 1}／piece{i} | " + " | ".join(cells or []) + " |"
+        if (line in record.splitlines()) != bool(cells) or record.count(f"／piece{i} |") != bool(cells):
+            bad.append(f"實測記錄 piece{i}")
         gap = q.get("pitch", q.get("peak", q.get("spacing")))
         if o.get("cycles"):  # 週期換算：另行取樣中心線，不信任產生器
             gap = center_length(o) / o["cycles"]
@@ -171,7 +191,7 @@ def inspect(doc, files):
                 bad.append(tag + k)
         if not r["建議 Wilcom 物件"] or r["對應依據"] not in ("官方", "推論"):
             bad.append(tag + "Wilcom 對應")
-        if note.count(f"| {i + 1}／piece{i} |") != 2:
+        if rest.count(f"| {i + 1}／piece{i} |") != 2:
             bad.append(f"CHECK.md 缺 piece{i}")
     if "未驗" not in note:
         bad.append("CHECK.md 未標示未驗")
@@ -246,6 +266,11 @@ def breakages(files):
         ("Ink/Stitch 屬性", "殘留 Ink/Stitch 或輔助內容",
          change(svg, "<path ", '<path xmlns:inkstitch="http://inkstitch.org/namespace" inkstitch:angle="0" ')),
         ("CSV 行距", "CSV 第 2 列 行距 mm", change("objects.csv", ",0.65,", ",0.45,")),
+        ("預期行距沒加倍", "CSV 第 2 列 預期 Wilcom 行距", change("objects.csv", ",1.3,", ",0.65,")),
+        ("漏記弦高", "CSV 第 1 列 實測要記", change("objects.csv", "、弦高", "")),
+        ("缺實測列", "實測記錄 piece1", change("CHECK.md", "| 2／piece1 | — | — | ＿／＿ | ＿ |\n", "")),
+        ("缺預設樣式", "CHECK.md 缺預設樣式", change("CHECK.md", "☐ 開　☐ 關", "")),
+        ("倍率寫成定案", "CHECK.md 缺行距倍率註記", change("CHECK.md", "，實機量過才定案**", "**")),
     ]
 
 

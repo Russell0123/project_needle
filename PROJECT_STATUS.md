@@ -151,3 +151,6 @@ Windows 實測 `python -B studio_ux_check.py`（真視窗與 Ink/Stitch）：rid
 #250 隔離 Windows Tk 複驗：studio_actions_check.py 修前重現一次空白鍵兩次播放及 3.099999 誤顯示為 3.1，修後 exit 0。獨立建立空暫存目錄，未啟動 Tk、未開檔，列目錄及刪除均回 WinError 5，屬沙盒權限限制。總控外部複驗、Linux、實繡未驗。
 
 #257 Windows 隔離桌面。Tk 模擬 96／144 DPI，預設與最小視窗修前警告使底欄 33→34／41→48 px，四案尺規均移動。修後底欄固定 34／48 px，警告及資料夾出現、消失時畫布尺寸與 22 個尺規座標不變，零裁切。studio_actions_check 通過。studio_ux_check 以 output 代暫存目錄，首次 Ink/Stitch 建快取遇 WinError 183，同目錄重跑通過，晨嶺對位差 0.046 mm，DST 不變。總控外部重跑未驗。
+
+## 2026-12-29 · Wilcom 交接包補實測欄位（codex/04-handoff）
+`CHECK.md` 新增「實測記錄」：預設樣式、可變針長開關、弦高、Min Length、實量相鄰列距。`objects.csv` 新增「預期 Wilcom 行距 mm（未驗）」與「實測要記」。Tatami 預期填兩倍，實機量過才定案。三個範例重產，獨立檢查與 15 個破壞反例通過。未驗：Wilcom 實機。
