@@ -1,5 +1,6 @@
 """Project-space audit for Studio-generated files. Strict open polygon interior."""
 
+from decimal import Decimal, ROUND_HALF_UP, localcontext
 from fractions import Fraction as F
 from dst_audit import records, inspect_dst
 from studio_geometry import edges, inside, intersects
@@ -193,11 +194,15 @@ def audit(doc, folder):
 
 
 def limit_warning(item):
-    longest, limit = item["block_max_mm"], item["requested_mm"]
-    actual, requested = f"{longest:g}", f"{limit:g}"
-    if actual == requested and longest != limit:
-        # Shortest round-trip representations preserve even adjacent floats.
-        actual, requested = str(longest), str(limit)
+    longest = Decimal(str(item["block_max_mm"]))
+    limit = Decimal(str(item["requested_mm"]))
+    with localcontext() as ctx:
+        ctx.rounding = ROUND_HALF_UP
+        digits = 2
+        while longest != limit and round(longest, digits) == round(limit, digits):
+            digits += 1
+        actual, requested = (f"{v:.{digits}f}".rstrip("0").rstrip(".")
+                             for v in (longest, limit))
     return f"第 {item['object']} 件最長 {actual} mm，超過設定 {requested} mm"
 
 

@@ -195,7 +195,7 @@ class Workspace:
                 self.drawing_tools[k] = "＋" + label
                 self.button(rail, "＋" + label, lambda key=k: self.start(key), DARK)
                 self.last_tool = self.buttons["＋" + label]
-        self.button(rail, "完成", self.finish, RAIL)
+        self.button(rail, "完成", self.finish, self.buttons["匯出 DST"].base_bg)
         self.button(rail, "取消", self.reset, RAIL)
         group("編輯")
         self.button(rail, "曲線／折線", self.smooth, DARK)
@@ -333,9 +333,12 @@ class Workspace:
                 states[label] = idle
         for label, enabled in states.items():
             b = self.buttons[label]
+            light = b.master["bg"] == "white" or b.base_bg == SELECTED
+            muted = SELECTED if b.base_bg == SELECTED else "#e1e5e9"
             b.config(state="normal" if enabled else "disabled",
-                     bg=b.base_bg if enabled or b.base_bg == SELECTED else "#e1e5e9",
-                     disabledforeground="#485562", cursor="hand2" if enabled else "arrow")
+                     bg=b.base_bg if enabled else (muted if light else b.master["bg"]),
+                     disabledforeground="#485562" if light else "#a4b5c3",
+                     cursor="hand2" if enabled else "arrow")
         for label in ("完成", "取消"):
             b = self.buttons[label]
             if self.mode and not b.winfo_manager():

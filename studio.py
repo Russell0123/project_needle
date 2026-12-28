@@ -213,7 +213,7 @@ class Studio(Workspace, tk.Tk):
         return answer[0]
 
     def close(self):
-        if not self.busy and self.discard():
+        if not self.busy and self.apply() and self.discard():
             self.stop()
             self.pool.shutdown()
             self.temp.cleanup()
@@ -249,7 +249,7 @@ class Studio(Workspace, tk.Tk):
             self.future.clear()
             self.history.append((self.doc, self.index))
             self.update_doc(d, self.index if select is None else select)
-            self.tell("已變更，請重算預覽。")
+            self.tell("已變更。可預覽，或直接匯出。")
         return True
 
     def snapshot(self):
@@ -443,7 +443,7 @@ class Studio(Workspace, tk.Tk):
         if not self.ready():
             return
         if self.change("method", kind=target):
-            self.tell(f"已選 {CLOSED[target]}。設定會分別保留，請重算預覽。")
+            self.tell(f"已選 {CLOSED[target]}。設定會分別保留，可預覽或直接匯出。")
 
     def smooth(self):
         if self.index < 0 or not self.ready():
@@ -545,12 +545,25 @@ class Studio(Workspace, tk.Tk):
 
     def show_warning(self, report):
         self.warning.pack_forget()
-        for item in report["fill_limits"]:
-            if item["status"] == "over":
-                self.warning.config(text=limit_warning(item),
-                                    command=lambda i=item["object"]-1: self.select_layer_object(i))
-                self.warning.pack(side="left", before=self.status)
-                break
+        items = [x for x in report["fill_limits"] if x["status"] == "over"]
+        if not items:
+            return
+        pos = 0
+
+        def jump():
+            nonlocal pos
+            if not self.ready() or not self.cache:
+                return
+            self.select_layer_object(items[pos]["object"] - 1)
+            if len(items) > 1:
+                self.tell(limit_warning(items[pos]))
+                pos = (pos + 1) % len(items)
+                self.warning.config(text=f"{len(items)} 件超過設定，下一件：第 {items[pos]['object']} 件")
+
+        label = (limit_warning(items[0]) if len(items) == 1 else
+                 f"{len(items)} 件超過設定，先看第 {items[0]['object']} 件")
+        self.warning.config(text=label, command=jump)
+        self.warning.pack(side="left", before=self.status)
 
     def show_audit(self):
         if not self.ready():
@@ -862,7 +875,7 @@ class Studio(Workspace, tk.Tk):
             if doc["objects"][self.index]["kind"] == "satin":
                 self.show_spacing(doc["objects"][self.index])
             self.draw()
-            self.tell("預覽已過期，請按重算預覽。")
+            self.tell("預覽已過期。可預覽，或直接匯出。")
         self.update_state()
         return True
 
