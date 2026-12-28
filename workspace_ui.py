@@ -256,6 +256,15 @@ class Workspace:
 
     def drawing_panel(self):
         if self.mode and not self.guide.winfo_manager():
+            if not hasattr(self, "split_draft"):
+                self.split_draft = tk.BooleanVar(self, False)
+                self.split_toggle = tk.Checkbutton(
+                    self.guide, text="長針分割 7 mm（寬帶）", bg="white",
+                    variable=self.split_draft)
+            self.split_toggle.pack_forget()
+            if self.mode == "satin":
+                self.split_draft.set(False)
+                self.split_toggle.pack(anchor="w")
             self.side.configure(width=self.side.winfo_reqwidth())
             self.side.pack_propagate(False)
             for widget, _ in self.side_items:

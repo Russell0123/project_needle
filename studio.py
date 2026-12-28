@@ -18,6 +18,7 @@ from studio_core import (
     FILL_METHODS,
     DISPLAY_KINDS as KINDS,
     FIELDS,
+    defaults,
     blank,
     execute,
     render_preview,
@@ -481,6 +482,7 @@ class Studio(Workspace, tk.Tk):
                 kind=self.mode,
                 color=PALETTE[i % len(PALETTE)],
                 points=self.draft,
+                params={"split_mm": 7} if self.mode == "satin" and self.split_draft.get() else {},
             )
 
     def order(self, v):
@@ -678,6 +680,7 @@ class Studio(Workspace, tk.Tk):
             for key, value in {
                 "color": obj["color"],
                 **thread,
+                **defaults(obj["kind"]),
                 **obj["params"],
             }.items():
                 row = tk.Frame(self.panel, bg="white")
@@ -786,6 +789,7 @@ class Studio(Workspace, tk.Tk):
 
     def show_spacing(self, obj):
         self.spacing_note.config(text=f"套用間距 {spacing_mm(obj):.3f} mm    ·    固定值小較密\n"
+                                      "分割針長 0 關閉，寬帶請檢查長針。\n"
                                       "急彎內側查堆針，非切邊或包邊規格。")
 
     def watch_field(self, key, entry):
