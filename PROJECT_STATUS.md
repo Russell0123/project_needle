@@ -166,3 +166,13 @@ Windows 實測 `python -B studio_ux_check.py`（真視窗與 Ink/Stitch）：rid
 ### #280 停用按鈕、警告與未確認欄位（138c44f）
 
 Windows 隔離桌面實測：七種狀態按鈕對比達 4.5:1；白線色塊有框；兩件超標跳轉 1→3→1，略過共用段。六入口合成測試使用替代重算器追蹤實際送入值，合法 0.62 與非法 99 共 12/12 通過，換回舊關閉流程即失敗。另跑真實 Ink/Stitch，工作區 SVG／DST 與基準逐位元組相同，晨嶺對位差 0.046 mm。部分舊測試以 output 下的獨立目錄代替沙盒受限暫存目錄。總控外部重跑、Linux 及實繡未驗。
+
+### 平包針可指定開始與結束（e917d0d → codex/satin-start）
+
+沿用填針的 `commands` 格式與「定位與移動」視窗，平包針可選兩側任一節點。Ink/Stitch 3.3.0 本身支援，實測 11 種（平滑、方向線、中心底針、週期數、同點起訖）首末落針都在指定節點 0.12 mm 內。
+
+| 合成 | Windows | Linux | 實繡 |
+| --- | --- | --- | --- |
+| 字母 i 接 l：固定頭尾 3 筆跳針 → 指定側邊 1 筆；自動本來就是 1 筆。尖葉接縫可落在左側或右側 | 37 份既有專案新舊匯出的 SVG、DST 逐位元組相同。quiet.py 下 satin_point_check 通過，六處改壞都會失敗。commands、route、studio_ux、sample、production、studio、rung、workspace、wilcom_handoff、studio_actions、studio_inspector 檢查通過 | 未驗 | 未驗 |
+
+限制：只改後一件的開始，前一件不會跟著移，可能多跳一次；中段起針會多出 0.20 mm 的短針。bridge_check 在 Windows 預設編碼下失敗，改之前就如此。

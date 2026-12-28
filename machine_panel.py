@@ -4,6 +4,7 @@ import json
 import tkinter as tk
 from tkinter import ttk
 from dst_audit import records
+from machine import PINNABLE, node_name
 
 
 def panel(app):
@@ -26,9 +27,10 @@ def panel(app):
     row = tk.Frame(w, bg="white")
     row.pack(anchor="w")
     combos = app.pin_boxes = {}
-    if obj["kind"] == "fill":
+    if obj["kind"] in PINNABLE:
         choices = ["自動"] + [
-            f"{i + 1:02}   ({x:g}, {y:g})" for i, (x, y) in enumerate(obj["points"])
+            f"{node_name(obj, i)}   ({x:g}, {y:g})"
+            for i, (x, y) in enumerate(obj["points"])
         ]
         for key, title in [("start", "開始"), ("end", "結束")]:
             tk.Label(row, text=title, bg="white").pack(side="left")
@@ -37,8 +39,10 @@ def panel(app):
             )
             box.current(c.get(key, -1) + 1)
             box.pack(side="left", padx=6)
+        if obj["kind"] == "satin":
+            label("自動會挑離鄰件最近的位置。要改開始，請把前一件的結束也選在旁邊，否則可能多跳一次。")
     else:
-        label("外圈節點定位限填針。平針、三次繡可反轉行進方向。")
+        label("節點定位限填針與平包針。平針、三次繡可反轉行進方向。")
     trim = tk.BooleanVar(w, c.get("trim", False))
     app.trim_box = tk.Checkbutton(
         w, text="物件後請求剪線（實機結果未知）", variable=trim, bg="white"

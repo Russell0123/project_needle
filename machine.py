@@ -1,6 +1,19 @@
-"""Object command references use zero-based outer vertex indices."""
+"""Object command references use zero-based indices into the object's points.
+
+填針是外圈節點；平包針依 points 順序，前半第一側、後半第二側。"""
 
 from xml.etree import ElementTree as ET
+
+
+PINNABLE = ("fill", "satin")
+
+
+def node_name(obj, i):
+    """給人看的節點名稱，從 1 起算。"""
+    n = len(obj["points"]) // 2
+    if obj["kind"] == "satin":
+        return f"第{'二' if i >= n else '一'}側 {i % n + 1:02}"
+    return f"{i + 1:02}"
 
 
 def validate_commands(obj):
@@ -13,11 +26,11 @@ def validate_commands(obj):
         raise ValueError("不支援的機台命令")
     for key in ("start", "end"):
         if key in c and (
-            obj["kind"] != "fill"
+            obj["kind"] not in PINNABLE
             or type(c[key]) != int
             or not 0 <= c[key] < len(obj["points"])
         ):
-            raise ValueError("起終點限填針外圈節點，切換針法前請清除定位")
+            raise ValueError("起終點限填針外圈或平包針兩側節點，切換針法前請清除定位")
 
 
 def attach(root, objects):

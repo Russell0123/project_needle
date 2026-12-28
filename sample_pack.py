@@ -5,6 +5,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 from thread_plan import sheet
 from dst_audit import records
+from machine import node_name
 from route_audit import audit, summary
 
 
@@ -135,10 +136,12 @@ DST 落針外框 {width} × {height} mm。實物尺寸與縮率未驗。
     note += summary(report) + "\n填針檢查含底針與連接針，同色合併段不推定單件結果。\n"
     note += "逐筆跳針與換色索引見 audit.json。從第 1 筆起算，座標以 0.1 mm 為單位，Y 向下。\n"
     for req in report.get("requested_commands", []):
+        obj = doc["objects"][req["object"] - 1]
+        satin = obj["kind"] == "satin"
         note += (
-            f"物件 {req['object']} 設計要求（外圈節點從 1 起算） "
+            f"物件 {req['object']} 設計要求（{'兩側' if satin else '外圈'}節點從 1 起算） "
             + " ".join(
-                f"{title} {req[k] + 1}"
+                f"{title} {node_name(obj, req[k]) if satin else req[k] + 1}"
                 for k, title in [("start", "開始"), ("end", "結束")]
                 if k in req
             )
