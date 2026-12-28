@@ -173,10 +173,10 @@ with tempfile.TemporaryDirectory() as tmp:
     select(1)
     click("輪廓")
     old = app.doc
-    click("Ripple")
+    click("波紋")
     assert old == app.doc and "孔洞" in app.status["text"], app.status["text"]
     b, r = check("ring")
     assert len(r["holes"]) == 1 and old["objects"][1]["kind"] == "contour"
     app.saved = app.doc
     app.close()
-    print("PASS hole preserved, Ripple refused")
+    print("PASS hole preserved, 波紋 refused")

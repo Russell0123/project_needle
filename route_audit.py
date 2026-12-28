@@ -192,17 +192,26 @@ def audit(doc, folder):
     return info
 
 
-def summary(r):
+def limit_warning(item):
+    longest, limit = item["block_max_mm"], item["requested_mm"]
+    actual, requested = f"{longest:g}", f"{limit:g}"
+    if actual == requested and longest != limit:
+        # Shortest round-trip representations preserve even adjacent floats.
+        actual, requested = str(longest), str(limit)
+    return f"第 {item['object']} 件最長 {actual} mm，超過設定 {requested} mm"
+
+
+def summary(r, *, warnings=True):
     h = r["hole"]
     item = (
         f"孔內落針 {len(h['interior_points'])}、穿入針步 {len(h['stitch_segments'])}、涉孔跳針 {len(h['jump_segments'])}"
         if h
         else "未定義孔洞"
     )
-    flags = [str(x["object"]) for x in r["fill_limits"] if x["status"] == "over"]
+    flags = [limit_warning(x) for x in r["fill_limits"] if x["status"] == "over"]
     shared = any(x["status"] == "shared" for x in r["fill_limits"])
     return (
         f"最長 {r['max_stitch_mm']:.3f} mm，跳針 {len(r['jumps'])}，{item}"
-        + ("，超設定物件 " + ",".join(flags) if flags else "")
+        + ("，" + "；".join(flags) if flags and warnings else "")
         + ("，合併色段無法分件" if shared else "")
     )

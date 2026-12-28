@@ -135,3 +135,15 @@ Windows 文件檢查（95349e1）｜Python -B 以 csv 比對 50 個標題，8 �
 - F2：Ctrl+S 存回目前檔案，Ctrl+Shift+S 另存；標題顯示檔名與未存記號；關閉或開啟別的檔案時問「儲存／不儲存／取消」。先寫暫存檔再替換，失敗時原檔與內容都保留。
 
 Windows 實測 `python -B studio_ux_check.py`（真視窗與 Ink/Stitch）：ridge、離中心且有寬度的 Zigzag、孔邊繞行，對位差都在 0.05 mm 內；ridge 的 DST 仍是 794aaa7c468b。五種故意改壞都會失敗。workspace、layers、studio、production、svg、commands、windows_cli、hole_detour、windows_dpi（含 --gui、--dst）檢查通過。未驗：Linux、系統選檔視窗的外觀、實繡。F3～F5 未做。
+
+### #238 Studio 復原、提示與警告（aebdd4e）
+
+| 合成 | Windows | Linux | 實繡 |
+| --- | --- | --- | --- |
+| 100%／150% 座標、拖點及 SVG 一致 | quiet.py 隔離桌面通過 studio_actions_check，含草稿復原及重做、輸入焦點、狀態列與稽核視窗選取第 2 件、匯出後保留警告。晨嶺 edited.json 直接經 SVG 及 Ink/Stitch 核對，SVG 與 DST 均和 QA 相同，795 落針 | 未驗 | 未驗 |
+
+資料夾測試只核對開啟目標。studio_states_check 七個狀態檢查通過，結束時清理暫存目錄遇 WinError 5。由總控在沙盒外用 quiet.py 複驗含 GUI 和 CLI 的完整流程。
+
+#250 隔離 Windows Tk 複驗：studio_actions_check.py 修前重現一次空白鍵兩次播放及 3.099999 誤顯示為 3.1，修後 exit 0。獨立建立空暫存目錄，未啟動 Tk、未開檔，列目錄及刪除均回 WinError 5，屬沙盒權限限制。總控外部複驗、Linux、實繡未驗。
+
+#257 Windows 隔離桌面。Tk 模擬 96／144 DPI，預設與最小視窗修前警告使底欄 33→34／41→48 px，四案尺規均移動。修後底欄固定 34／48 px，警告及資料夾出現、消失時畫布尺寸與 22 個尺規座標不變，零裁切。studio_actions_check 通過。studio_ux_check 以 output 代暫存目錄，首次 Ink/Stitch 建快取遇 WinError 183，同目錄重跑通過，晨嶺對位差 0.046 mm，DST 不變。總控外部重跑未驗。

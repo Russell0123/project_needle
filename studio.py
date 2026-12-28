@@ -9,12 +9,12 @@ from sample_pack import package
 import production
 from thread_plan import LABELS
 from studio_geometry import sample, initial_rungs, spacing_mm, center_length
-from route_audit import summary
+from route_audit import summary, limit_warning
 from copy import deepcopy
 from studio_core import (
     CLOSED,
     FILL_METHODS,
-    KINDS,
+    DISPLAY_KINDS as KINDS,
     FIELDS,
     blank,
     execute,
@@ -51,10 +51,13 @@ class Studio(Workspace, tk.Tk):
         self.temp = tempfile.TemporaryDirectory()
         self.pool = ThreadPoolExecutor(1)
         self.buttons = {}
+        self.tip = tk.Label(self, bg=NAVY, fg="white", padx=9, pady=5)
         self.doc = self.saved = blank()
         self.path = None  # 目前的專案檔，Ctrl+S 直接存回這裡
         self.stitch_center = (25, 25)  # DST 零點在畫布上的位置
         self.history = []
+        self.future = []
+        self.restoring = False
         self.mode = self.drag = self.parts = self.cache = self.photo = None
         self.draft = []
         self.index = -1
@@ -77,6 +80,7 @@ class Studio(Workspace, tk.Tk):
             ("儲存", self.save),
             ("另存", self.save_as),
             ("復原", self.undo),
+            ("重做", self.redo),
             ("重算預覽", self.preview),
             ("匯出 DST", self.output),
         ]:
@@ -100,6 +104,11 @@ class Studio(Workspace, tk.Tk):
         self.bind("<Escape>", lambda e: self.reset())
         self.bind("<Return>", lambda e: self.finish() if self.mode else self.apply())
         self.bind("<Control-z>", lambda e: self.undo())
+        self.bind("<Control-y>", lambda e: self.redo())
+        self.bind("<Control-Shift-Z>", lambda e: self.redo())
+        self.bind("<Control-o>", lambda e: self.buttons["開啟"].invoke())
+        self.bind("<Delete>", self.shortcut)
+        self.bind("<space>", self.shortcut)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.refresh()
 
@@ -133,6 +142,17 @@ class Studio(Workspace, tk.Tk):
             b.pack(side="left", padx=2)
         b.base_bg = bg
         self.buttons[label] = b
+        self.hint(b, label)
+
+    def shortcut(self, event):
+        # Native controls handle Space through their own Tk class bindings.
+        if event.keysym == "space" and event.widget not in (self, self.c):
+            return
+        if event.widget.winfo_class() in ("Entry", "TEntry", "TCombobox", "Text",
+                                         "Spinbox", "TSpinbox"):
+            return
+        self.buttons["刪除" if event.keysym == "Delete" else "播放"].invoke()
+        return "break"
 
     def tell(self, msg):
         self.status.config(text=str(msg)[:105])
@@ -196,12 +216,17 @@ class Studio(Workspace, tk.Tk):
             self.destroy()
 
     def reset(self):
+        if self.mode and self.draft:
+            self.history.append(self.snapshot())
+            self.future.clear()
         self.mode = self.parts = self.drag = None
         self.draft = []
         self.draw()
         self.tell("選物件後可拖曳白色節點，修改欄位後按套用。")
 
     def update_doc(self, doc, i):
+        self.warning.pack_forget()
+        self.folder_button.pack_forget()
         self.doc = doc
         self.index = min(i, len(doc["objects"]) - 1)
         self.cache = self.parts = self.drag = self.mode = None
@@ -215,12 +240,42 @@ class Studio(Workspace, tk.Tk):
             self.tell(e)
             return False
         if d != self.doc:
+            self.future.clear()
             self.history.append((self.doc, self.index))
             self.update_doc(d, self.index if select is None else select)
             self.tell("已變更，請重算預覽。")
         return True
 
+    def snapshot(self):
+        return (self.doc, self.index, self.mode, self.draft[:],
+                self.values() if self.pending() else None)
+
+    def restore(self, doc, index, mode=None, draft=None, fields=None):
+        self.restoring = True
+        try:
+            self.load_photo(doc["reference"])
+            self.update_doc(doc, index)
+            self.mode, self.draft = mode, draft or []
+            for key, value in (fields or {}).items():
+                self.vars[key].set(value)
+            self.draw()
+        finally:
+            self.restoring = False
+
+    def redo(self):
+        if self.busy or not self.future:
+            return
+        target, previous = self.future.pop()
+        if previous is not None:
+            self.history.append(previous)
+        self.restore(*target)
+        self.tell("已重做")
+
     def undo(self):
+        if self.busy or not (self.draft or self.pending() or self.history):
+            return
+        previous = None if self.draft or self.pending() else self.history[-1]
+        self.future.append((self.snapshot(), previous))
         if self.draft:
             self.draft.pop()
             self.tell("已撤回末點")
@@ -229,9 +284,7 @@ class Studio(Workspace, tk.Tk):
             self.refresh()
             self.tell("已還原未套用欄位")
         elif self.history:
-            self.update_doc(*self.history.pop())
-            self.load_photo(self.doc["reference"])
-            self.draw()
+            self.restore(*self.history.pop())
             self.tell("已復原")
 
     def load_photo(self, name):
@@ -279,10 +332,11 @@ class Studio(Workspace, tk.Tk):
             items = source["objects"]
             if not messagebox.askokcancel(
                 "附加 SVG 物件",
-                f"頁面 {w:g} × {h:g} mm，共 {len(items)} 件。依原順序附加，群組保留名稱。\n描邊取中心線作平針，忽略線寬。實色區作榻榻米。\n曲線取樣為折線節點。請自行調整針法、順序與重疊。",
+                f"頁面 {w:g} × {h:g} mm，共 {len(items)} 件。依原順序附加，群組保留名稱。\n描邊取中心線作平針，忽略線寬。實色區作填針。\n曲線取樣為折線節點。請自行調整針法、順序與重疊。",
             ):
                 return
             doc = validate({**self.doc, "objects": self.doc["objects"] + items})
+            self.future.clear()
             self.history.append((self.doc, self.index))
             self.update_doc(doc, len(self.doc["objects"]))
             self.tell(f"已附加 {len(items)} 件，可拖曳節點或復原。請手動核對後再重算。")
@@ -300,6 +354,7 @@ class Studio(Workspace, tk.Tk):
             self.saved = doc
             self.path = Path(path)
             self.history = []
+            self.future.clear()
             self.tell("已開啟")
             self.load_photo(doc["reference"])
             self.update_doc(doc, 0)
@@ -358,7 +413,7 @@ class Studio(Workspace, tk.Tk):
         self.mode = k
         self.draw()
         if k == "fill":
-            self.tell("逐點畫封閉輪廓，按完成後在右欄選榻榻米、輪廓、圓形或 Ripple。")
+            self.tell("逐點畫封閉輪廓，按完成後在右欄選填針、輪廓、圓形或波紋。")
             return
         if k == "manual":
             self.tell(
@@ -445,18 +500,28 @@ class Studio(Workspace, tk.Tk):
             self.rows.selection_set(self.index)
             self.rows.see(self.index)
 
+    def show_warning(self, report):
+        self.warning.pack_forget()
+        for item in report["fill_limits"]:
+            if item["status"] == "over":
+                self.warning.config(text=limit_warning(item),
+                                    command=lambda i=item["object"]-1: self.select_layer_object(i))
+                self.warning.pack(side="left", before=self.status)
+                break
+
     def show_audit(self):
         if not self.ready():
             return
         if self.cache is None or self.busy:
             self.tell("請先重算預覽")
             return
-        r = json.loads((self.cache / "audit.json").read_text(encoding="utf8"))
+        folder = self.cache
+        r = json.loads((folder / "audit.json").read_text(encoding="utf8"))
         popup = tk.Toplevel(self)
         self.audit_window = popup
         popup.title("針路檢查")
         lines = [
-            summary(r),
+            summary(r, warnings=False),
             "跳針為移動指令，剪線未知。畫面不能確認布料縮率或實際線色。",
             "依本專案填針設定對照整段，含底針與連接針。未套用布料門檻。",
             "",
@@ -465,7 +530,12 @@ class Studio(Workspace, tk.Tk):
             lines.append(
                 f"{n:02}   {b['rgb']}   {b['count']} 點    最長 {b['max_mm']:.3f} mm    指令 {b['max_record']}"
             )
+        warnings = {}
         for x in r["fill_limits"]:
+            if x["status"] == "over":
+                warnings[len(lines)+1] = x["object"]-1
+                lines.append(limit_warning(x))
+                continue
             result = {
                 "shared": "合併色段，單件未知",
                 "over": "超出設定",
@@ -502,6 +572,15 @@ class Studio(Workspace, tk.Tk):
             fg=NAVY,
         )
         text.insert("1.0", "\n".join(lines))
+        for line, index in warnings.items():
+            tag = f"warning{line}"
+            text.tag_add(tag, f"{line}.0", f"{line}.end")
+            text.tag_configure(tag, foreground="#842c00", background="#fff0cd", underline=True)
+            def select(event, i=index):
+                if self.cache == folder:
+                    self.select_layer_object(i)
+                    popup.destroy()
+            text.tag_bind(tag, "<Button-1>", select)
         text.config(state="disabled")
         scroll = tk.Scrollbar(popup, command=text.yview)
         text.config(yscrollcommand=scroll.set)
@@ -677,6 +756,7 @@ class Studio(Workspace, tk.Tk):
         return self.change("set", color=color, params=params, thread=thread, **extra)
 
     def press(self, e):
+        self.c.focus_set()
         if self.panning:
             return self.grab_view(e)
         p = self.point(e)
@@ -696,6 +776,7 @@ class Studio(Workspace, tk.Tk):
                 hit.destroy()
             return
         if self.mode:
+            self.future.clear()
             self.draft.append(p)
             self.draw()
             return
@@ -977,10 +1058,10 @@ class Studio(Workspace, tk.Tk):
                 self.parts, self.cache = parts, folder
                 self.stitch_center = center or (25, 25)
                 self.draw()
+                report = json.loads((folder / "audit.json").read_text(encoding="utf8"))
+                self.show_warning(report)
                 self.tell(
-                    summary(
-                        json.loads((folder / "audit.json").read_text(encoding="utf8"))
-                    )
+                    summary(report, warnings=False)
                     + ("" if center else "　預覽位置沒對準，匯出不受影響")
                 )
                 if done:
@@ -989,6 +1070,16 @@ class Studio(Workspace, tk.Tk):
                 self.tell("重算失敗，請檢查 INKSTITCH_CLI 與物件。" + str(e))
 
         poll()
+
+    def open_folder(self, folder):
+        try:
+            if os.name == "nt":
+                os.startfile(folder)
+            else:
+                import subprocess, sys
+                subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(folder)])
+        except OSError as exc:
+            self.tell(exc)
 
     def output(self):
         if not self.ready():
@@ -1004,7 +1095,9 @@ class Studio(Workspace, tk.Tk):
             out = Path(parent) / datetime.now().strftime("Studio-%Y%m%d-%H%M%S-%f")
             try:
                 shutil.copytree(self.cache, out)
-                self.tell("已匯出 " + str(out))
+                self.folder_button.config(command=lambda: self.open_folder(out))
+                self.folder_button.pack(side="right", before=self.status)
+                self.tell("已匯出 " + out.name)
             except OSError as e:
                 self.tell(e)
 

@@ -38,7 +38,7 @@ def panel(app):
             box.current(c.get(key, -1) + 1)
             box.pack(side="left", padx=6)
     else:
-        label("外圈節點定位限榻榻米。平針、三次繡可反轉行進方向。")
+        label("外圈節點定位限填針。平針、三次繡可反轉行進方向。")
     trim = tk.BooleanVar(w, c.get("trim", False))
     app.trim_box = tk.Checkbutton(
         w, text="物件後請求剪線（實機結果未知）", variable=trim, bg="white"

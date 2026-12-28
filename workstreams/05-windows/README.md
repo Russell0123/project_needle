@@ -28,3 +28,13 @@
 05 負責 studio.py、workspace_ui.py、選單呼叫測試與 studio_states_check.py。
 根目錄用 .studio Python 跑 `-B studio_states_check.py` 驗五種狀態、選單和預覽點選，
 再跑 `-B studio_ux_check.py`、`-B windows_dpi_check.py --gui --dst` 及原匯出回歸。
+
+## #238 復原、提示、警告與中文用詞（aebdd4e）
+
+05 負責 Studio、Workspace、針路摘要與相關回歸。根目錄執行
+`python ../../control/quiet.py .\.studio\Scripts\python.exe -B studio_actions_check.py`。
+驗證草稿、重做、輸入焦點、警告選取與匯出後資料夾。其他 GUI 測試一律同樣經 quiet.py 隔離，失敗不改用互動桌面。
+
+#250 沿用 #238 基準與指令，檢查 studio.py 原生按鈕空白鍵只執行一次、route_audit.py 相近值可區分，測例在 studio_actions_check.py。
+
+#257 沿用 #238 指令。workspace_ui.py 底欄與 studio_actions_check.py 負責比較 96、144 DPI 預設及最小視窗，警告、匯出資料夾顯示與隱藏時畫布尺寸和尺規須完全相同。

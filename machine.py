@@ -17,7 +17,7 @@ def validate_commands(obj):
             or type(c[key]) != int
             or not 0 <= c[key] < len(obj["points"])
         ):
-            raise ValueError("起終點限榻榻米外圈節點，切換針法前請清除定位")
+            raise ValueError("起終點限填針外圈節點，切換針法前請清除定位")
 
 
 def attach(root, objects):

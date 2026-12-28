@@ -7,7 +7,7 @@ from tkinter import filedialog, simpledialog
 from thread_plan import assignments
 from route_audit import audit, summary
 from sample_pack import picture
-from studio_core import KINDS, check_params
+from studio_core import DISPLAY_KINDS as KINDS, check_params
 
 VERSION = "0.6.0-dev.10"
 

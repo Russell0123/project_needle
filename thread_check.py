@@ -117,7 +117,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for i in range(4):
         select(i)
         set_fields(brand="測試甲", code=f"T0{i + 1}", needle=str([3, 1, 4, 2][i]))
-    add("Zigzag", [(13, 12), (37, 12)])
+    add("鋸齒", [(13, 12), (37, 12)])
     set_fields(
         color="#0077AA",
         brand="測試乙",

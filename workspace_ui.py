@@ -10,6 +10,21 @@ import production
 DARK = "#202932"
 RAIL = "#30404d"
 SELECTED = "#c5e8f6"
+HINTS = {
+    "開啟": "開啟專案  Ctrl+O", "開啟檔案": "開啟專案  Ctrl+O",
+    "儲存": "存回目前檔案  Ctrl+S", "另存": "另存新檔  Ctrl+Shift+S",
+    "復原": "撤回上一步  Ctrl+Z", "重做": "重做上一步  Ctrl+Y / Ctrl+Shift+Z",
+    "重算預覽": "切換針路預覽  Ctrl+Enter", "匯出 DST": "輸出機器檔與色表  Ctrl+E",
+    "匯出 ▾": "打樣包、工作單  Alt+X", "適合視窗": "重設縮放與位置  Ctrl+0",
+    "播放": "播放或暫停針路  空白鍵", "刪除": "刪除選取物件  Delete",
+    "完成": "完成繪製  Enter", "取消": "取消繪製，可復原  Esc",
+    "套用": "套用欄位變更  Enter", "底圖": "載入描圖參考圖片",
+    "＋": "放大畫布", "－": "縮小畫布", "匯入 SVG": "附加向量物件",
+    "選取": "點選物件或拖曳節點", "平移": "拖曳移動畫布，也可按住滑鼠中鍵",
+    "上移": "提前繡製選取物件", "下移": "延後繡製選取物件",
+    "單步": "前進一針", "回起點": "回到第一針前", "曲線／折線": "切換輪廓平滑方式",
+    "針路檢查": "查看各色段與超長針步", "定位與移動": "設定進出針與移動方式",
+}
 PAPER = "#dce5ec"
 
 
@@ -23,6 +38,21 @@ def window_sizes(width, height, factor):
 
 
 class Workspace:
+    def hint(self, button, label):
+        def show(event):
+            text = HINTS.get(label, "繪製" + label[1:] if label.startswith("＋") else label)
+            self.tip.config(text=text)
+            x = button.winfo_rootx() - self.winfo_rootx()
+            y = button.winfo_rooty() - self.winfo_rooty()
+            height = self.tip.winfo_reqheight()
+            y = y-height-5 if y > height+5 else y+button.winfo_height()+5
+            self.tip.place(x=max(0, min(x, self.winfo_width()-self.tip.winfo_reqwidth())), y=y)
+            self.tip.lift()
+
+        button.bind("<Enter>", show)
+        for event in ("<Leave>", "<ButtonPress>", "<Unmap>"):
+            button.bind(event, lambda e: self.tip.place_forget())
+
     def layout(self, family, kinds, closed):
         self.dpi_factor = self.winfo_pixels("1i") / 96 if os.name == "nt" else 1
         initial, minimum = window_sizes(
@@ -42,6 +72,9 @@ class Workspace:
         footer.pack(side="bottom", fill="x")
         self.loc = tk.Label(footer, width=23, bg=DARK, fg="#a5dcd7")
         self.loc.pack(side="right")
+        self.folder_button = tk.Button(footer, text="打開資料夾", bg=PAPER, fg=DARK)
+        self.warning = tk.Button(footer, bg="#fff0cd", fg="#842c00", relief="flat",
+                                 cursor="hand2", padx=6, pady=3)
         self.status = tk.Label(
             footer,
             text="匯入底圖或 SVG，選擇左側針法開始描圖。",
@@ -52,6 +85,9 @@ class Workspace:
             pady=6,
         )
         self.status.pack(fill="x")
+        # Reserve the tallest control at this DPI before rendering the canvas.
+        footer.configure(height=max(w.winfo_reqheight() for w in footer.winfo_children()))
+        footer.pack_propagate(False)
         header = tk.Frame(self, bg=RAIL, padx=8, pady=4)
         header.pack(fill="x")
         self.button(header, "選取", lambda: self.tool(False), RAIL)
@@ -177,9 +213,11 @@ class Workspace:
         self.c.pack(fill="both", expand=True)
         self.welcome = tk.Frame(self.c, bg="white", padx=6, pady=6)
         for title, action in [("開啟檔案", self.open), ("匯入 SVG", self.import_svg)]:
-            tk.Button(self.welcome, text=title, command=action, bg=RAIL, fg="white",
+            button = tk.Button(self.welcome, text=title, command=action, bg=RAIL, fg="white",
                       activebackground=DARK, activeforeground="white",
-                      padx=12, pady=8).pack(side="left", padx=3)
+                      padx=12, pady=8)
+            button.pack(side="left", padx=3)
+            self.hint(button, title)
         self.c.bind("<Configure>", lambda e: self.draw())
         self.c.bind("<Motion>", self.coordinates)
         self.c.bind("<Button-2>", self.grab_view)
@@ -225,9 +263,9 @@ class Workspace:
         if title != self.title():
             self.title(title)
         count = len(self.history) + len(self.draft) + int(self.pending())
-        self.state_label.config(
-            text=("未儲存" if dirty else "無待存變更") + f"    ·    復原 {count} 步"
-        )
+        if args and not self.restoring:
+            self.future.clear()
+        self.state_label.config(text="未儲存" if dirty else "已儲存")
         objects = self.doc["objects"]
         idle = not self.busy and not self.mode
         selected = idle and 0 <= self.index < len(objects)
@@ -240,6 +278,7 @@ class Workspace:
         if self.mode == "satin":
             enough = n >= 4 and n % 2 == 0
         states = {
+            "重做": bool(self.future) and not self.busy,
             "復原": count and not self.busy, "完成": drawing and enough, "取消": drawing,
             "上移": selected and self.index > 0, "下移": selected and self.index+1 < len(objects),
             "刪除": selected, "曲線／折線": selected and obj["kind"] != "manual",

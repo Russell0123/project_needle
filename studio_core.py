@@ -23,7 +23,7 @@ FILL_METHODS = {
     "contour": "contour_fill",
     "circular": "circular_fill",
 }
-CLOSED = dict(fill="榻榻米", contour="輪廓", circular="圓形", ripple="Ripple")
+CLOSED = dict(fill="填針", contour="輪廓", circular="圓形", ripple="波紋")
 KINDS = {
     "run": "平針",
     "bean": "三次繡",
@@ -35,6 +35,8 @@ KINDS = {
     "circular": "圓形填針",
     "ripple": "Ripple",
 }
+# Keep the established KINDS labels for the Wilcom exchange package.
+DISPLAY_KINDS = dict(KINDS, zigzag="鋸齒", ripple="波紋")
 # label, default, low, high, supported kinds, Ink/Stitch attribute
 FIELDS = {
     "clockwise": ("順時針", True, None, None, ("contour",), "clockwise"),
@@ -110,7 +112,7 @@ def validate(doc):
             if not simple(p[:-1] if p[0] == p[-1] else p):
                 raise ValueError("封閉輪廓不可自交、重複節點或退化")
             if k == "ripple" and o.get("hole"):
-                raise ValueError("Ripple 使用單條封閉線，無法保留孔洞。請改用填針。")
+                raise ValueError("波紋 使用單條封閉線，無法保留孔洞。請改用填針。")
             for method, settings in o.get("saved_params", {}).items():
                 if method not in CLOSED or method == k:
                     raise ValueError("填法歷史不符")

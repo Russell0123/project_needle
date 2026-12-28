@@ -57,7 +57,7 @@ def check(app):
     app.update_doc(doc, 0)
     state("selected", export + edit + ["下移"], playback + ["上移", "移除孔洞"])
     assert not app.welcome.winfo_ismapped()
-    assert buttons["榻榻米"]["relief"] == "solid"
+    assert buttons["填針"]["relief"] == "solid"
     assert app.bind("<Alt-x>") and buttons["匯出 ▾"].bind("<Down>")
     assert [app.exports.entrycget(i, "label") for i in range(2)] == ["打樣包", "工作單"]
     buttons["＋平針"].invoke()
