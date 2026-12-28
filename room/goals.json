@@ -404,11 +404,11 @@
   "steps": [
    {
     "text": "自動找到 Ink/Stitch",
-    "done": false
+    "done": true
    },
    {
     "text": "找不到時有清楚訊息",
-    "done": false
+    "done": true
    },
    {
     "text": "可重跑的檢查通過",
@@ -419,6 +419,7 @@
    89
   ],
   "since": "2026-12-29 02:42:23",
-  "at": "2026-12-29 02:42:23"
+  "at": "2026-12-29 02:43:42",
+  "note": "缺檔模擬已通過 Studio.output → preview → render 回呼，中文提示送到狀態列並解除忙碌。"
  }
 ]

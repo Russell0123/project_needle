@@ -14,7 +14,7 @@
 ## 等使用者
 
 1. 決定是否啟用 Wilcom 14 天免費試用。同意的話，在 Wilcom 視窗用自己的帳號登入並啟用。
-2. 不急：是否把 `codex/03-routing` 與 `codex/05-windows` 合併進 `main`。
+2. 不急：四個分支已合成 `codex/integration`（4867f24）並通過指定檢查，是否併入 `main`。Windows 的匯出修正會先補進去。
 
 ## 已知限制
 
