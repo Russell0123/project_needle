@@ -53,6 +53,42 @@ def penetrates(a, b, ring):
     return False
 
 
+def jump_states(events, groups, objects):
+    """Only a sole object's final stitch proves its position in a color block."""
+    from hole_jump_audit import trim_candidate
+
+    last = {}
+    block = 0
+    for n, kind, _, _ in events:
+        if kind == "change":
+            block += 1
+        elif kind == "stitch":
+            last[block] = n
+    states = {}
+    block = 0
+    previous = None
+    for n, kind, _, _ in events:
+        if kind == "change":
+            block += 1
+            previous = None
+        elif kind == "stitch":
+            previous = n
+        elif previous is None:
+            states[n] = "initial"
+        else:
+            group = groups[block]
+            # Record numbers are 1-based. Require the complete return sequence
+            # after the object's end and strictly before the movement.
+            confirmed = (
+                len(group) == 1 and previous == last[block]
+                and objects[group[0]].get("commands", {}).get("trim") is True
+                and n > previous + 3
+                and trim_candidate(events[previous:previous+3]) == "short_return"
+            )
+            states[n] = "trim_requested" if confirmed else "unresolved"
+    return states
+
+
 def audit(doc, folder):
     from studio_core import svg
 
@@ -90,12 +126,15 @@ def audit(doc, folder):
     info["holes"] = []
     keys = ("interior_points", "stitch_segments", "jump_segments")
     events = list(records(raw)) if any(o.get("hole") for o in doc["objects"]) else []
+    states = jump_states(events, groups, doc["objects"])
+    info["hole_blockers"] = []
     for i, obj in enumerate(doc["objects"]):
         if not obj.get("hole"):
             continue
         ring = [tuple(F(str(round(v, 6))) * 10 - 250 for v in pt) for pt in obj["hole"]]
         hits = {k: [] for k in keys}
         details = {k: [] for k in keys}
+        categories = {k: [] for k in ("owner", "overlay", "unknown", "jump")}
         color_block = 1
         for n, k, a, b in events:
             if k == "change":
@@ -111,21 +150,36 @@ def audit(doc, folder):
                 from_mm=[(v + 250) / 10 for v in a],
                 to_mm=[(v + 250) / 10 for v in b],
             )
+            group = groups[color_block - 1]
+            if k == "jump":
+                category = "jump"
+                d["jump_status"] = states[n]
+            elif i not in group:
+                category = "overlay"
+            else:
+                category = "owner" if len(group) == 1 else "unknown"
+            d["category"] = category
+            d["source_objects"] = [j + 1 for j in group]
+            categories[category].append(n)
+            if category in ("owner", "unknown") or d.get("jump_status") == "unresolved":
+                info["hole_blockers"].append(dict(object=i+1, **d))
             if point_hit:
                 hits["interior_points"].append(n)
                 details["interior_points"].append(d)
             if segment_hit:
                 hits[k + "_segments"].append(n)
                 details[k + "_segments"].append(d)
-        info["holes"].append(dict(object=i + 1, polygon_mm=obj["hole"], details=details, **hits))
+        info["holes"].append(dict(object=i + 1, polygon_mm=obj["hole"],
+                                  details=details, categories=categories, **hits))
     if info["holes"]:
         info["origin_mm"] = [25, 25]
         info["hole"] = {
             k: sorted({n for h in info["holes"] for n in h[k]}) for k in keys
         }
     info["hole_preflight"] = (
-        "blocked" if any(h["stitch_segments"] or h["interior_points"] for h in info["holes"])
+        "blocked" if info["hole_blockers"]
         else "review_jumps" if any(h["jump_segments"] for h in info["holes"])
+        else "overlay_only" if any(h["categories"]["overlay"] for h in info["holes"])
         else "no_crossings_detected" if info["holes"] else "not_applicable"
     )
     requests = [

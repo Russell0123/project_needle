@@ -32,3 +32,7 @@ class HoleIntegration(unittest.TestCase):
         self.assertTrue(penetrates((9, 20), (31, 20), ring))
         self.assertFalse(penetrates((9, 10), (31, 10), ring))
         self.assertFalse(penetrates((9, 9), (31, 9), ring))
+
+
+if __name__ == "__main__":
+    unittest.main()
