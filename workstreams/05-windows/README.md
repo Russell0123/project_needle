@@ -7,3 +7,11 @@
 - **下一步**：用驗收包的指令跑一次 Windows，保存命令與結果；過了才請使用者驗操作與外觀。實繡另需通過 03 的針路與打樣檢查。
 
 - [PowerShell 驗收與結果](qa/QA/PROJECT_STATUS.md)
+
+## #22、#34 Windows DPI（基準 95349e1）
+
+05 負責 studio.py 啟動、workspace_ui.py 尺寸與 windows_dpi_check.py。根目錄以 .studio 的 Python 執行
+`-B windows_dpi_check.py` 比對模擬 100%／150% 的拖點及 SVG，另加
+`--dst` 用 INKSTITCH_CLI 比對 DST。沙盒外執行 `-B windows_dpi_check.py --gui`，
+在目前螢幕檢查預設與最小視窗，兩次裁切清單均須空白。
+回歸執行 `-m unittest workspace_layers_check` 和 `svg_limits_check.py`。

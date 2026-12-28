@@ -31,8 +31,19 @@ BG = "#eaf1f4"
 from workspace_ui import Workspace
 
 
+def enable_windows_dpi():
+    if os.name == "nt":
+        import ctypes
+
+        # Set once before Tk creates its first window. Respect an aware host.
+        user = ctypes.windll.user32
+        if not user.IsProcessDPIAware():
+            user.SetProcessDPIAware()
+
+
 class Studio(Workspace, tk.Tk):
     def __init__(self):
+        enable_windows_dpi()
         super().__init__()
         self.title("Project Needle    /    Studio  " + production.VERSION)
         family = "Microsoft JhengHei" if os.name == "nt" else "Noto Sans CJK TC"
