@@ -13,3 +13,14 @@
 乾淨副本套補丁後 6 項測試通過。固定樣本：1 個填針物件，色值 `#165CA3`、設定行距 0.40 mm；DST 實測 459 針、51 行。五份 MIT 授權舊檔的摘要重跑一致。這些結果是樣本與讀取器驗證，不是可編輯 EMB 通過。
 
 Recycle Design 2025/e4 兩份官方檔仍未取得，版本比較待做。另一路按既有單物件步驟驗 Wilcom 單選、改距、重新計算、另存再開；試用未動。
+
+## C2｜舊版輸出與可編輯性分開驗收
+
+兩條測試可獨立開始，C2b 不需等 Recycle 商用樣本下載。
+
+| 支線 | 官方依據與操作 | 通過證據 |
+| --- | --- | --- |
+| C2a：同一份 EMB 輸出兩版 | [Wilcom Truesizer 匯出說明](https://help.wilcom.com/portal/en/kb/wilcom-international/wilcom-truesizer/finalize-designs/articles/export-files)載明可透過 Download Design 選較早的 EMB 格式；先用現成合成／授權樣本，從同一份原檔下載現行及候選舊版。若選單沒有要求版本，記實際清單，不判為通過。 | 兩個獨立實檔、所選的實際版本、在目標舊版開啟；再比較尺寸、物件數、色序與針數。僅用版本選單或檔名不能宣稱兼容。 |
+| C2b：SVG 轉成刺繡物件 | [EmbroideryStudio 格式表](https://docs.wilcom.com/embroiderystudio/28/en/ProductHelp/Setup/machine-files/machine-files-17.htm)列可讀 SVG；[物件轉換說明](https://docs.wilcom.com/embroiderystudio/28/en/ProductHelp/Automatic/automatic/automatic-7.htm)明列選取向量後用 Convert，結果套用 Wilcom 當前針法和物件屬性。用固定 30 × 20 mm 矩形，確認為單一填針物件，明確把行距由 0.40 改為 0.50 mm，再儲存、關閉、重開。 | 重開後仍能選單一物件、見到行距 0.50 mm 並回改重算。SVG 上的 Ink/Stitch 設定若未自動帶入，記為「輪廓經轉換可編輯」，不宣稱無損。 |
+
+[EmbroideryStudio 試用條件](https://docs.wilcom.com/embroiderystudio/28/en/OnlineHelp/Release/rn-28-intro/rn-28-intro-11.htm)只讓另存最新版；不拿桌面試用測 C2a 的舊版寫出。[Truesizer 產品頁](https://wilcom.com/workspace/truesizer)列獨立試用入口，Library FAQ 的 e4.5 限制不直接套到獨立 Truesizer；獨立版實際選單、最早版本、帳號可用性未確認。Truesizer 不取代 C2b 的物件改針距。這輪未填表、未上傳檔案、未啟用試用。官方 [Recycle 2025/e4](https://wilcom.com/resources/blog/free-download-recycle-design)連結留作比照，兩份實檔尚未取得。
