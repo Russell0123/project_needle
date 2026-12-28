@@ -10,7 +10,7 @@
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--cloth:#191d2c;--sheet:#222739;--ink:#e8ebf5;--soft:#a2abc4;--edge:#363d54;--wash:#2b3147;
 --madder:#f2809f;--jade:#5cc7b7;--cobalt:#93acff;--ochre:#e2b14f;--plum:#c79af0;--alert:#ff9d94}}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;height:100dvh;display:grid;grid-template:minmax(0,1fr)/248px minmax(0,1fr) 312px;background:var(--cloth);color:var(--ink);font:15px/1.7 "Noto Sans TC","Microsoft JhengHei UI",sans-serif}
+body{margin:0;height:100dvh;display:grid;grid-template:minmax(0,1fr)/232px minmax(0,1fr) 352px;background:var(--cloth);color:var(--ink);font:15px/1.7 "Noto Sans TC","Microsoft JhengHei UI",sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0}
 :focus-visible{outline:2px solid var(--cobalt);outline-offset:2px;border-radius:4px}
 h1,h2,h3{font-family:var(--round);font-weight:400;margin:0}h1{font-size:25px;line-height:1.2}h2{font-size:17px}
@@ -75,11 +75,16 @@ form#say:focus-within{border-color:var(--soft)}
 #board{overflow:auto;padding:28px 24px;display:flex;flex-direction:column;gap:30px}
 #board ol,#lines{list-style:none;margin:12px 0 0;padding:0}
 #board ol li{font-size:14px;line-height:1.6;padding:0 0 12px}
-#lines details{border-top:1px solid var(--edge)}#lines li:last-child details{border-bottom:1px solid var(--edge)}
-#lines summary{display:flex;width:auto;justify-content:space-between;gap:10px;padding:11px 0;color:var(--ink);font-size:15px;list-style:none}
-#lines summary span:last-child{font-size:13px;color:var(--soft);white-space:nowrap}
-#lines .wait span:last-child{color:var(--madder)}#lines .doing span:last-child{color:var(--jade)}
-#lines p{margin:0 0 10px;font-size:14px;line-height:1.6}#lines p+p{color:var(--ink)}
+#lines>li{border-top:1px solid var(--edge);padding:16px 0 12px}
+.line{display:flex;justify-content:space-between;align-items:baseline}.line b{font:400 17px/1.4 var(--round)}.line span{font-size:13px;color:var(--soft)}.line.wait span{color:var(--madder)}
+#lines p{margin:0;font-size:14px;line-height:1.6}#lines .none{color:var(--soft);font-size:13px}
+.goal{margin:8px 0 12px}#lines .aim{margin-bottom:6px}
+.seam{display:flex;gap:4px;align-items:center}.seam i{flex:1;height:5px;border-radius:3px;border:1px solid var(--soft);opacity:.45}.seam i.done{background:var(--t);border-color:var(--t);opacity:1}
+.seam span{font:15px/1 var(--num);min-width:42px;text-align:right}
+.goal.on .seam i:not(.done){animation:wait 1.6s ease-in-out infinite}.goal.on .seam i:not(.done)~i:not(.done){animation:none}@keyframes wait{50%{background:var(--t);opacity:.9}}
+#lines .by{font-size:13px;color:var(--soft);margin-top:5px}.by b{font:400 14px var(--round);color:var(--t)}
+.goal ul{list-style:none;margin:6px 0 0;padding:0;font-size:13px;line-height:1.6;color:var(--soft)}.goal li{padding-left:18px;position:relative}.goal li::before{content:"";position:absolute;left:2px;top:.55em;width:7px;height:7px;border:1px solid var(--soft);border-radius:50%}.goal li.done::before{background:var(--t);border-color:var(--t)}
+#lines details p{margin:0 0 8px}#lines details p+p{color:var(--ink)}#lines summary{padding:2px 0 6px}
 dialog{border:1px solid var(--edge);border-radius:16px 16px 4px 16px;background:var(--sheet);color:var(--ink);padding:24px;width:min(400px,calc(100vw - 32px))}dialog::backdrop{background:#10142699}
 dialog form{display:grid;gap:14px}dialog label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
 dialog input,dialog select{background:var(--cloth);border:1px solid var(--edge);border-radius:8px;padding:9px 11px;width:100%;color:var(--ink)}
@@ -169,17 +174,24 @@ function spool(k,u){
   return`<div class="spool ${c} ${a&&a.left<25?"low":""}" title="${k} ${w.map(x=>`${x.label}剩 ${x.left}%，${x.reset} 重置`).join("；")||"讀不到用量"}"><span class="label">${k}</span>
   <svg viewBox="0 0 38 46" aria-hidden="true"><rect x="16" y="4" width="6" height="38" fill="var(--edge)"/>${wind}<rect x="1" y="1" width="36" height="5" rx="2.5" fill="var(--soft)"/><rect x="1" y="40" width="36" height="5" rx="2.5" fill="var(--soft)"/></svg>
   <div>${a?`<b>${a.left}%</b><small class="who">${k}</small><small>${a.label==="5 小時"?a.reset.slice(6)+" 重置":a.reset}</small>${w[1]?`<small class="week">本週 ${w[1].left}%</small>`:""}`:`<small>${u?"讀不到":"讀取中"}</small>`}</div></div>`}
+// 完成度就是縫線：一個檢查項一針，縫好的是執行者的線色，沒縫的只留針孔
+function goal(g){
+  const a=S.crew.find(c=>c.key===g.who),on=g.state==="進行中"&&(g.who==="claude"?S.claude:a?.busy&&g.tasks.includes(a.task)),n=g.steps.filter(s=>s.done).length;
+  const state=on?"正在執行":g.state==="進行中"?"目前沒有人在跑":g.state==="待驗收"?"等 Claude 驗收":"已完成";
+  return`<div class="goal ${hue(g.who)} ${on?"on":""}"><p class="aim">${inline(g.goal)}</p><div class="seam" role="progressbar" aria-valuemin="0" aria-valuemax="${g.steps.length}" aria-valuenow="${n}" aria-label="完成度">${g.steps.map(s=>`<i class="${s.done?"done":""}" title="${esc(s.text)}"></i>`).join("")}<span>${Math.round(n/g.steps.length*100)}%</span></div><p class="by"><b>${esc(name(g.who))}</b> ${state}</p><ul>${g.steps.map(s=>`<li class="${s.done?"done":""}">${inline(s.text)}</li>`).join("")}</ul></div>`}
+const lineName=l=>(S.board.match(new RegExp(`^\\| (${l}[^|]*?) \\|`,"m"))||[,l])[1];
 function draw(){
   put($("#usage"),"use",["Claude","Codex"].map(k=>spool(k,S.usage[k])).join(""));
   const t=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
   put($("#crew"),"crew",`<li class="madder ${S.claude?"":"off"}"><span class="name">Claude<span class="now">${S.claude?"監督中":"離線，訊息會留著"}</span></span></li>`+
-    S.crew.map(a=>`<li class="${hue(a.key)} ${a.busy?"busy":""}"><span class="name">${esc(a.name)}<span class="now" title="${esc(a.activity)}">${a.busy?`${t(a.seconds)} ${esc(a.activity)}`:a.line?`待命，${esc(a.line)}`:"待命"}</span></span>${a.busy?`<button class="quiet" data-stop="${a.key}">停止</button>`:""}</li>`).join(""));
+    S.crew.map(a=>`<li class="${hue(a.key)} ${a.busy?"busy":""}"><span class="name">${esc(a.name)}<span class="now" title="${esc(a.activity)}">${a.busy?`${t(a.seconds)} ${esc(a.activity)}`:`${a.key==="gpt"?"主力 Codex":"Codex"}${a.line?"，負責 "+esc(lineName(a.line)):""}`}</span></span>${a.busy?`<button class="quiet" data-stop="${a.key}">停止</button>`:""}</li>`).join(""));
   const B=S.board,rows=B.split("\n").filter(l=>l.startsWith("|")).slice(2).map(l=>l.replace(/^\||\|\s*$/g,"").split("|").map(c=>c.trim()));
   const open=new Set($$("#lines details[open]").map(d=>d.dataset.k));
-  put($("#lines"),"lines",rows.map(r=>`<li><details data-k="${esc(r[0])}" class="${r[1]==="等使用者"?"wait":/進行|驗收/.test(r[1])?"doing":""}"><summary><span>${esc(r[0])}</span><span>${esc(r[1]==="等使用者"?"等你":r[1])}</span></summary><p>${inline(r[2])}</p><p>${inline(r[3])}</p></details></li>`).join(""))&&$$("#lines details").forEach(d=>d.open=open.has(d.dataset.k));
+  put($("#lines"),"lines",rows.map(r=>{const line=r[0].split(" ")[0],mine=S.goals.filter(g=>g.line===line&&g.state!=="停止"),live=mine.filter(g=>g.state!=="完成"),show=live.length?live:mine.slice(-1),old=mine.filter(g=>!show.includes(g)).length;
+    return`<li><div class="line ${r[1]==="等使用者"?"wait":""}"><b>${esc(r[0])}</b><span>${esc(r[1]==="等使用者"?"等你":r[1])}</span></div>${show.map(goal).join("")||'<p class="none">還沒設目標</p>'}<details data-k="${esc(r[0])}"><summary>現況與下一步</summary><p>${inline(r[2])}</p><p>${inline(r[3])}</p>${old?`<p class="none">另有 ${old} 個已完成的目標</p>`:""}</details></li>`}).join(""))&&$$("#lines details").forEach(d=>d.open=open.has(d.dataset.k));
   const asks=(B.split(/## 等使用者\s*\n/)[1]||"").split(/\n## /)[0].split("\n").filter(l=>/^\d+\./.test(l)).map(l=>l.replace(/^\d+\.\s*/,""));
   $("#ask").hidden=!asks.length;put($("#ask ol"),"ask",asks.map(a=>`<li>${inline(a)}</li>`).join(""));
-  const sig=S.crew.map(a=>a.key+a.name).join();if(cache.tags!==sig){cache.tags=sig;$("#tags").innerHTML=[["claude","Claude"],...S.crew.map(a=>[a.key,a.name])].map(([k,n])=>`<button type="button" class="tag ${hue(k)}" data-at="${esc(n)}">@${esc(n)}</button>`).join("")}
+  const sig=S.crew.map(a=>a.key+a.name).join();if(cache.tags!==sig){cache.tags=sig;$("#tags").innerHTML=[["claude","Claude"],...S.crew.map(a=>[a.key,a.name])].map(([k,n])=>`<button type="button" class="tag ${hue(k)}" data-at="${esc(n)}" title="${esc(k==="claude"?"總控":"Codex"+(S.crew.find(a=>a.key===k)?.line?"，負責 "+lineName(S.crew.find(a=>a.key===k).line):""))}">@${esc(n)}</button>`).join("")}
   const people=[["claude","Claude"],...S.crew.map(a=>[a.key,a.name])];
   for(const m of[...all.values()].slice(-12)){const el=$(`#m${m.id} .seen`);if(el&&m.from!=="system"){const r=people.filter(([k])=>k!==m.from&&(m.to.includes(k)||m.to.includes("all"))&&S.seen[k]>=m.id).map(p=>p[1]);el.textContent=r.length?`${r.join("、")} 已讀`:""}}
   marks()}
