@@ -13,7 +13,7 @@ LOG, STATE = DATA / "messages.jsonl", DATA / "state.json"
 BOARD, CONTEXT = (HERE / "BOARD.md" if LIVE else DATA / "BOARD.md"), HERE / "CONTEXT.md"
 TOOLS = HERE.parent / "tools"
 MODES = {"read": "唯讀，不得改檔", "write": "可改自己的工作目錄，不可連網", "install": "可連網，並可寫入 tools 資料夾"}
-FIXED = {"user": "使用者", "claude": "Claude", "dot": "dot", "system": "系統", "all": "全體"}
+FIXED = {"user": "使用者", "claude": "Claude", "dot": "dot", "guest": "訪客", "system": "系統", "all": "全體"}
 GUIDE = """Needle 中控台是 Project Needle 的共用對話與進度中心。所有成員讀同一份對話。
 
 角色
@@ -44,7 +44,7 @@ lock = threading.RLock()
 changed = threading.Event()
 slots = threading.Semaphore(3)
 messages, crew, tokens, usage = [], {}, {}, {}
-claude_seen_at = 0
+claude = {"at": 0, "seen": 0}
 
 
 def now():
@@ -65,7 +65,7 @@ def load_state():
 def save_state(**kw):
     with lock:
         state = {**load_state(), **kw}
-        state["crew"] = {k: {f: a[f] for f in ("name", "line", "thread", "cwd", "seen", "running")} for k, a in crew.items()}
+        state["crew"] = {k: {f: a[f] for f in ("name", "line", "thread", "cwd", "seen", "running", "briefed")} for k, a in crew.items()}
         tmp = STATE.with_suffix(".tmp")
         tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), "utf-8")
         tmp.replace(STATE)
@@ -73,8 +73,8 @@ def save_state(**kw):
 
 # ---------- 成員 ----------
 
-def enlist(key, name, line="", thread=None, cwd=None, seen=None, running=None):
-    crew[key] = {"key": key, "name": name, "line": line, "thread": thread, "cwd": cwd, "running": running,
+def enlist(key, name, line="", thread=None, cwd=None, seen=None, running=None, briefed=False):
+    crew[key] = {"key": key, "name": name, "line": line, "thread": thread, "cwd": cwd, "running": running, "briefed": briefed,
                  "seen": len(messages) if seen is None else seen, "jobs": queue.Queue(), "busy": False,
                  "activity": "", "since": 0, "proc": None, "stop": False}
     threading.Thread(target=agent_loop, args=(crew[key],), daemon=True).start()
@@ -187,7 +187,7 @@ def assign(sender, to, title, text, mode="read", line="", reply=None):
 def ask(agent, msg):
     who, mode, table = agent["name"], msg["mode"], names()
     news = [m for m in messages if agent["seen"] < m["id"] <= msg["id"] and m["from"] != agent["key"] and m["kind"] != "progress"]
-    text = "" if agent["thread"] and agent["seen"] else (
+    text = "" if agent["briefed"] else (
         f"你在 Needle 中控台的名稱是「{who}」，身分是執行者。\n{GUIDE}\n用繁體中文，簡短精準。共享上下文：{CONTEXT}、{BOARD}。\n\n")
     if len(news) > 20:
         text += f"（較早的 {len(news) - 20} 則已略過，需要時用 room_read 查）\n"
@@ -216,7 +216,7 @@ def ask(agent, msg):
     for item in conf:
         cmd += ["-c", item]
     cmd += ([thread] if thread else []) + ["-"]
-    agent.update(seen=msg["id"], running=msg["id"])
+    agent.update(seen=msg["id"], running=msg["id"], briefed=True)
     save_state()
     proc = subprocess.Popen(cmd, cwd=agent["cwd"] or needle.workdir(agent["key"]), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
@@ -366,7 +366,7 @@ def snapshot(after):
     fresh = [m for m in messages if m["id"] > after]
     seen = {k: a["seen"] for k, a in crew.items()}
     return {"messages": fresh, "last": len(messages), "names": names(), "usage": usage, "board": BOARD.read_text("utf-8"),
-            "seen": {**seen, "claude": tokens.get("claude_seen", 0)}, "claude": time.time() - claude_seen_at < 40,
+            "seen": {**seen, "claude": claude["seen"]}, "claude": time.time() - claude["at"] < 40,
             "crew": [{"key": a["key"], "name": a["name"], "line": a["line"], "busy": a["busy"], "activity": a["activity"],
                       "seconds": int(time.time() - a["since"]) if a["busy"] else 0, "waiting": a["jobs"].qsize()} for a in crew.values()]}
 
@@ -382,10 +382,9 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def who(self):
-        return tokens.get(self.headers.get("X-Room-Token", "")) if self.headers.get("X-Room-Token") != "claude_seen" else None
+        return tokens.get(self.headers.get("X-Room-Token", ""))
 
     def do_GET(self):
-        global claude_seen_at
         if self.headers.get("Host") not in (f"127.0.0.1:{PORT}", f"localhost:{PORT}"):
             return self.reply(403, {"error": "只接受本機連線"})
         if self.path == "/":
@@ -404,7 +403,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, {"error": "找不到"})
         body = snapshot(int(found[1]))
         if sender == "claude":
-            claude_seen_at, tokens["claude_seen"] = time.time(), body["last"]
+            claude.update(at=time.time(), seen=body["last"])
         self.reply(200, body)
 
     def do_POST(self):
@@ -471,7 +470,7 @@ def serve():
                 messages.append(m)
     saved = load_state().get("crew") or {"gpt": {"name": "GPT"}}
     for key, a in saved.items():
-        enlist(key, a["name"], a.get("line", ""), a.get("thread"), a.get("cwd"), a.get("seen"))
+        enlist(key, a["name"], a.get("line", ""), a.get("thread"), a.get("cwd"), a.get("seen"), briefed=a.get("briefed", False))
         if a.get("running"):
             post("system", f"中控台上次關閉時 {a['name']} 還在做 #{a['running']}，那一輪已中斷", ["claude"])
         for m in messages:
