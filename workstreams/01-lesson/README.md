@@ -24,3 +24,9 @@
 ## 030 盾形輪廓畫面筆記
 
 [官方嵌入頁](https://player.bilibili.com/player.html?bvid=BV1LU4y1q74d&page=30&autoplay=0)：06:03 左側斜線節點工具反黃，未核工具文字；06:33 至 06:41 游標沿盾形左側標點移向左上；07:06 看見綠色虛線沿盾形外輪廓排列，左上有十字標記。只證明畫面可見動作及結果，未核按鍵、講者用語、針距與縫線細節。原音未核，擷取未執行；維持不是完整核看。
+
+## A8｜014 段落原音查核與替代教材
+
+[第 014 集 01:20–01:45](https://player.bilibili.com/player.html?bvid=BV1LU4y1q74d&page=14&autoplay=0)：01:22 出現另存視窗，01:32 展開版本清單，01:42 收合。播放器未見字幕選項；本輪未取得可核聽原音，也未找到同作者公開逐字稿或講義。未擷取分頁，不算轉錄或完整核看。
+
+獨立替代教材：[Wilcom 官方說明](https://docs.wilcom.com/embroiderystudio/26/en/OnlineHelp/Basics/basics/Save_close_designs.htm)指出，一般儲存使用最新 EMB 格式；需要舊版時用 File → Save As 選目標版本，部分新功能可能無法保留。這不是講者逐字稿，也不代表試用版能存舊版。取得本人授權的音訊後，先核對這 25 秒講者是否指定版本及理由。
