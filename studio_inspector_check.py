@@ -7,7 +7,8 @@ from unittest.mock import patch
 from studio import Studio
 
 
-def check(app):
+@patch("studio.monotonic", return_value=100.0)
+def check(app, clock):
     errors = []
     app.report_callback_exception = lambda *args: errors.append(args)
     doc = json.loads(Path("workstreams/05-windows/qa/QA/ridge.json").read_text("utf8"))
@@ -56,6 +57,7 @@ def check(app):
     rows.selection_set("1")
     app.update()
     assert rows.selection() == ("0",) and app.index == 0
+    clock.return_value = 110.0
     app.vars["pitch"].set("0.62")
     app.c.focus_force()
     app.update()
@@ -64,12 +66,26 @@ def check(app):
     assert not app.errors["pitch"].winfo_manager()
     entry.focus_force()
     app.update()
+    clock.return_value = 110.99
     app.vars["pitch"].set("0.68")
     entry.event_generate("<Return>")
     app.update()
     assert app.doc["objects"][0]["params"]["pitch"] == 0.68
     app.undo()
     assert app.doc["objects"][0]["params"]["pitch"] == 0.45
+    for now, value in ((120.0, "0.62"), (121.01, "0.68")):
+        clock.return_value = now
+        entry = app.entries["pitch"]
+        entry.focus_force()
+        app.update()
+        app.vars["pitch"].set(value)
+        entry.event_generate("<Return>")
+        app.update()
+        assert app.doc["objects"][0]["params"]["pitch"] == float(value)
+    for expected in (0.62, 0.45):
+        app.undo()
+        assert app.doc["objects"][0]["params"]["pitch"] == expected
+    print("PASS undo 0.99s one step, 1.01s two steps")
     before = app.doc["objects"][0]["params"]["base"]
     app.toggles["base"].invoke()
     assert app.doc["objects"][0]["params"]["base"] != before

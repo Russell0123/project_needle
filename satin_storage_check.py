@@ -22,6 +22,7 @@ def check(app, folder):
         assert json.loads(path.read_bytes())["objects"][0]["params"] == expected
 
     app.start("satin")
+    app.satin_input.order.set("rails")  # studio_demo.json lists one whole side first
     app.draft = demo["points"]
     app.draw()
     app.finish()

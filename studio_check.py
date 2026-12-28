@@ -46,6 +46,9 @@ with tempfile.TemporaryDirectory() as tmp:
     demo = json.loads(Path("studio_demo.json").read_text())
     for i, o in enumerate(demo["objects"]):
         click("＋" + KINDS[o["kind"]])
+        if o["kind"] == "satin":
+            app.satin_input.order.set("rails")
+            app.draw()
         for point in o["points"]:
             event("<Motion>", point)
             event("<Button-1>", point)

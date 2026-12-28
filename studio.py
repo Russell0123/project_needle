@@ -255,14 +255,17 @@ class Studio(Workspace, tk.Tk):
 
     def snapshot(self):
         return (self.doc, self.index, self.mode, self.draft[:],
-                self.values() if self.pending() else None)
+                self.values() if self.pending() else None,
+                self.satin_input.order.get() if self.mode == "satin" else None)
 
-    def restore(self, doc, index, mode=None, draft=None, fields=None):
+    def restore(self, doc, index, mode=None, draft=None, fields=None, order=None):
         self.restoring = True
         try:
             self.load_photo(doc["reference"])
             self.update_doc(doc, index)
             self.mode, self.draft = mode, draft or []
+            if order:
+                self.satin_input.order.set(order)
             for key, value in (fields or {}).items():
                 self.vars[key].set(value)
             self.draw()
@@ -419,6 +422,8 @@ class Studio(Workspace, tk.Tk):
         self.reset()
         self.panning = False
         self.mode = k
+        if k == "satin":
+            self.satin_input.order.set(self.satin_input.preferred)
         self.edit_group = None
         self.draw()
         if k == "fill":
@@ -435,7 +440,7 @@ class Studio(Workspace, tk.Tk):
             )
             return
         self.tell(
-            "依序點第一軌各點，再同向點第二軌相同點數，按完成。"
+            "第一點前可切換點法。至少兩對，Enter 完成，Ctrl+Z 退一點。"
             if k == "satin"
             else "逐點繪製，按完成或 Enter，Ctrl+Z 撤回末點。"
         )
@@ -475,13 +480,21 @@ class Studio(Workspace, tk.Tk):
             elif self.change("hole", points=self.draft):
                 self.reset()
         elif self.mode:
+            points = self.draft
+            if self.mode == "satin":
+                panel = self.satin_input
+                panel.update_draft(points)
+                if panel.error:
+                    self.tell(panel.error)
+                    return
+                points = panel.left + panel.right
             i = len(self.doc["objects"])
             self.change(
                 "add",
                 select=i,
                 kind=self.mode,
                 color=PALETTE[i % len(PALETTE)],
-                points=self.draft,
+                points=points,
                 params={"split_mm": 7} if self.mode == "satin" and self.split_draft.get() else {},
             )
 
@@ -1050,7 +1063,8 @@ class Studio(Workspace, tk.Tk):
             self.buttons["重算預覽"].config(text="重算預覽")
         self.info.config(
             text=(
-                ("畫孔洞" if self.mode == "hole" else KINDS.get(self.mode, "設計"))
+                (self.satin_input.next_step if self.mode == "satin" else
+                 "畫孔洞" if self.mode == "hole" else KINDS.get(self.mode, "設計"))
                 + "    /    50 × 50 mm    ·    主格 5 mm"
             )
         )
@@ -1075,6 +1089,9 @@ class Studio(Workspace, tk.Tk):
 
             if chosen:
                 handles = screen(pts + hole)
+                if self.mode == "satin":
+                    self.satin_input.paint(c, self.screen)
+                    continue
             col = o["color"]
             kw = dict(fill=col, tags=f"obj{i}")
             smooth = o.get("smooth", False)

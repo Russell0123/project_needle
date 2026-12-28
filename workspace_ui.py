@@ -2,6 +2,7 @@
 
 import os
 import tkinter as tk
+from satin_input import SatinInput
 from tkinter import ttk
 from PIL import ImageTk
 
@@ -17,6 +18,7 @@ HINTS = {
     "重算預覽": "切換針路預覽  Ctrl+Enter", "匯出 DST": "輸出機器檔與色表  Ctrl+E",
     "匯出 ▾": "打樣包、工作單  Alt+X", "適合視窗": "重設縮放與位置  Ctrl+0",
     "播放": "播放或暫停針路  空白鍵", "刪除": "刪除選取物件  Delete",
+    "＋平包針": "先選點法，至少點兩對。Ctrl+Z 退一點，Enter 完成",
     "完成": "完成繪製  Enter", "取消": "取消繪製，可復原  Esc",
     "底圖": "載入描圖參考圖片",
     "＋": "放大畫布", "－": "縮小畫布", "匯入 SVG": "附加向量物件",
@@ -172,6 +174,7 @@ class Workspace:
         self.instructions = tk.Label(self.guide, bg="white", fg=DARK, justify="left",
                                      wraplength=round(265*self.dpi_factor))
         self.instructions.pack(anchor="w", pady=12)
+        self.satin_input = SatinInput(self.guide, self)
         for label, fn in [("完成", self.finish), ("取消", self.reset)]:
             b = tk.Button(self.guide, text=label, command=fn, bg=PAPER, fg=DARK,
                           disabledforeground="#485562")
@@ -272,7 +275,6 @@ class Workspace:
             instructions = {
                 "hole": "在填針區內點至少三點，完成後取代原孔洞。",
                 "fill": "沿外框點至少三點，完成後自動封閉。",
-                "satin": "先畫第一軌，再同向畫第二軌，兩軌點數要相同。",
                 "zigzag": "沿鋸齒中心線點至少兩點，再按完成。",
             }
             self.instructions.config(text=instructions.get(
@@ -283,6 +285,12 @@ class Workspace:
             for widget, options in self.side_items:
                 widget.pack(**options)
             self.side.pack_propagate(True)
+        if self.mode == "satin":
+            if not self.satin_input.winfo_manager():
+                self.satin_input.pack(before=self.instructions, fill="x")
+            self.satin_input.update_draft(self.draft)
+        elif self.satin_input.winfo_manager():
+            self.satin_input.pack_forget()
 
     def navigation(self):
         self.cx = self.c.winfo_width() / 2 + self.dx
@@ -322,7 +330,7 @@ class Workspace:
         n = len(self.draft)
         enough = n >= (3 if self.mode in ("fill", "hole") else 2)
         if self.mode == "satin":
-            enough = n >= 4 and n % 2 == 0
+            enough = not self.satin_input.error
         self.guide_finish.config(state="normal" if drawing and enough else "disabled")
         states = {
             "重做": bool(self.future) and not self.busy,

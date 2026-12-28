@@ -188,3 +188,10 @@ Windows 隔離桌面實測：七種狀態按鈕對比達 4.5:1；白線色塊有
 | 字母 i 接 l：固定頭尾 3 筆跳針 → 指定側邊 1 筆；自動本來就是 1 筆。尖葉接縫可落在左側或右側 | 37 份既有專案新舊匯出的 SVG、DST 逐位元組相同。quiet.py 下 satin_point_check 通過，六處改壞都會失敗。commands、route、studio_ux、sample、production、studio、rung、workspace、wilcom_handoff、studio_actions、studio_inspector 檢查通過 | 未驗 | 未驗 |
 
 限制：只改後一件的開始，前一件不會跟著移，可能多跳一次；中段起針會多出 0.20 mm 的短針。bridge_check 在 Windows 預設編碼下失敗，改之前就如此。
+
+### #307 平包針左右成對輸入（基準 e917d0d）
+- 合成測資：折帶、波浪、葉片兩種點法得到相同 JSON、SVG 位元組。五種錯誤草稿均指出對次並擋下完成。
+- Windows：隔離桌面新增檢查與六支回歸通過，故意改壞拆軌時測試失敗。命令與沙盒暫存設定見 02 README。
+- Linux、實繡、總控外部重跑未驗。未改專案格式或產針，待總控驗收。
+### #330 Windows（8a264bf）
+隔離桌面 studio_inspector_check、satin_input_check 通過。合成驗證 03 幾何規則 12 案與模擬開關通過，本分支仍限 10 mm。總控合併後實際分割開關與存檔、Linux、實繡未驗。
