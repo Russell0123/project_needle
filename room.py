@@ -197,7 +197,7 @@ def ask(agent, msg):
         text += f"\n#{m['id']} {table.get(m['from'], m['from'])} → {target}：\n{body}\n"
     if msg["kind"] == "task":
         text += f"\n【任務】{msg['title']}\n【必要上下文】\n{msg['context']}\n"
-    text += f"\n【本輪權限】{MODES[mode]}\n請處理並回覆 #{msg['id']}。"
+    text += f"\n【本輪權限】{MODES[mode]}\n請處理 #{msg['id']}。你最後的回覆會自動發到中控台，不要再用 room_send 重複；room_send 只用在中途必須先讓別人知道的事。"
     tokens[secret := secrets.token_urlsafe(24)] = agent["key"]
     q = json.dumps
     conf = ['approval_policy="never"', 'windows.sandbox="unelevated"',
@@ -403,7 +403,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, {"error": "找不到"})
         body = snapshot(int(found[1]))
         if sender == "claude":
-            claude.update(at=time.time(), seen=body["last"])
+            claude["at"] = time.time()
+            if int(found[1]) <= claude["seen"] < body["last"]:  # 真的讀到新訊息才算已讀
+                claude["seen"] = body["last"]
+                save_state(claude=body["last"])
         self.reply(200, body)
 
     def do_POST(self):
@@ -468,6 +471,7 @@ def serve():
                 m = json.loads(line)
                 m["to"] = [m["to"]] if isinstance(m["to"], str) else m["to"]
                 messages.append(m)
+    claude["seen"] = load_state().get("claude", len(messages))
     saved = load_state().get("crew") or {"gpt": {"name": "GPT"}}
     for key, a in saved.items():
         enlist(key, a["name"], a.get("line", ""), a.get("thread"), a.get("cwd"), a.get("seen"), briefed=a.get("briefed", False))
@@ -553,7 +557,7 @@ def mcp():
 
 
 def watch():
-    after, down = call("/api/messages?after=999999999")["last"], False
+    after, down = call("/api/messages?after=999999999")["seen"]["claude"], False  # 離線期間的訊息也補上
     while True:
         try:
             s = call(f"/api/messages?after={after}")

@@ -31,7 +31,7 @@ h1,h2,h3{font-family:var(--round);font-weight:400;margin:0}h1{font-size:25px;lin
 .spool{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;flex:1;min-width:0}
 .spool svg{width:38px;height:46px;display:block}
 .spool b{font:400 22px/1 var(--num);display:block}.spool.low b{color:var(--alert)}
-.spool small{font-size:12px;line-height:1.45;color:var(--soft);display:block;white-space:nowrap}
+.spool small{font-size:12px;line-height:1.45;color:var(--soft);display:block;white-space:nowrap}.spool small.who{display:none}
 .spool .label{font:14px/1.4 var(--round);grid-column:1/-1;margin-bottom:4px}
 
 /* 中：對話 */
@@ -90,7 +90,7 @@ dialog menu{display:flex;gap:10px;justify-content:flex-end;padding:0;margin:4px 
 body{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr)}
 #side{display:contents}
 #top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 16px 8px}
-#usage{gap:18px;flex:none}.spool{flex:none;column-gap:8px}.spool svg{width:26px;height:32px}.spool b{font-size:17px}.spool .label{display:none}.spool small.week{display:none}.spool small{font-size:11px}
+#usage{gap:18px;flex:none}.spool{flex:none;column-gap:8px}.spool svg{width:26px;height:32px}.spool b{font-size:17px}.spool .label,.spool small{display:none}.spool small.who{display:block;font:13px/1.3 var(--round)}
 #tabs{display:flex;gap:4px;padding:0 12px 8px}
 #tabs button{font:15px/1 var(--round);padding:9px 12px;border-radius:8px;color:var(--soft)}#tabs [aria-selected=true]{background:var(--wash);color:var(--ink)}
 #people,#talk,#board{grid-row:3;grid-column:1}#people{padding:12px 20px}
@@ -105,7 +105,7 @@ body[data-tab=talk] :is(#people,#board),body[data-tab=people] :is(#talk,#board),
 <div id="side">
   <div id="top"><h1>Needle</h1><div id="usage" aria-label="剩餘用量"></div></div>
   <div id="tabs" role="tablist"><button role="tab" data-go="talk" aria-selected="true">對話</button><button role="tab" data-go="board" aria-selected="false">進度</button><button role="tab" data-go="people" aria-selected="false">成員</button></div>
-  <section id="people" aria-label="成員"><ul id="crew"></ul><button class="quiet" id="add" style="align-self:flex-start">加入 Codex</button></section>
+  <section id="people" aria-label="成員"><ul id="crew"></ul><button class="quiet" id="add" style="align-self:flex-start;margin-left:-8px">加入 Codex</button></section>
 </div>
 <main id="talk">
   <div id="log" aria-live="polite"></div>
@@ -149,6 +149,8 @@ function md(src){
 function steps(m){ // 過程收在一起，不洗版
   let box=$(`#steps${m.task||0}`);const last=$("#log").lastElementChild;
   if(!m.task)box=last?.classList.contains("steps")&&last.classList.contains(hue(m.from))?last.querySelector("details"):null;
+  const job=m.task&&$(`#m${m.task}`);
+  if(!box&&job){job.insertAdjacentHTML("beforeend",`<details id="steps${m.task}"><summary></summary><div class="text"></div></details>`);box=$(`#steps${m.task}`)}
   if(!box){const d=document.createElement("div");d.className=`msg steps ${hue(m.from)}`;d.innerHTML=`<details${m.task?` id="steps${m.task}"`:""}><summary></summary><div class="text"></div></details>`;$("#log").append(d);box=$("details",d)}
   $(".text",box).insertAdjacentHTML("beforeend",`<p>${inline(m.text)}</p>`);$("summary",box).textContent=`${name(m.from)} 的過程 ${$$("p",box).length} 則`}
 function add(m){
@@ -166,7 +168,7 @@ function spool(k,u){
   if(a)for(let y=9;y<37;y+=4)wind+=`<path d="M${19-h} ${y+2}L${19+h} ${y}" stroke="var(--t)" stroke-width="3.4" stroke-linecap="round"/>`;
   return`<div class="spool ${c} ${a&&a.left<25?"low":""}" title="${k} ${w.map(x=>`${x.label}剩 ${x.left}%，${x.reset} 重置`).join("；")||"讀不到用量"}"><span class="label">${k}</span>
   <svg viewBox="0 0 38 46" aria-hidden="true"><rect x="16" y="4" width="6" height="38" fill="var(--edge)"/>${wind}<rect x="1" y="1" width="36" height="5" rx="2.5" fill="var(--soft)"/><rect x="1" y="40" width="36" height="5" rx="2.5" fill="var(--soft)"/></svg>
-  <div>${a?`<b>${a.left}%</b><small>${a.label==="5 小時"?a.reset.slice(6)+" 重置":a.reset}</small>${w[1]?`<small class="week">本週 ${w[1].left}%</small>`:""}`:`<small>${u?"讀不到":"讀取中"}</small>`}</div></div>`}
+  <div>${a?`<b>${a.left}%</b><small class="who">${k}</small><small>${a.label==="5 小時"?a.reset.slice(6)+" 重置":a.reset}</small>${w[1]?`<small class="week">本週 ${w[1].left}%</small>`:""}`:`<small>${u?"讀不到":"讀取中"}</small>`}</div></div>`}
 function draw(){
   put($("#usage"),"use",["Claude","Codex"].map(k=>spool(k,S.usage[k])).join(""));
   const t=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
@@ -186,7 +188,7 @@ async function poll(){
     if(r.messages.length)$(".empty")?.remove();for(const m of r.messages)if(m.id>after){add(m);after=m.id}
     if(!after&&!$(".empty"))log.innerHTML='<p class="empty">還沒有對話</p>';if(r.messages.length&&end)log.scrollTop=log.scrollHeight;
     draw();fail(say,"",true)}
-  catch(e){fail(say,/fetch/i.test(e.message)?"中控台沒有回應。執行 Start-Room.cmd 重新開啟":e.message,true)}
+  catch(e){if(/身分不符/.test(e.message)&&!box.value)return location.reload();fail(say,/fetch/i.test(e.message)?"中控台沒有回應。執行 Start-Room.cmd 重新開啟":e.message,true)}
   setTimeout(poll,1000)}
 const say=$("#say"),box=$("textarea"),check=$("#edit input");let sticky=false;
 function fail(form,text,conn){if(conn&&!text&&!sticky)return;const p=$(".err",form);p.textContent=text;p.hidden=!text;sticky=conn&&!!text}

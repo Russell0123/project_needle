@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "needle": {"command": "python", "args": ["room.py", "mcp"]}
+  }
+}
