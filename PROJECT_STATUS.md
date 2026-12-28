@@ -135,3 +135,6 @@ Windows 文件檢查（95349e1）｜Python -B 以 csv 比對 50 個標題，8 �
 - F2：Ctrl+S 存回目前檔案，Ctrl+Shift+S 另存；標題顯示檔名與未存記號；關閉或開啟別的檔案時問「儲存／不儲存／取消」。先寫暫存檔再替換，失敗時原檔與內容都保留。
 
 Windows 實測 `python -B studio_ux_check.py`（真視窗與 Ink/Stitch）：ridge、離中心且有寬度的 Zigzag、孔邊繞行，對位差都在 0.05 mm 內；ridge 的 DST 仍是 794aaa7c468b。五種故意改壞都會失敗。workspace、layers、studio、production、svg、commands、windows_cli、hole_detour、windows_dpi（含 --gui、--dst）檢查通過。未驗：Linux、系統選檔視窗的外觀、實繡。F3～F5 未做。
+
+## 2026-12-29 · Wilcom 交接包補實測欄位（codex/04-handoff）
+`CHECK.md` 新增「實測記錄」：預設樣式、可變針長開關、弦高、Min Length、實量相鄰列距。`objects.csv` 新增「預期 Wilcom 行距 mm（未驗）」與「實測要記」。Tatami 預期填兩倍，實機量過才定案。三個範例重產，獨立檢查與 15 個破壞反例通過。未驗：Wilcom 實機。

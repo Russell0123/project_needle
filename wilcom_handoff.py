@@ -17,6 +17,7 @@ from thread_plan import LABELS
 
 DOCS = "https://docs.wilcom.com/embroiderystudio/28/en/ProductHelp/"
 HELP26 = "https://docs.wilcom.com/embroiderystudio/26/en/OnlineHelp/"
+HELP29 = "https://documentation.wilcom.com/embroiderystudio/29/en/ProductHelp/"
 SOURCES = {
     "convert": ("向量轉刺繡物件、Complex Turning 角度線", DOCS + "Automatic/automatic/automatic-7.htm"),
     "corel": ("CorelDRAW 轉換、Turning Satin 標記、拉補償加倍", DOCS + "Automatic/automatic/automatic-6.htm"),
@@ -25,28 +26,35 @@ SOURCES = {
     "column": ("Column C 固定寬度", DOCS + "Digitizing/digitizing/digitizing-9.htm"),
     "words": ("Complex Fill、Contour、Zigzag、Stitch spacing 定義", DOCS + "glossary/glossary.htm"),
     "offset": ("Offset Fill（26 版文件）", HELP26 + "Decorative/curves/Offset_fills.htm"),
-    "spiral": ("Spiral Fill（29 版文件）", "https://documentation.wilcom.com/embroiderystudio/29/en/ProductHelp/Decorative/curves/curves-6.htm"),
+    "spiral": ("Spiral Fill（29 版文件）", HELP29 + "Decorative/curves/curves-6.htm"),
     "manual": ("Manual 逐針輸入（e4 文件）", "https://docs.wilcom.com/embroiderystudio/e4/en/MainHelp/Modifying/functions/Digitizing_manual_stitches.htm"),
     "row": ("Tatami 行距＝每列之間（e4 文件）", "https://docs.wilcom.com/embroiderystudio/e4/en/MainHelp/Digitizing/stitches/Tatami_density.htm"),
     "forward": ("Tatami 行距＝兩個前進列之間（Program Split 頁）", DOCS + "Decorative/patterns/patterns-9.htm"),
     "fixed": ("Satin 關閉 Auto Spacing 才能填固定間距", "https://docs.wilcom.com/embroiderystudio/28/en/OnlineHelp/Digitizing/stitches/stitches-9.htm"),
+    "length": ("可變針長、Chord Gap、Min Length（29 版文件）", HELP29 + "Digitizing/stitches/stitches-4.htm"),
+    "tatami": ("Tatami 行距與 Min Length（29 版文件）", HELP29 + "Digitizing/stitches/stitches-17.htm"),
+    "presets": ("預設樣式開關（29 版文件）", HELP29 + "Basics/settings/settings-7.htm"),
     "underlay": ("底針類型", "https://docs.wilcom.com/embroiderystudio/28/en/OnlineHelp/Quality/stabilizing/stabilizing-7.htm"),
 }
 # 建議類型、依據程度、出處。「官方」只指該類型的用途有文件可查，不指匯入結果已驗。
 WILCOM = {
-    "run": ("Run", "官方", ("run",)),
-    "bean": ("Triple Run（Run Count 3）", "官方", ("run", "count")),
+    "run": ("Run", "官方", ("run", "length")),
+    "bean": ("Triple Run（Run Count 3）", "官方", ("run", "count", "length")),
     "satin": ("Complex Turning + Satin", "官方", ("convert", "corel", "fixed")),
-    "fill": ("Complex Fill + Tatami", "官方", ("convert", "words", "row", "forward")),
+    "fill": ("Complex Fill + Tatami", "官方", ("convert", "words", "row", "forward", "tatami")),
     "zigzag": ("Column C + Zigzag", "推論", ("column", "words")),
     "contour": ("Complex Fill + Offset Fill", "推論", ("offset", "words")),
     "circular": ("Complex Fill + Spiral Fill", "推論", ("spiral",)),
     "ripple": ("Complex Fill + Spiral Fill", "推論", ("spiral",)),
     "manual": ("Manual（在 Wilcom 逐針輸入）", "推論", ("manual",)),
 }
+# Studio 沒有、但會改變針路的 Wilcom 設定；只記實際值，不替 Wilcom 猜預設。
+RUN_FIELDS = ("可變針長開關", "弦高", "Min Length")
+MEASURE = {"run": RUN_FIELDS, "bean": RUN_FIELDS, "fill": ("Min Length",)}
 COLUMNS = (
     "順序", "id", "Studio 針法", "建議 Wilcom 物件", "對應依據", "顏色",
-    "行距 mm", "針長 mm", "角度 °", "底針", "拉補償 mm", "孔數", "其他設定",
+    "行距 mm", "預期 Wilcom 行距 mm（未驗）", "針長 mm", "角度 °", "底針", "拉補償 mm", "孔數",
+    "其他設定", "實測要記",
 )
 
 
@@ -134,9 +142,11 @@ def row(i, o):
     return dict(zip(COLUMNS, (
         str(i + 1), f"piece{i}", KINDS[k], WILCOM[k][0], WILCOM[k][1], o["color"],
         "" if gap is None else num(gap),
+        doubled(o),
         "" if length is None else num(length),
         num(q["angle"]) if "angle" in q else "",
         under, "", "1" if o.get("hole") else "0", extras(o),
+        "、".join(MEASURE.get(k, ())),
     )))
 
 
@@ -158,6 +168,11 @@ def extent(o):
     return f"{hi[0] - lo[0]:.2f} × {hi[1] - lo[1]:.2f}"
 
 
+def doubled(o):
+    """Tatami 預期填的行距：Studio 量相鄰兩列，Wilcom 預期量同方向兩列。實機未驗。"""
+    return num(o["params"]["pitch"] * 2) if o["kind"] == "fill" else ""
+
+
 def seen(o):
     k = o["kind"]
     if k in CLOSED or k == "satin":
@@ -169,6 +184,8 @@ def settings(o, r):
     k, q, out = o["kind"], o["params"], [r["建議 Wilcom 物件"]]
     if r["行距 mm"]:
         out.append(("間距 " if k in ("satin", "zigzag") else "行距 ") + r["行距 mm"])
+    if doubled(o):
+        out[-1] += f"（Wilcom 預期填 {doubled(o)}，實機量過才定案）"
     if k == "satin":
         out.append("關 Auto Spacing")
     if r["針長 mm"]:
@@ -193,9 +210,11 @@ def check_md(doc, rows, name):
         f"共 {len(objects)} 個物件，畫布 50 × 50 mm。**Wilcom 匯入與轉換結果未驗**，請照實填。",
         "",
         "1. 新設計匯入 `clean.svg`。先看物件數與尺寸；若比例不對，停下來記錄，不要手動縮放。",
-        "2. 由順序 1 開始，逐一選向量 → 右鍵 Convert → 轉成下表類型，再填設定。",
-        "3. 核對 Color-Object List 的順序。匯入後 id 可能不保留，以順序和顏色認物件。",
-        "4. 另存 EMB，關閉，重開磁碟上的檔，填第二張表。",
+        "2. 轉換前先記「Use preset styles for traditional tools」是否勾選；它會影響轉換後的針法與底針。",
+        "3. 由順序 1 開始，逐一選向量 → 右鍵 Convert → 轉成下表類型，再填設定。",
+        "4. 核對 Color-Object List 的順序。匯入後 id 可能不保留，以順序和顏色認物件。",
+        "5. 還沒改設定前，先填「實測記錄」的轉換後原值；改完再填最後值。",
+        "6. 另存 EMB，關閉，重開磁碟上的檔，填「重開後核對」。",
         "",
         "## 匯入與設定",
         "",
@@ -212,7 +231,14 @@ def check_md(doc, rows, name):
         text += [
             "",
             "**行距先驗一次**：Studio 的行距是相鄰兩列的距離。Wilcom 文件有兩種說法（每列之間、"
-            "兩個前進列之間）。填完後量相鄰兩列；若只有設定值的一半，Wilcom 欄位改填兩倍，並記在備註。",
+            "兩個前進列之間）。填完後量連續十個列間距，除以十，得到相鄰列距。",
+        ]
+    if "fill" in kinds:
+        text += [
+            "",
+            "**Tatami 預期要填兩倍，實機量過才定案**：依據是 Wilcom 官方部落格（2019 年，由總控查核）"
+            "寫明量同方向的兩列。先填預期值；若量到的相鄰列距是 Studio 行距的兩倍，表示不該加倍，"
+            "改填 Studio 原值，並記在備註。",
         ]
     if any(o["params"].get("angle") for o in objects):
         text += ["", "**角度先看方向**：Studio 0° 為水平，正值逆時針。Wilcom 的正負方向未查到依據，請看畫面確認。"]
@@ -232,25 +258,52 @@ def check_md(doc, rows, name):
         text += ["", "**手動針點**：向量只供描點。轉成 Run 會重排針點，請用 Manual 逐節點輸入。"]
     text += [
         "",
+        "## 實測記錄",
+        "",
+        "Studio 沒有這些設定，所以沒有預期值。照畫面抄，不要用教學影片的數字代替。",
+        "",
+        "- 預設樣式（Use preset styles for traditional tools）：☐ 開　☐ 關",
+    ]
+    measured = [(r, MEASURE[o["kind"]]) for o, r in zip(objects, rows) if o["kind"] in MEASURE]
+    if measured:
+        text += [
+            "",
+            "每格填「轉換後原值／最後值」，單位 mm；開關填開或關。",
+            "",
+            "| 順序／id | 可變針長開關 | 弦高 | Min Length | 實量相鄰列距 |",
+            "| --- | --- | --- | --- | --- |",
+        ]
+        for r, fields in measured:
+            cells = ["＿／＿" if f in fields else "—" for f in RUN_FIELDS]
+            cells.append("＿" if r["預期 Wilcom 行距 mm（未驗）"] else "—")
+            text.append(f"| {r['順序']}／{r['id']} | {' | '.join(cells)} |")
+    if kinds & {"run", "bean"}:
+        text += [
+            "",
+            "可變針長開啟時，弦高是針跡可偏離輪廓的最大距離，Min Length 是縮短的下限。",
+        ]
+    text += [
+        "",
         "## 重開後核對",
         "",
-        "每格填實際值；和預期不同就寫出來。",
+        "每格填實際值；和預期不同就寫出來。Tatami 行距列的是 Wilcom 欄位預期值（未驗）。",
         "",
         "| 順序／id | 可單選 | 類型 | 顏色 | 行距 | 針長 | 角度 | 底針 | 孔數 | 尺寸 |",
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for o, r in zip(objects, rows):
         under = r["底針"].split(" ")[-1]
-        want = (o["color"], r["行距 mm"], r["針長 mm"], r["角度 °"], under, r["孔數"], extent(o))
+        want = (o["color"], r["預期 Wilcom 行距 mm（未驗）"] or r["行距 mm"], r["針長 mm"], r["角度 °"], under, r["孔數"], extent(o))
         cells = " | ".join(f"{v}→＿" if v else "—" for v in want)
         text.append(f"| {r['順序']}／{r['id']} | ＿ | ＿ | {cells} |")
     first = next((r for r in rows if r["行距 mm"]), None)
     if first:
-        wider = num(float(first["行距 mm"]) + 0.1)
+        start = first["預期 Wilcom 行距 mm（未驗）"] or first["行距 mm"]
+        wider = num(float(start) + 0.1)
         text += [
             "",
-            f"- [ ] 可編輯測試：只選 {first['id']}，行距 {first['行距 mm']} → {wider}，重算後針數有變；"
-            f"另存、重開仍可選、仍為 {wider}，其他物件不變。",
+            f"- [ ] 可編輯測試：只選 {first['id']}，行距欄位 {start} → {wider}（定案值不同就從定案值加 0.1），重算後針數有變；"
+            f"另存、重開仍可選、欄位值不變，其他物件不變。",
         ]
     text += [
         "",
@@ -261,7 +314,7 @@ def check_md(doc, rows, name):
         "「官方」指文件有寫這個類型的用途；「推論」是找最接近的類型，針路不會相同。兩者都未實機驗證。",
         "",
     ]
-    used = ["convert", "underlay"] + [s for k in WILCOM if k in kinds for s in WILCOM[k][2]]
+    used = ["convert", "presets", "underlay"] + [s for k in WILCOM if k in kinds for s in WILCOM[k][2]]
     for s in SOURCES:
         if s in used:
             text.append(f"- [{SOURCES[s][0]}]({SOURCES[s][1]})")
