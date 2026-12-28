@@ -258,7 +258,7 @@ function steps(m){ // 過程收在一起，不洗版
   if(!box&&job){job.insertAdjacentHTML("beforeend",`<details id="steps${m.task}"><summary></summary><div class="text"></div></details>`);box=$(`#steps${m.task}`)}
   if(!box){const d=document.createElement("div");d.className=`msg steps ${hue(m.from)}`;d.dataset.from=m.from;d.dataset.to="[]";d.innerHTML=`${face(m.from)}<details${m.task?` id="steps${m.task}"`:""}><summary></summary><div class="text"></div></details>`;$("#log").append(d);sift(d);box=$("details",d)}
   $(".text",box).insertAdjacentHTML("beforeend",`<p>${inline(m.text)}</p>`);$("summary",box).textContent=`${name(m.from)} 的過程 ${$$("p",box).length} 則`}
-const plain=s=>s.replace(/`?codex\/(\d\d)[\w-]*`?/g,(_,l)=>`${lineName(l).replace(/^\d+\s*/,"")}的修改`).replace(/`main`/g,"正式版").replace(/（?`?\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b`?）?/g,"").replace(/([\u4e00-\u9fff，。：；]) +(?=[\u4e00-\u9fff])/g,"$1").replace(/的修改 /g,"的修改");
+const plain=s=>s.replace(/`?codex\/integration`?/g,"整合版").replace(/`?codex\/(\d\d)[\w-]*`?/g,(_,l)=>`${lineName(l).replace(/^\d+\s*/,"")}的修改`).replace(/`main`/g,"正式版").replace(/（?`?\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b`?）?/g,"").replace(/([\u4e00-\u9fff，。：；]) +(?=[\u4e00-\u9fff])/g,"$1").replace(/的修改 /g,"的修改");
 function first(s,max=90){ // 第一句結論；不留半截的粗體或程式碼
   s=s.replaceAll("**","").split("\n").map(l=>l.replace(/^(\s*@\S+|\s*#\d+[｜|　]?)+\s*/,"").replace(/^#+\s*/,"").trim()).find(l=>l&&!/^[|`-]/.test(l))||s.trim();
   let cutAt=s.search(/[。；！？]/);s=cutAt>5?s.slice(0,cutAt+1):s;if(s.length>max)s=s.slice(0,max)+"…";
