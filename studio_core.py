@@ -1,6 +1,7 @@
 """Needle Studio v2 mm documents and shared GUI / batch commands."""
 
 import machine
+import shutil
 import json, os, re, tempfile
 from studio_geometry import (
     simple,
@@ -299,13 +300,44 @@ def svg(doc):
     return ET.tostring(root, encoding="utf-8")
 
 
+def windows_inkstitch(project):
+    configured = os.environ.get("INKSTITCH_CLI")
+    if configured:
+        found = shutil.which(configured)
+        if found:
+            return found
+    for entry in os.get_exec_path():
+        if entry:
+            candidate = Path(entry.strip('"')) / "inkstitch.exe"
+            if candidate.is_file():
+                return str(candidate.resolve())
+    relative = Path("extensions/inkstitch/bin/inkstitch.exe")
+    appdata = os.environ.get("APPDATA")
+    if appdata:
+        candidate = Path(appdata) / "inkscape" / relative
+        if candidate.is_file():
+            return str(candidate)
+    for directory in (project, *project.parents):
+        profile = directory / "tools/inkscape-profile"
+        candidate = profile / relative
+        if candidate.is_file():
+            os.environ.setdefault("INKSCAPE_PROFILE_DIR", str(profile))
+            return str(candidate)
+    raise FileNotFoundError("找不到 Ink/Stitch，請確認已安裝或指定 inkstitch.exe 的位置。")
+
+
 def render(doc, folder, cli=None):
     import pyembroidery as pe
 
+    if not cli:
+        if os.name == "nt":
+            cli = windows_inkstitch(Path(__file__).resolve().parent)
+        else:
+            cli = os.environ.get("INKSTITCH_CLI") or "inkstitch"
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(tmp) / "design.svg"
         source.write_bytes(svg(doc))
-        export(source, folder, cli or os.environ.get("INKSTITCH_CLI") or "inkstitch")
+        export(source, folder, cli)
     write_sheet(doc, folder)
     from route_audit import audit
 

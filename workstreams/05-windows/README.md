@@ -15,3 +15,10 @@
 `--dst` 用 INKSTITCH_CLI 比對 DST。沙盒外執行 `-B windows_dpi_check.py --gui`，
 在目前螢幕檢查預設與最小視窗，兩次裁切清單均須空白。
 回歸執行 `-m unittest workspace_layers_check` 和 `svg_limits_check.py`。
+
+## #89 雙擊後匯出（基準 78cd2a4）
+
+05 負責 studio_core.py 的 Windows CLI 探測及 windows_cli_check.py。
+根目錄執行 `.\.studio\Scripts\python.exe -B -m unittest windows_cli_check -v`，
+驗證搜尋順序、中文空白路徑及缺檔提示。沙盒外雙擊 Start-Studio.cmd，
+開啟 workstreams/05-windows/qa/QA/ridge.json，匯出 DST 後確認 795 落針、三色段。

@@ -85,3 +85,7 @@ Claude 在 2560×1600、144 DPI 實測 #22 字體清晰，但最小視窗有 9 �
 | 100%／150% 拖點、SVG 一致，150% 預設 2160×1486、最小 1470×930 | DPI 感知 0 → 1。圖層 3 項、SVG 含 24 項拒絕案例通過。Ink/Stitch 兩份 DST 逐位元組一致（3197 bytes） | 未驗 | 未驗 |
 
 沙盒內以 runpy 在測試行程將 tempfile.TemporaryDirectory 換成 output 下的一般唯一目錄。Claude 在沙盒外以真視窗驗過：預設與最小尺寸均無裁切，12 支 GUI／CLI 回歸全部通過（步驟見 [05](workstreams/05-windows/README.md)）。跨螢幕縮放未驗。
+
+### #89 Windows 自動尋找 Ink/Stitch（78cd2a4）
+
+合成查找與缺檔回呼 3/3 通過。Windows 清空 PATH、移除 CLI 和設定檔變數，改色晨嶺匯出後回讀 795 落針、三色段，與 QA 參考 DST 位元組一致。測試程序使用 output 下普通目錄替代沙盒受限的暫存目錄。Linux、檔案總管雙擊及實繡未驗。
