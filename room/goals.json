@@ -78,27 +78,28 @@
   "steps": [
    {
     "text": "乾淨 SVG",
-    "done": false
+    "done": true
    },
    {
     "text": "物件參數表",
-    "done": false
+    "done": true
    },
    {
     "text": "一頁驗收表",
-    "done": false
+    "done": true
    },
    {
     "text": "檢查與反例通過",
-    "done": false
+    "done": true
    },
    {
     "text": "提交並推到自己的分支",
-    "done": false
+    "done": true
    }
   ],
   "tasks": [],
-  "at": "2026-12-29 02:19:19"
+  "at": "2026-12-29 02:25:20",
+  "note": "5a50c79 已推送，等總控驗收"
  },
  {
   "id": 4,
@@ -164,7 +165,7 @@
    },
    {
     "text": "交叉核對派工與執行紀錄",
-    "done": false
+    "done": true
    },
    {
     "text": "驗收 GPT 的 12 題看片",
@@ -172,7 +173,8 @@
    }
   ],
   "tasks": [],
-  "at": "2026-12-29 02:23:04"
+  "at": "2026-12-29 02:24:57",
+  "note": "看片查證 37、49、50、48"
  },
  {
   "id": 7,
