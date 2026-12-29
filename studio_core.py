@@ -62,7 +62,7 @@ FIELDS = {
     "center": ("中心底針", False, None, None, ("satin",), "center_walk_underlay"),
     "edge_base": ("沿邊底針", False, None, None, ("satin",), "contour_underlay"),
     "zig_base": ("鋸齒底針", False, None, None, ("satin",), "zigzag_underlay"),
-    "split_mm": ("分割針長 mm", 0, 0, 10, ("satin",), "max_stitch_length_mm"),
+    "split_mm": ("長針分割 mm（0 關閉）", 0, 0, 10, ("satin",), "max_stitch_length_mm"),
 }
 
 SATIN_OPTIONS = ("edge_base", "zig_base", "split_mm")
@@ -89,7 +89,7 @@ def check_params(k, params):
         elif type(v) not in (int, float) or not lo <= v <= hi:
             raise ValueError(f"{label} 需介於 {lo} 和 {hi}")
         elif name == "split_mm" and 0 < v < 0.5:
-            raise ValueError("分割針長 mm 請填 0 或 0.5–10")
+            raise ValueError(f"{label} 請填 0 或 0.5–10")
         elif name == "lines" and int(v) != v:
             raise ValueError("波紋線數請填整數")
 

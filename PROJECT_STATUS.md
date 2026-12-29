@@ -207,3 +207,18 @@ Windows 隔離桌面實測：七種狀態按鈕對比達 4.5:1；白線色塊有
 | 合成 | Windows | Linux | 實繡 |
 | --- | --- | --- | --- |
 | 界線、固定針、換色跳針、填針比例、同色分件 | 37 份既有專案新舊匯出的 SVG、DST、audit.json、threads.csv 逐位元組相同。quiet.py 下 short_stitch_check 通過，七處改壞都會失敗。actions、ux、route、pending、states、inspector、studio、production、workspace、layers、commands、thread、svg、satin 三支檢查通過 | 未驗 | 未驗 |
+
+### 平包針介面六點（d41e7a6 → codex/satin-ux）
+
+1. 先點完整左側：途中不報錯、不畫色帶，節點只標順序，按完成才檢查。
+2. 點法隨時可換，已點的點保留。成對點太寬時會提示可改點法。
+3. 葉尖太窄時寫「尖端左右請隔開至少 0.4 mm，Ctrl+Z 退一點」，不動使用者的點。
+4. 「定位與移動」可一起改前一件的結束，復原一次。
+5. 節點叫「左 1」「右 1」，選到的在畫布標亮，視窗避開這些點。打樣包說明仍寫第一側、第二側，保持舊匯出不變。
+6. 欄位統一叫「長針分割 mm（0 關閉）」。取消後復原、重做都帶回勾選。Wilcom 交接檔仍寫「分割針長」，保持舊匯出不變。
+
+| 合成 | Windows | Linux | 實繡 |
+| --- | --- | --- | --- |
+| satin_ux_check 六點通過，13 處改壞都失敗 | quiet.py 下另 22 支檢查通過。37 份既有專案的 SVG、DST、audit.json、threads.csv 與 d41e7a6 逐位元組相同。已看 100% 與最小視窗截圖 | 未驗 | 不改針路，未驗 |
+
+satin_point_check 的下拉選項由「第一側 03」「第二側 05」改為「左 3」「右 5」，比對方式不變。其餘既有斷言未動。

@@ -144,7 +144,7 @@ def check_geometry(o):
         ):
             raise ValueError("兩軌應同向、不可交叉，對應寬度 0.4–20 mm")
         if max(widths) > 10 and not o.get("params", {}).get("split_mm"):
-            raise ValueError("平包針超過 10 mm，開啟長針分割即可（上限 20 mm）")
+            raise ValueError("平包針超過 10 mm，開啟長針分割即可，請設為 7（上限 20 mm）")
 
 
 def rails_for(obj):
