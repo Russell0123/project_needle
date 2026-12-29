@@ -57,7 +57,72 @@ def scroll_check(app):
     print("通過  按方向線按鈕後右欄留在原地，換物件才回頂端")
 
 
-CHECKS = [scroll_check]
+def pick_check(app):
+    orange = lambda j: app.c.itemcget(app.c.find_withtag(f"line{j}")[0], "fill") == "#ff7a00"
+
+    def key(name="Delete"):
+        app.c.focus_force()
+        app.update()
+        app.c.event_generate(f"<{name}>")
+        app.update()
+
+    three = [rung(12), rung(22), rung(32)]
+    for way in ("Delete", "刪除此條"):
+        app.update_doc(design(lines=three), 0)
+        app.update()
+        click(app, 14, 22.3)  # 差一點點也點得到
+        assert app.rung == 1 and orange(1) and not orange(0) and app.rung_number.get() == "2"
+        assert app.index == 0 and lines(app) == three and "第 2 條" in app.status["text"]
+        key() if way == "Delete" else app.buttons[way].invoke()
+        app.update()
+        assert lines(app) == [three[0], three[2]] and len(app.doc["objects"]) == 2, way
+        assert app.rung is None and app.status["text"].startswith("已刪第 2 條")
+        app.undo()
+        assert lines(app) == three
+    app.rung_number.set("3")  # 改編號，畫布跟著變色
+    assert app.rung == 2 and orange(2)
+    app.rung_number.set("")
+    assert app.rung is None and not orange(2)
+    # 點端點只選中，不能讓線偷偷移動；真的拖才移動，移完仍選著
+    odd = [rung(12), [[9.04, 22.03], [19, 22]]]
+    app.update_doc(design(lines=odd), 0)
+    app.update()
+    click(app, 9.04, 22.03, 1, 1)
+    assert app.rung == 1 and lines(app) == odd
+    click(app, 19, 22, 0, 20)
+    assert lines(app)[1][1][1] > 22.5 and app.rung == 1 and orange(1)
+    # 點別的地方就取消；沒選線時 Delete 照舊刪物件
+    click(app, 14, 17)
+    assert app.rung is None and app.index == 0
+    click(app, 14, 12)
+    app.buttons["加一條"].invoke()
+    assert app.rung is None, "加線後編號會重排，不能留著舊的選取"
+    click(app, 14, 12)
+    click(app, 5, 48)
+    assert app.rung is None
+    key()
+    assert len(app.doc["objects"]) == 1 and not lines(app)
+    # 只剩一條
+    for way in ("Delete", "刪除此條", "按編號"):
+        app.update_doc(design(lines=[rung(22)]), 0)
+        app.update()
+        assert app.rung_number.get() == "1"
+        if way != "按編號":
+            click(app, 14, 22)
+        key() if way == "Delete" else app.buttons["刪除此條"].invoke()
+        assert lines(app) == [] and len(app.doc["objects"]) == 2, way
+    # 換物件要忘掉上一件的線
+    both = execute(design(lines=three), "rungs", index=1, lines=[[[x+20, y] for x, y in r] for r in three])
+    app.update_doc(both, 0)
+    app.update()
+    click(app, 14, 22)
+    app.rows.selection_set("1")
+    app.update()
+    assert app.index == 1 and app.rung is None
+    print("通過  點線選中變色，刪除鈕與 Delete 都刪那一條，剩一條也刪得掉")
+
+
+CHECKS = [scroll_check, pick_check]
 
 
 def main():

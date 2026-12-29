@@ -62,6 +62,7 @@ class Studio(Workspace, tk.Tk):
         self.path = None  # 目前的專案檔，Ctrl+S 直接存回這裡
         self.stitch_center = (25, 25)  # DST 零點在畫布上的位置
         self.found = None, None
+        self.rung = self.rung_count = None  # 選中的方向線、共幾條
         self.shown = None  # 右欄現在顯示哪一件
         self.shorts = None  # 太短的針，只留在畫面，不寫進匯出檔
         self.history = []
@@ -162,6 +163,9 @@ class Studio(Workspace, tk.Tk):
         if event.widget.winfo_class() in ("Entry", "TEntry", "TCombobox", "Text",
                                          "Spinbox", "TSpinbox"):
             return
+        if event.keysym == "Delete" and self.rung is not None and not (self.mode or self.parts):
+            self.edit_rungs("delete")
+            return "break"
         self.buttons["刪除" if event.keysym == "Delete" else "播放"].invoke()
         return "break"
 
@@ -376,7 +380,7 @@ class Studio(Workspace, tk.Tk):
         try:
             raw = json.loads(Path(path).read_text(encoding="utf8"))
             doc = validate(raw)
-            self.shown = None
+            self.shown = self.rung = None
             loose = [str(i) for i, (a, b) in enumerate(zip(raw["objects"], doc["objects"]), 1)
                      if "centerline" in a and "centerline" not in b]
             self.saved = doc
@@ -711,8 +715,10 @@ class Studio(Workspace, tk.Tk):
         except ValueError as exc:
             self.tell(exc)
             return
+        self.rung = None
         if self.change("rungs", lines=lines):
-            self.tell(f"共 {len(lines)} 條方向線，拖曳藍色端點可調整。")
+            self.tell((f"已刪第 {number} 條，" if action == "delete" else "")
+                      + f"共 {len(lines)} 條方向線，拖曳藍色端點可調整。")
 
     def toggle_rungs(self):
         if not self.ready():
@@ -721,6 +727,17 @@ class Studio(Workspace, tk.Tk):
         self.change("rungs", lines=[] if obj.get("rungs") else initial_rungs(obj))
         if self.doc["objects"][self.index].get("rungs"):
             self.tell("拖曳藍色端點調整方向。每條線需穿越雙軌各一次，白點只改輪廓。")
+
+    def pick_rung(self, number):
+        """點線、改編號都走這裡，畫面變色的就是會被刪的那條。"""
+        self.rung = number
+        if number is not None and self.rung_number.get() != str(number+1):
+            self.rung_number.set(str(number+1))
+        self.draw()
+
+    def type_rung(self, *args):
+        text, count = self.rung_number.get(), len(self.doc["objects"][self.index].get("rungs", []))
+        self.pick_rung(int(text)-1 if text.isdecimal() and 1 <= int(text) <= count else None)
 
     def refresh(self):
         self.edit_group = None
@@ -842,13 +859,20 @@ class Studio(Workspace, tk.Tk):
                 if obj.get("rungs"):
                     row = tk.Frame(self.panel, bg="white")
                     row.pack(anchor="w")
-                    self.rung_number = tk.Spinbox(row, from_=1, to=len(obj["rungs"]), width=4)
-                    self.rung_number.pack(side="left")
+                    self.rung_number = tk.StringVar(self)
+                    tk.Spinbox(row, from_=1, to=len(obj["rungs"]), width=4,
+                               textvariable=self.rung_number).pack(side="left")
                     self.button(row, "刪除此條", lambda: self.edit_rungs("delete"))
-        shown = len(self.doc["objects"]), self.index
+        shown = len(self.doc["objects"]), self.index  # 這兩個都沒變，就是同一件
+        count = len(obj.get("rungs", [])) if self.index >= 0 else 0
         if shown != self.shown:  # 換物件才回頂端，改同一件時留在原地
             self.inspector.yview_moveto(0)
-        self.shown = shown
+        if shown != self.shown or count != self.rung_count:
+            self.rung = None
+        if count:
+            self.rung_number.set(str((self.rung or 0)+1))
+            self.rung_number.trace_add("write", self.type_rung)
+        self.shown, self.rung_count = shown, count
         self.params_title.config(
             text="針法參數"
             + ("    /    " + KINDS[obj["kind"]] if self.index >= 0 else "")
@@ -998,11 +1022,20 @@ class Studio(Workspace, tk.Tk):
             self.draw()
             return
         tags = self.c.gettags("current")
+        if not any(tag.startswith(("rung", "node")) for tag in tags):
+            for item in self.c.find_overlapping(e.x-4, e.y-4, e.x+4, e.y+4):
+                tags = next(((t,) for t in self.c.gettags(item) if t.startswith("line")), tags)
         if not self.apply():
             return
+        picked = next((int(t[4:].split("_")[0]) for t in tags if t.startswith(("rung", "line"))), None)
+        if picked != self.rung:
+            self.pick_rung(picked)
+            if picked is not None:
+                self.tell(f"已選第 {picked+1} 條方向線。Delete 刪這一條，拖端點可調整。")
         for tag in tags:
             if tag.startswith("rung"):
                 self.drag = tuple(map(int, tag[4:].split("_")))
+                self.drag_from = e.x, e.y
             if tag.startswith("node"):
                 self.drag = int(tag[4:])
                 self.drag_from = e.x, e.y
@@ -1022,6 +1055,9 @@ class Studio(Workspace, tk.Tk):
         if self.drag is not None:
             node, self.drag = self.drag, None
             if isinstance(node, tuple):
+                if max(abs(e.x-self.drag_from[0]), abs(e.y-self.drag_from[1])) < 4:
+                    self.draw()  # 只是點選，不算移動
+                    return
                 lines = deepcopy(self.doc["objects"][self.index]["rungs"])
                 lines[node[0]][node[1]] = self.point(e)
                 self.change("rungs", lines=lines)
@@ -1229,15 +1265,18 @@ class Studio(Workspace, tk.Tk):
                 lines[self.drag[0]][self.drag[1]] = ghost
             for j, line in enumerate(lines):
                 ends = screen(line)
-                c.create_line(*ends, fill="#1667ca", width=2)
-                c.create_text(ends[0][0]+8, ends[0][1]-8, text=str(j+1), fill="#124989")
+                chosen = j == self.rung
+                ink = "#ff7a00" if chosen else "#1667ca"
+                c.create_line(*ends, fill=ink, width=4 if chosen else 2, tags=f"line{j}")
+                c.create_text(ends[0][0]+8, ends[0][1]-8, text=str(j+1),
+                              fill="#b34700" if chosen else "#124989", tags=f"line{j}")
                 for k, (x, y) in enumerate(ends):
                     c.create_rectangle(
                         x - 4,
                         y - 4,
                         x + 4,
                         y + 4,
-                        fill="#1667ca",
+                        fill=ink,
                         outline="white",
                         tags=f"rung{j}_{k}",
                     )
