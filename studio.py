@@ -62,6 +62,7 @@ class Studio(Workspace, tk.Tk):
         self.path = None  # 目前的專案檔，Ctrl+S 直接存回這裡
         self.stitch_center = (25, 25)  # DST 零點在畫布上的位置
         self.found = None, None
+        self.shown = None  # 右欄現在顯示哪一件
         self.shorts = None  # 太短的針，只留在畫面，不寫進匯出檔
         self.history = []
         self.future = []
@@ -375,6 +376,7 @@ class Studio(Workspace, tk.Tk):
         try:
             raw = json.loads(Path(path).read_text(encoding="utf8"))
             doc = validate(raw)
+            self.shown = None
             loose = [str(i) for i, (a, b) in enumerate(zip(raw["objects"], doc["objects"]), 1)
                      if "centerline" in a and "centerline" not in b]
             self.saved = doc
@@ -843,7 +845,10 @@ class Studio(Workspace, tk.Tk):
                     self.rung_number = tk.Spinbox(row, from_=1, to=len(obj["rungs"]), width=4)
                     self.rung_number.pack(side="left")
                     self.button(row, "刪除此條", lambda: self.edit_rungs("delete"))
-        self.inspector.yview_moveto(0)
+        shown = len(self.doc["objects"]), self.index
+        if shown != self.shown:  # 換物件才回頂端，改同一件時留在原地
+            self.inspector.yview_moveto(0)
+        self.shown = shown
         self.params_title.config(
             text="針法參數"
             + ("    /    " + KINDS[obj["kind"]] if self.index >= 0 else "")
