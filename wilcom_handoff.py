@@ -110,6 +110,10 @@ def clean_svg(doc):
 def extras(o):
     """沒有專屬欄位的 Studio 設定，避免交接時默默遺失。"""
     q, out = o["params"], []
+    if q.get("pull_mm"):
+        out.append(f"Studio 每側收縮補償 {q['pull_mm']} mm（Wilcom 對應欄位未驗證）")
+        if o["kind"] == "fill":
+            out.append("方填針測例每側實際外移比設定多約 0.2 mm，須試繡確認")
     if q.get("split_mm"):
         out.append(f"長針分割 {num(q['split_mm'])} mm")
     for key, label in (("edge_base", "沿邊底針"), ("zig_base", "鋸齒底針")):
@@ -150,7 +154,7 @@ def row(i, o):
         doubled(o),
         "" if length is None else num(length),
         num(q["angle"]) if "angle" in q else "",
-        under, "", str(len(holes(o))), extras(o),
+        under, str(q["pull_mm"]) if q.get("pull_mm") else "", str(len(holes(o))), extras(o),
         "、".join(MEASURE.get(k, ())),
     )))
 
@@ -232,7 +236,10 @@ def check_md(doc, rows, name):
             f"| {r['順序']}／{r['id']} | {o['color']} {seen(o)} | {extent(o)} "
             f"| {settings(o, r)} | {r['對應依據']} |"
         )
-    text += ["", "尺寸是輪廓外框，不含線寬與拉補償。拉補償 Studio 沒有設定，請記下 Wilcom 實際套用的值。"]
+    if any(o["params"].get("pull_mm") for o in objects):
+        text += ["", "尺寸是輪廓外框，不含線寬與拉補償。表中拉補償為 Studio 每側設定，請另記 Wilcom 實際套用的值。"]
+    else:
+        text += ["", "尺寸是輪廓外框，不含線寬與拉補償。拉補償 Studio 沒有設定，請記下 Wilcom 實際套用的值。"]
     if kinds & set(FILL_METHODS):
         text += [
             "",

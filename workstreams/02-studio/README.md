@@ -1,5 +1,9 @@
 # 02 Studio 操作介面
 
+## #482 排針（87a1b68）
+
+以 `python -B wilcom_handoff_check.py` 驗證 wilcom_handoff.py 的 CSV 與 CHECK.md 每側收縮補償、無補償舊包逐位元組一致及 v3 多洞拒絕補償。Wilcom 欄位對應未驗。
+
 ## #444 排針（9235397）
 
 studio_core、studio_geometry 參數表與 pull_check.py 檢查每側補償、舊檔及寬度界線。satin_rungs_check 改量各方向線附近。

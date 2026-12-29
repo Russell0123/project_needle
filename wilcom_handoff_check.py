@@ -162,7 +162,8 @@ def inspect(doc, files):
         q, tag = o["params"], f"CSV 第 {i + 1} 列 "
         fixed = {
             "順序": str(i + 1), "id": f"piece{i}", "Studio 針法": NAMES[o["kind"]],
-            "顏色": o["color"], "拉補償 mm": "", "孔數": str(int(bool(o.get("hole")))),
+            "顏色": o["color"], "拉補償 mm": str(q.get("pull_mm") or ""),
+            "孔數": str(len(o["holes"]) if "holes" in o else int(bool(o.get("hole")))),
             "底針": "".join(
                 f"{label} {'開' if q[k] else '關'}"
                 for k, label in (("base", "填針底針"), ("center", "中心底針")) if k in q
@@ -274,6 +275,47 @@ def breakages(files):
     ]
 
 
+def check_pull():
+    from studio_core import blank, execute
+    from wilcom_handoff import package
+    doc = execute(blank(), "add", kind="satin", color="#123456",
+                  points=[[5,5],[25,5],[5,9],[25,9]])
+    doc = execute(doc, "add", kind="fill", color="#654321",
+                  points=[[5,15],[35,15],[35,45],[5,45]])
+    original = package(doc, "pull")
+    for o in doc["objects"]:
+        o["params"]["pull_mm"] = 0
+    assert package(doc, "pull") == original
+    for o, value in zip(doc["objects"], (.2,.5)):
+        o["params"]["pull_mm"] = value
+    files = package(doc, "pull")
+    assert files["clean.svg"] == original["clean.svg"]
+    rows = list(csv.DictReader(io.StringIO(files["objects.csv"].decode("utf-8-sig"))))
+    note = files["CHECK.md"].decode("utf8")
+    assert "拉補償 Studio 沒有設定" not in note
+    assert [r["拉補償 mm"] for r in rows] == ["0.2","0.5"]
+    for i, r in enumerate(rows):
+        line = next(s for s in note.splitlines() if f"／piece{i} |" in s)
+        for text in (line, r["其他設定"]):
+            assert f"每側收縮補償 {r['拉補償 mm']} mm" in text
+            assert "Wilcom 對應欄位未驗證" in text
+            assert ("多約 0.2 mm" in text) == (i == 1)
+    print("PASS pull CSV, CHECK.md, unchanged outline and zero")
+    doc["version"] = 3
+    fill = doc["objects"][1]
+    fill["holes"] = [[[x,20],[x+4,20],[x+4,24],[x,24]] for x in (10,20)]
+    fill["params"].pop("pull_mm")
+    package(doc, "pull")
+    fill["params"]["pull_mm"] = .2
+    try:
+        package(doc, "pull")
+    except ValueError as exc:
+        assert "收縮補償" in str(exc) and "孔洞" in str(exc), exc
+    else:
+        raise AssertionError("多洞補償未擋下")
+    print("PASS v3 two holes")
+
+
 def main():
     if len(sys.argv) == 3:
         folder = Path(sys.argv[2])
@@ -284,6 +326,7 @@ def main():
 
     from wilcom_handoff import package
 
+    check_pull()
     for name, source in DESIGNS.items():
         doc = json.loads(source.read_text(encoding="utf8"))
         with tempfile.TemporaryDirectory() as tmp:  # 兩個獨立行程，雜湊種子不同
