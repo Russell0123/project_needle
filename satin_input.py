@@ -24,11 +24,15 @@ def problem(left, right, split=False):
             check_geometry(dict(kind="satin", points=[a, b], params={"split_mm": split}))
         except ValueError as exc:
             width = math.dist(a, b)
-            reason = "太窄" if width < 0.4 else "太寬"
-            detail = str(exc)
-            if "0.4–10 mm" in detail and reason == "太寬":
-                detail += "。支援寬帶的版本開啟長針分割即可（上限 20 mm）。"
-            return f"第 {i+1} 對{reason}（{width:.2f} mm），{detail}"
+            if width < 0.4:
+                back = "Ctrl+Z 退一點" if i == len(left)-1 else "Ctrl+Z 退回這一對"
+                return f"第 {i+1} 對太窄（{width:.2f} mm）。尖端左右請隔開至少 0.4 mm，{back}。"
+            if width > 20:
+                return f"第 {i+1} 對太寬（{width:.2f} mm），上限 20 mm。"
+            if width > 10:
+                return (f"第 {i+1} 對太寬（{width:.2f} mm），超過 10 mm 開啟長針分割即可，"
+                        "請勾選下方「長針分割 7 mm」。")
+            return f"第 {i+1} 對：{exc}"
         if i == 0:
             continue
         if a == left[i-1] or b == right[i-1]:
@@ -71,6 +75,7 @@ class SatinInput(tk.Frame):
                                 wraplength=round(260*app.dpi_factor))
         self.message.pack(anchor="w", pady=6)
         self.error = ""
+        self.failed = None  # 分側輸入按完成沒過的那組點
 
     def choose(self):
         self.preferred = self.order.get()
@@ -83,27 +88,54 @@ class SatinInput(tk.Frame):
             self.app.tell("輸入方式只在這次開啟期間保留。")
 
     def update_draft(self, points):
-        for button in self.options.values():
-            button.config(state="disabled" if points else "normal")
         self.left, self.right = rails(points, self.order.get())
         toggle = getattr(self.app, "split_toggle", None)
         if toggle is not None and not toggle.cget("command"):
             toggle.configure(command=self.app.draw)
         split = getattr(self.app, "split_draft", None)
-        self.error = problem(self.left, self.right, bool(split and split.get()))
-        self.message.config(text=self.error if points else "")
+        split = bool(split and split.get())
         if self.order.get() == "pairs":
+            self.error = problem(self.left, self.right, split)
+            message = self.error if points else ""
             side = "右" if len(points) % 2 else "左"
             self.next_step = f"第 {len(points)//2+1} 對：點{side}側"
+            if "太窄" in message:
+                self.next_step = "請先退回太窄的那一對"
+            if "太寬" in message:
+                message += "\n想先點完一側？直接改選上面的點法，已點的點會保留。"
             guide = "沿色帶前進，每次先左再右。"
         else:
+            # 還不知道左側點到哪裡為止，所以按完成才檢查，也不先畫色帶。
+            self.error = "左右至少各兩點。" if len(points) < 4 else ""
+            message = self.check_rails(split) if points and points == self.failed else ""
             self.next_step = f"分側輸入 · 已點 {len(points)} 點"
-            guide = "先點完整左側，再同方向點右側。完成時前後各半。"
+            guide = "先點完整左側，再同方向點右側，兩側點數要一樣。按完成時檢查。"
+        self.message.config(text=message)
         self.app.instructions.config(
             text=f"{self.next_step}\n{guide}\n至少兩對。Enter 完成，Ctrl+Z 退一點，Esc 取消。"
         )
 
+    def check_rails(self, split):
+        if len(self.left) != len(self.right):
+            return f"現在共 {len(self.left)+len(self.right)} 點，左右兩側的點數要一樣。"
+        return problem(self.left, self.right, split)
+
+    def finish_error(self, points):
+        """按完成時的檢查；分側輸入到這時才逐對檢查。"""
+        self.update_draft(points)
+        if not self.error and self.order.get() == "rails":
+            self.failed = points[:]
+            self.update_draft(points)
+            return self.message.cget("text")
+        return self.error
+
     def paint(self, canvas, screen):
+        if self.order.get() == "rails":
+            for i, point in enumerate(self.left + self.right, 1):
+                x, y = screen(*point)
+                canvas.create_text(x+9, y-9, text=i, anchor="sw", fill="#145852",
+                                   tags="satin-number")
+            return
         pairs = [(screen(*a), screen(*b)) for a, b in zip(self.left, self.right)]
         if len(pairs) >= 2:
             band = [p[0] for p in pairs] + [p[1] for p in reversed(pairs)]

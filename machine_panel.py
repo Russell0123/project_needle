@@ -4,7 +4,62 @@ import json
 import tkinter as tk
 from tkinter import ttk
 from dst_audit import records
-from machine import PINNABLE, node_name
+from machine import PINNABLE, screen_name
+from studio_core import execute
+
+MARKS = (("previous", "前一件結束", "#6b4aa0"), ("start", "開始", "#087b72"), ("end", "結束", "#b3420b"))
+
+
+def paint_marks(app):
+    """定位視窗開著時，在畫布標亮選到的節點。"""
+    c = app.c
+    c.delete("pin")
+    spots = {}
+    for obj, i, title, color in getattr(app, "pin_marks", ()):
+        spots.setdefault(tuple(obj["points"][i]), []).append((obj, i, title, color))
+    taken = []  # 圓點與標籤都不互相蓋住；兩件的接點常常就在隔壁
+    for point, marks in spots.items():
+        x, y = app.screen(*point)
+        c.create_oval(x-9, y-9, x+9, y+9, fill=marks[0][3], outline="white", width=3, tags="pin")
+        taken.append((x-10, y-10, x+10, y+10))
+    for point, marks in spots.items():
+        x, y = app.screen(*point)
+        obj, _, _, color = marks[0]
+        xs = [p[0] for p in obj["points"]]
+        out = -1 if point[0] < (min(xs) + max(xs)) / 2 else 1
+        text = c.create_text(x + 18*out, y, anchor="e" if out < 0 else "w", fill="white",
+                             text="、".join(f"{t} {screen_name(o, i)}" for o, i, t, _ in marks),
+                             tags=("pin", "pin-label"))
+        x0, y0, x1, y1 = c.bbox(text)
+        x0, y0, x1, y1 = x0-5, y0-3, x1+5, y1+3
+        for step in (0, -1, 1, -2, 2, -3, 3):
+            dy = step * (y1-y0+4)
+            box = (x0, y0+dy, x1, y1+dy)
+            if not any(box[0] < r and l < box[2] and box[1] < b and t < box[3]
+                       for l, t, r, b in taken):
+                break
+        taken.append(box)
+        c.move(text, 0, dy)
+        c.create_rectangle(*box, fill=color, outline="", tags=("pin", "pin-box"))
+        c.tag_raise(text)
+
+
+def place(app, w, objects):
+    """放在程式視窗裡最不會蓋到這些節點的角落。"""
+    w.update_idletasks()
+    left, top = app.winfo_rootx(), app.winfo_rooty()
+    width, height = w.winfo_reqwidth(), w.winfo_reqheight()
+    dx, dy = app.c.winfo_rootx(), app.c.winfo_rooty()
+    spots = [(x+dx, y+dy) for o in objects for x, y in (app.screen(*p) for p in o["points"])]
+    corners = [(x, y) for x in (left + app.winfo_width() - width - 12, left + 12)
+               for y in (top + 95, top + app.winfo_height() - height - 48)]
+
+    def covered(corner):
+        x, y = corner
+        return sum(x-20 <= u <= x+width+20 and y-50 <= v <= y+height+20 for u, v in spots)
+
+    x, y = min(corners, key=covered)
+    w.geometry(f"+{max(x, left)}+{max(y, top)}")
 
 
 def panel(app):
@@ -17,30 +72,46 @@ def panel(app):
     w.title("定位與移動")
     w.transient(app)
     w.grab_set()
-    w.geometry("+100+95")
     w.configure(padx=16, pady=14, bg="white")
 
     def label(t):
-        tk.Label(w, text=t, bg="white", fg="#142f46").pack(anchor="w", pady=4)
+        tk.Label(w, text=t, bg="white", fg="#142f46", justify="left").pack(anchor="w", pady=4)
 
     label(f"物件 {app.index + 1:02}   {obj['color']}    ｜    設計座標 mm，左上為原點")
     row = tk.Frame(w, bg="white")
     row.pack(anchor="w")
     combos = app.pin_boxes = {}
+    targets = {}
+    previous = app.doc["objects"][app.index - 1] if app.index else None
+    if previous and previous["kind"] not in PINNABLE:
+        previous = None
     if obj["kind"] in PINNABLE:
-        choices = ["自動"] + [
-            f"{node_name(obj, i)}   ({x:g}, {y:g})"
-            for i, (x, y) in enumerate(obj["points"])
-        ]
-        for key, title in [("start", "開始"), ("end", "結束")]:
-            tk.Label(row, text=title, bg="white").pack(side="left")
+        def add(parent, key, title, target, current):
+            tk.Label(parent, text=title, bg="white").pack(side="left")
+            picked = tk.StringVar(w)
             box = combos[key] = ttk.Combobox(
-                row, values=choices, state="readonly", width=20
+                parent, state="readonly", width=20, textvariable=picked,
+                values=["自動"] + [
+                    f"{screen_name(target, i)}   ({x:g}, {y:g})"
+                    for i, (x, y) in enumerate(target["points"])
+                ],
             )
-            box.current(c.get(key, -1) + 1)
+            box.picked = picked
+            box.current(current + 1)
             box.pack(side="left", padx=6)
+            targets[key] = target
+
+        for key, title in [("start", "開始"), ("end", "結束")]:
+            add(row, key, title, obj, c.get(key, -1))
+        if previous:
+            above = tk.Frame(w, bg="white")
+            above.pack(anchor="w", pady=4)
+            add(above, "previous", f"前一件（物件 {app.index:02}）的結束", previous,
+                previous.get("commands", {}).get("end", -1))
         if obj["kind"] == "satin":
-            label("自動會挑離鄰件最近的位置。要改開始，請把前一件的結束也選在旁邊，否則可能多跳一次。")
+            label("自動會挑離鄰件最近的位置。" + (
+                "若只改這裡的開始，跳針可能變長，\n請把前一件的結束也選在旁邊。"
+                if previous else "只改這裡，跳針可能變長。"))
     else:
         label("節點定位限填針與平包針。平針、三次繡可反轉行進方向。")
     trim = tk.BooleanVar(w, c.get("trim", False))
@@ -50,13 +121,42 @@ def panel(app):
     app.trim_box.pack(anchor="w")
 
     def save(reverse=False):
-        settings = {k: b.current() - 1 for k, b in combos.items() if b.current() > 0}
+        settings = {k: b.current() - 1 for k, b in combos.items()
+                    if k != "previous" and b.current() > 0}
         if trim.get():
             settings["trim"] = True
-        if app.change("commands", settings=settings):
-            if reverse:
-                app.change("reverse")
-            w.destroy()
+        doc = app.doc
+        try:
+            if "previous" in combos:
+                before = previous.get("commands", {})
+                after = {k: v for k, v in before.items() if k != "end"}
+                if combos["previous"].current() > 0:
+                    after["end"] = combos["previous"].current() - 1
+                if after != before:
+                    doc = execute(doc, "commands", index=app.index - 1, settings=after)
+            doc = execute(doc, "commands", index=app.index, settings=settings)
+        except Exception as e:
+            app.tell(e)
+            return
+        app.commit(doc)  # 兩件一起改，復原一次就回來
+        if reverse:
+            app.change("reverse")
+        w.destroy()
+
+    def mark(*args):
+        app.pin_marks = [(targets[k], combos[k].current() - 1, title, color)
+                         for k, title, color in MARKS if k in combos and combos[k].current() > 0]
+        paint_marks(app)
+
+    def closed(event):
+        if event.widget is w:
+            app.pin_marks = []
+            app.c.delete("pin")
+
+    for box in combos.values():
+        box.picked.trace_add("write", mark)
+    mark()
+    w.bind("<Destroy>", closed)
 
     actions = tk.Frame(w, bg="white")
     actions.pack(anchor="w", pady=6)
@@ -66,6 +166,7 @@ def panel(app):
     app.button(actions, "關閉視窗", w.destroy)
     if app.cache is None:
         label("套用後請重算預覽，再開此處核對移動。")
+        place(app, w, [o for o in (obj, previous) if o])
         return
     label("上次重算的 DST   ｜   全圖跳針、換色與每色段首末落針")
     label("機器座標 mm，Y 向下。色段內可能含多件。橘色為跨孔跳針，剪線未知。")
@@ -120,3 +221,4 @@ def panel(app):
             values=(n, part, kind, xy(a), xy(b), f"{math.dist(a, b) / 10:.2f}"),
             tags=("hole",) if n in hits else (),
         )
+    place(app, w, [o for o in (obj, previous) if o])

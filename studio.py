@@ -9,6 +9,7 @@ from tkinter import filedialog, messagebox, colorchooser
 from PIL import Image, ImageOps
 from sample_pack import package
 import production
+from machine_panel import paint_marks
 from thread_plan import LABELS
 from studio_geometry import sample, initial_rungs, spacing_mm, center_length, add_rung, pair_rungs
 from route_audit import summary, limit_warning
@@ -240,25 +241,30 @@ class Studio(Workspace, tk.Tk):
         self.draft = []
         self.refresh()
 
+    def commit(self, doc, select=None):
+        if doc != self.doc:
+            self.future.clear()
+            self.history.append((self.doc, self.index))
+            self.update_doc(doc, self.index if select is None else select)
+            self.tell("已變更。可預覽，或直接匯出。")
+
     def change(self, op, select=None, **args):
         try:
             d = execute(self.doc, op, index=self.index, **args)
         except Exception as e:
             self.tell(e)
             return False
-        if d != self.doc:
-            self.future.clear()
-            self.history.append((self.doc, self.index))
-            self.update_doc(d, self.index if select is None else select)
-            self.tell("已變更。可預覽，或直接匯出。")
+        self.commit(d, select)
         return True
 
     def snapshot(self):
         return (self.doc, self.index, self.mode, self.draft[:],
                 self.values() if self.pending() else None,
-                self.satin_input.order.get() if self.mode == "satin" else None)
+                self.satin_input.order.get() if self.mode == "satin" else None,
+                self.mode == "satin" and self.split_draft.get())
 
-    def restore(self, doc, index, mode=None, draft=None, fields=None, order=None):
+    def restore(self, doc, index, mode=None, draft=None, fields=None, order=None,
+                split=False):
         self.restoring = True
         try:
             self.load_photo(doc["reference"])
@@ -269,6 +275,9 @@ class Studio(Workspace, tk.Tk):
             for key, value in (fields or {}).items():
                 self.vars[key].set(value)
             self.draw()
+            if split:  # 重新打開畫圖面板時會先取消勾選
+                self.split_draft.set(True)
+                self.draw()
         finally:
             self.restoring = False
 
@@ -440,7 +449,7 @@ class Studio(Workspace, tk.Tk):
             )
             return
         self.tell(
-            "第一點前可切換點法。至少兩對，Enter 完成，Ctrl+Z 退一點。"
+            "點法隨時可換，已點的點會保留。至少兩對，Enter 完成，Ctrl+Z 退一點。"
             if k == "satin"
             else "逐點繪製，按完成或 Enter，Ctrl+Z 撤回末點。"
         )
@@ -483,9 +492,9 @@ class Studio(Workspace, tk.Tk):
             points = self.draft
             if self.mode == "satin":
                 panel = self.satin_input
-                panel.update_draft(points)
-                if panel.error:
-                    self.tell(panel.error)
+                error = panel.finish_error(points)
+                if error:
+                    self.tell(error)
                     return
                 points = panel.left + panel.right
             i = len(self.doc["objects"])
@@ -539,7 +548,7 @@ class Studio(Workspace, tk.Tk):
         if obj.get("svg_layer"):
             name = f"{obj['svg_layer']} / {name}"
         needle = obj.get("thread", {}).get("needle", "—")
-        details = "、".join(f"{FIELDS[k][0]} {('開' if v else '關') if isinstance(v, bool) else v}"
+        details = "、".join(f"{FIELDS[k][0].split('（')[0]} {('開' if v else '關') if isinstance(v, bool) else v}"
                            for k, v in obj["params"].items())
         text = f"{i+1:02}  {KINDS[obj['kind']]} · {name}  {color}  針 {needle}  {details}"
         return dict(text=text, image=chip)
@@ -833,7 +842,7 @@ class Studio(Workspace, tk.Tk):
 
     def show_spacing(self, obj):
         self.spacing_note.config(text=f"套用間距 {spacing_mm(obj):.3f} mm    ·    固定值小較密\n"
-                                      "分割針長 0 關閉，寬帶請檢查長針。\n"
+                                      "超過 10 mm 寬要設長針分割，建議 7。\n"
                                       "急彎內側查堆針，非切邊或包邊規格。")
 
     def watch_field(self, key, entry):
@@ -1034,6 +1043,10 @@ class Studio(Workspace, tk.Tk):
         tick()
 
     def draw(self, ghost=None):
+        self.draw_canvas(ghost)
+        paint_marks(self)
+
+    def draw_canvas(self, ghost=None):
         c = self.c
         c.delete("all")
         self.drawing_panel()

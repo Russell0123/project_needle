@@ -16,6 +16,14 @@ def node_name(obj, i):
     return f"{i + 1:02}"
 
 
+def screen_name(obj, i):
+    """畫面上用的名稱，和畫圖時的左右一致。打樣包仍用 node_name，舊專案的匯出才不會變。"""
+    if obj["kind"] == "satin":
+        n = len(obj["points"]) // 2
+        return f"{'右' if i >= n else '左'} {i % n + 1}"
+    return node_name(obj, i)
+
+
 def validate_commands(obj):
     c = obj.get("commands", {})
     if (

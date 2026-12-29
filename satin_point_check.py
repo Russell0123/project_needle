@@ -220,7 +220,7 @@ def window_check(root):
             click("套用命令")
 
         before = deepcopy(app.doc)
-        pins("第一側 03", "第二側 05")
+        pins("左 3", "右 5")
         assert app.doc["objects"][1]["commands"] == {"start": 2, "end": 9}, app.status["text"]
         assert app.doc["objects"][0] == before["objects"][0]
         path = root / "pins.json"
