@@ -4,7 +4,7 @@ import json
 import tkinter as tk
 from tkinter import ttk
 from dst_audit import records
-from machine import PINNABLE, screen_name
+from machine import PINNABLE, node_name
 from studio_core import execute
 
 MARKS = (("previous", "前一件結束", "#6b4aa0"), ("start", "開始", "#087b72"), ("end", "結束", "#b3420b"))
@@ -28,7 +28,7 @@ def paint_marks(app):
         xs = [p[0] for p in obj["points"]]
         out = -1 if point[0] < (min(xs) + max(xs)) / 2 else 1
         text = c.create_text(x + 18*out, y, anchor="e" if out < 0 else "w", fill="white",
-                             text="、".join(f"{t} {screen_name(o, i)}" for o, i, t, _ in marks),
+                             text="、".join(f"{t} {node_name(o, i)}" for o, i, t, _ in marks),
                              tags=("pin", "pin-label"))
         x0, y0, x1, y1 = c.bbox(text)
         x0, y0, x1, y1 = x0-5, y0-3, x1+5, y1+3
@@ -92,7 +92,7 @@ def panel(app):
             box = combos[key] = ttk.Combobox(
                 parent, state="readonly", width=20, textvariable=picked,
                 values=["自動"] + [
-                    f"{screen_name(target, i)}   ({x:g}, {y:g})"
+                    f"{node_name(target, i)}   ({x:g}, {y:g})"
                     for i, (x, y) in enumerate(target["points"])
                 ],
             )

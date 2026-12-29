@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, colorchooser
 from PIL import Image, ImageOps
 from sample_pack import package
+import centerline
 import production
 from machine_panel import paint_marks
 from thread_plan import LABELS
@@ -372,12 +373,16 @@ class Studio(Workspace, tk.Tk):
         if not path:
             return
         try:
-            doc = validate(json.loads(Path(path).read_text(encoding="utf8")))
+            raw = json.loads(Path(path).read_text(encoding="utf8"))
+            doc = validate(raw)
+            loose = [str(i) for i, (a, b) in enumerate(zip(raw["objects"], doc["objects"]), 1)
+                     if "centerline" in a and "centerline" not in b]
             self.saved = doc
             self.path = Path(path)
             self.history = []
             self.future.clear()
-            self.tell("已開啟")
+            self.tell(f"已開啟。第 {'、'.join(loose)} 件的兩側和中心線對不上，已當一般平包針。"
+                      if loose else "已開啟")
             self.load_photo(doc["reference"])
             self.update_doc(doc, 0)
         except Exception as e:
@@ -452,7 +457,7 @@ class Studio(Workspace, tk.Tk):
             )
             return
         self.tell(
-            "點法隨時可換，已點的點會保留。至少兩對，Enter 完成，Ctrl+Z 退一點。"
+            "點法隨時可換，已點的點會保留。Enter 完成，Ctrl+Z 退一點。"
             if k == "satin"
             else "逐點繪製，按完成或 Enter，Ctrl+Z 撤回末點。"
         )
@@ -493,6 +498,7 @@ class Studio(Workspace, tk.Tk):
                 self.reset()
         elif self.mode:
             points = self.draft
+            extra = {}
             if self.mode == "satin":
                 panel = self.satin_input
                 error = panel.finish_error(points)
@@ -500,6 +506,9 @@ class Studio(Workspace, tk.Tk):
                     self.tell(error)
                     return
                 points = panel.left + panel.right
+                if panel.order.get() == "center":
+                    extra = dict(centerline=panel.center,
+                                 smooth=panel.smooth.get())
             i = len(self.doc["objects"])
             self.change(
                 "add",
@@ -508,6 +517,7 @@ class Studio(Workspace, tk.Tk):
                 color=PALETTE[i % len(PALETTE)],
                 points=points,
                 params={"split_mm": 7} if self.mode == "satin" and self.split_draft.get() else {},
+                **extra,
             )
 
     def order(self, v):
@@ -737,6 +747,7 @@ class Studio(Workspace, tk.Tk):
             for key, value in {
                 "color": obj["color"],
                 **thread,
+                **({"band": f"{obj['centerline']['width']:g}"} if "centerline" in obj else {}),
                 **defaults(obj["kind"]),
                 **obj["params"],
             }.items():
@@ -755,7 +766,8 @@ class Studio(Workspace, tk.Tk):
                     else:
                         tk.Label(
                             row,
-                            text=LABELS[key] if key in LABELS else FIELDS[key][0],
+                            text="整條寬度 mm" if key == "band" else
+                                 LABELS[key] if key in LABELS else FIELDS[key][0],
                             bg="white",
                             fg=NAVY,
                         ).pack(side="left")
@@ -904,6 +916,11 @@ class Studio(Workspace, tk.Tk):
                 auto = fields.pop("auto")
                 count = fields.pop("cycles")
                 extra["cycles"] = int(count) if auto else None
+            if "band" in fields:
+                key = "band"
+                width = float(fields.pop("band"))
+                if width != self.doc["objects"][self.index]["centerline"]["width"]:
+                    extra["width"] = width
             params = {}
             for key, value in fields.items():
                 params[key] = value if type(value) == bool else float(value)
@@ -983,6 +1000,7 @@ class Studio(Workspace, tk.Tk):
                 self.drag = tuple(map(int, tag[4:].split("_")))
             if tag.startswith("node"):
                 self.drag = int(tag[4:])
+                self.drag_from = e.x, e.y
             if tag.startswith("obj"):
                 self.index = int(tag[3:])
                 self.refresh()
@@ -1004,14 +1022,20 @@ class Studio(Workspace, tk.Tk):
                 self.change("rungs", lines=lines)
                 self.draw()
                 return
+            center = "centerline" in self.doc["objects"][self.index]
+            if center and max(abs(e.x-self.drag_from[0]), abs(e.y-self.drag_from[1])) < 4:
+                self.draw()  # 只是點一下，不算移動
+                return
             n = len(self.doc["objects"][self.index]["points"])
-            self.change(
+            moved = self.change(
                 "node",
                 node=node - n if node >= n else node,
                 hole=node >= n,
                 point=self.point(e),
             )
             self.draw()
+            if moved and center and "centerline" not in self.doc["objects"][self.index]:
+                self.tell("已變回一般平包針：兩側可各自調整，不能再一次改寬度。Ctrl+Z 可回來。")
 
     def stop(self):
         if self.timer is not None:
@@ -1187,6 +1211,12 @@ class Studio(Workspace, tk.Tk):
                 width=2,
                 tags=f"node{j}",
             )
+
+        if self.index >= 0 and not self.mode and self.drag is None:
+            obj = self.doc["objects"][self.index]
+            if "centerline" in obj:
+                line = centerline.dense(obj["centerline"]["points"], obj.get("smooth", False))[0]
+                c.create_line(*screen(line), dash=(4, 3), fill="white", width=2, tags="centerline")
 
         if self.index >= 0 and not self.mode:
             lines = deepcopy(self.doc["objects"][self.index].get("rungs", []))

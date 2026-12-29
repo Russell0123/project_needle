@@ -1,6 +1,6 @@
 """Object command references use zero-based indices into the object's points.
 
-填針是外圈節點；平包針依 points 順序，前半第一側、後半第二側。"""
+填針是外圈節點；平包針依 points 順序，前半左側、後半右側。"""
 
 from xml.etree import ElementTree as ET
 
@@ -10,18 +10,10 @@ PINNABLE = ("fill", "satin")
 
 def node_name(obj, i):
     """給人看的節點名稱，從 1 起算。"""
-    n = len(obj["points"]) // 2
-    if obj["kind"] == "satin":
-        return f"第{'二' if i >= n else '一'}側 {i % n + 1:02}"
-    return f"{i + 1:02}"
-
-
-def screen_name(obj, i):
-    """畫面上用的名稱，和畫圖時的左右一致。打樣包仍用 node_name，舊專案的匯出才不會變。"""
     if obj["kind"] == "satin":
         n = len(obj["points"]) // 2
         return f"{'右' if i >= n else '左'} {i % n + 1}"
-    return node_name(obj, i)
+    return f"{i + 1:02}"
 
 
 def validate_commands(obj):

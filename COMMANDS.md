@@ -9,7 +9,7 @@
 
 ## 平包針的開始與結束
 
-選平包針 →「定位與移動」，開始和結束可選任一側的任一節點，名稱是「左 1」「右 1」，和畫圖時的左右一致，括號是座標。選到的點會在畫布上標亮。打樣包說明沿用「第一側 01」「第二側 01」，左是第一側，右是第二側。從中段開始時，會先沿中線走到底，再回來蓋滿。
+選平包針 →「定位與移動」，開始和結束可選任一側的任一節點，名稱是「左 1」「右 1」，和畫圖時的左右一致，括號是座標。選到的點會在畫布上標亮。打樣包說明也用同樣名稱。從中段開始時，會先沿中線走到底，再回來蓋滿。
 
 - **平常用自動就好。** Ink/Stitch 會替同色的相鄰物件挑近的接點。
 - **要改開始，前一件的結束也要一起選。** 同一視窗就有「前一件的結束」，一起套用，復原一次就回來。前一件是平針、三次繡等不能指定節點的針法時沒有這欄。只改一件，跳針可能變長。隨機 70 組寬筆畫中，只改後一件有 61 組多跳，兩件都改是 0 組。
@@ -47,7 +47,7 @@
 
 依 [官方命令說明](https://inkstitch.org/docs/commands/) 與 [3.3.0 程式](https://github.com/inkstitch/inkstitch/blob/v3.3.0/lib/commands.py)，SVG 用 starting_point、ending_point、trim 連到物件。定位限填針外圈與平包針兩側節點，未做全域停機定位、自動布線或機台控制。Studio v2 舊檔可開，新命令請用本版輸出。
 
-把以下內容存為 ops.json，使用全新輸出目錄執行 `python studio_core.py sample-badge.json out-new --commands ops.json`。物件、節點索引從 0 起算，平包針依 points 順序，前半第一側、後半第二側，settings 替換該件全部命令，空物件清除設定。
+把以下內容存為 ops.json，使用全新輸出目錄執行 `python studio_core.py sample-badge.json out-new --commands ops.json`。物件、節點索引從 0 起算，平包針依 points 順序，前半左側、後半右側，settings 替換該件全部命令，空物件清除設定。
 
 ```json
 [{"op":"commands","index":1,"settings":{"start":1,"end":5,"trim":true}},{"op":"reverse","index":3}]

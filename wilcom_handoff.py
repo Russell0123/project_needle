@@ -111,7 +111,7 @@ def extras(o):
     """沒有專屬欄位的 Studio 設定，避免交接時默默遺失。"""
     q, out = o["params"], []
     if q.get("split_mm"):
-        out.append(f"分割針長 {num(q['split_mm'])} mm")
+        out.append(f"長針分割 {num(q['split_mm'])} mm")
     for key, label in (("edge_base", "沿邊底針"), ("zig_base", "鋸齒底針")):
         if q.get(key):
             out.append(label + "開")
