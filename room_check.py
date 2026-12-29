@@ -88,6 +88,32 @@ for who in [*others, "guest"]:
     check(f"{n} 不能加人或停止別人", hit(who, "/api/agents", {"name": "新人"})[0] == 400 and hit(who, "/api/stop", {"key": "gpt"})[0] == 400)
 check("使用者頁面也不能派工、設目標、改進度板", all(hit("user", p, b)[0] == 400 for p, b in (("/api/task", task), ("/api/goal", goal), ("/api/board", {"line": line}))))
 check("進度板沒有被動過", room.BOARD.read_text("utf-8") == before)
+
+print("\n小組主管")
+Z = "claude:工程師三"
+mine = {"to": "工程師二", "title": "補按鈕", "text": "照目標做，順便告訴 @GPT", "line": line, "goal": "按鈕都有反應", "steps": ["逐顆按過"]}
+jobs = len(ran)
+code, t2 = hit(E, "/api/task", mine)
+check("工程師能派工給工程師二，附上目標與檢查項", code == 200 and t2["to"] == [E2] and t2["from"] == E and "逐顆按過" in t2["context"])
+check("工程師能派工給工程師三，身分代號也行", all(hit(E, "/api/task", {**mine, "to": x})[1].get("to") == [Z] for x in ("工程師三", Z)))
+check("工程師二用 read 看得到目標與檢查項", "逐顆按過" in cli(E2, "read", "--after", str(t2["id"] - 1))[1])
+check("命令列也能派", cli(E, "task", "工程師二", "補按鈕", "照目標做", "--line", line, "--goal", "g", "--step", "s")[0] == 0 and room.messages[-1]["to"] == [E2])
+count = len(room.messages), len(room.goals())
+check("工程師不能派給 Codex、總控、督導、自己或別人", all(hit(E, "/api/task", {**mine, "to": x})[0] == 400 for x in ("GPT", "gpt", *room.crew, "總控", B, "督導", "整理員", "工程師", E, "使用者", "all")))
+check("組員、督導、聯絡窗口與使用者頁面不能派給工程師們", all(hit(w, "/api/task", {**mine, "to": x})[0] == 400 for w in (E2, Z, D, W, "user", "guest") for x in ("工程師二", "工程師三", "工程師")))
+room.tokens["codex-lead"] = "codex2"
+check("Windows 是主管，但不能派工給任何人", all(hit("codex2", "/api/task", {**mine, "to": x}, token="codex-lead")[0] == 400 for x in ("GPT", "排針", "工程師二")))
+room.tokens.pop("codex-lead")
+check("工程師仍不能改進度板、設別人的目標、驗收或停止 Codex", all(hit(E, p, b)[0] == 400 for p, b in (("/api/board", {"line": line, "state": "完成"}), ("/api/goal", {**goal, "who": "工程師二"}), ("/api/goal/check", {"goal": t2["goal"], "state": "完成"}), ("/api/stop", {"key": "gpt"}), ("/api/agents", {"name": "新人"}))) and room.BOARD.read_text("utf-8") == before)
+check("被擋下的沒有留下訊息或目標", (len(room.messages), len(room.goals())) == count)
+check("工程師能接續自己組的目標，不能拿別人的", hit(E, "/api/task", {**mine, "goal_id": t2["goal"]})[0] == 200 and hit(E, "/api/task", {**mine, "goal_id": gid})[0] == 400 and next(g for g in room.goals() if g["id"] == gid)["who"] == D)
+hit(B, "/api/goal/check", {"goal": t2["goal"], "done": [1], "state": "完成"})
+check("總控驗收完成的，工程師不能重開", hit(E, "/api/task", {**mine, "goal_id": t2["goal"]})[0] == 400)
+time.sleep(0.2)
+check("工程師派工不會讓任何 Codex 開工", len(ran) == jobs)
+leads = room.snapshot(0)["leads"]
+check("工程師二、三由工程師指揮", leads.get(E2) == leads.get(Z) == E and E not in leads and B not in leads and D not in leads)
+check("GPT、排針由 Windows 指揮", room.LEADS["codex2"] == ["gpt", "codex1"] and "codex2" not in leads)
 check("派工一定要有目標", hit(B, "/api/task", {**task, "goal": "", "steps": []})[0] == 400)
 
 print("\n勾選目標")
@@ -455,7 +481,7 @@ check("最下方分頁有圖示也有文字", all(f"</svg>{w}" in tabs for w in 
 zoo = page[page.index("const zoo="):page.index("const pool=")]
 check("每個 Claude 身分都有畫得出來、不重複的頭像與工作說明", all(f"\n  {v['art']}:[" in zoo and v["job"] for v in room.LOOKS.values()) and len({v["art"] for v in room.LOOKS.values()}) == len(room.ROLES))
 mine_ = (room.HERE / "room/STUDIO.md").read_text("utf-8")
-check("共用資料初稿在上限內，三個段落都有", len(mine_) <= room.DOC_LIMIT and all(f"## {h}" in mine_ for h in ("誰在做什麼", "下一步", "已定決策")))
+check("共用資料在上限內，三個段落都有", len(mine_) <= room.DOC_LIMIT and all(f"## {h}" in mine_ for h in ("誰在做什麼", "下一步", "已定")))
 check("新成員只要改 TEAM 一處", all(n not in page for n in ("工程師二", "工程師三", "整理員", "體驗審查", "複驗")))
 check("不再只寫「離線」", "（離線" not in page)
 

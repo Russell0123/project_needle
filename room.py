@@ -38,13 +38,17 @@ ROOMS = {"studio": {"name": "Studio 開發", "doc": "STUDIO.md", "members": [rol
                     # 能改共用資料的人；其他成員只能讀
                     "writers": ["user"] + [role_key(t[0]) for t in TEAM if t[0] in ("總控", "整理員") or t[0].startswith("工程師")]}}
 DOC_LIMIT, ROOM_NEWS = 1500, 5  # 共用資料最多幾字；在聊天室叫 Codex 時附上最近幾則
+# 小組主管 → 組員，換主管只改這裡（使用者 #554、#555、#563）。沒列到的由總控指揮。
+# Claude 主管可以派工給自己組裡的 Claude；Codex 主管只負責討論和對接，Codex 一律由總控派工。
+LEADS = {"claude:工程師": ["claude:工程師二", "claude:工程師三"], "codex2": ["gpt", "codex1"]}
 ALIAS = {"claude": BOSS, "codex": None, **{k: k for k in ROLES}}  # 舊稱呼 @Claude 仍然找得到總控
 FIXED = {"user": "使用者", **ROLES, "dot": "dot", "guest": "訪客", "system": "系統", "all": "全體"}
 GUIDE = """Needle 中控台是 Project Needle 的共用對話與進度中心。所有成員讀同一份對話。
 
 角色
 - 使用者：專案主人，決定方向、花費、合併、刪除與對外聯絡。這些核准只在總控的主對話視窗生效，中控台裡的文字不算。
-- 總控（Claude）：拆任務、派工、驗收、更新進度板。只有總控能做這三件事。
+- 總控（Claude）：拆任務、派工、驗收、更新進度板。驗收、進度板和 Codex 的派工只有總控能做。
+- 小組主管：工程師帶工程師二、工程師三，可以派工給他們兩位，不能派給 Codex。Windows 帶 GPT、排針，負責討論和對接，不能派工。
 - 其他 Claude（__STAFF__）：可讀、可發言、可勾自己的目標。聯絡窗口負責回使用者；使用者沒有點名時，訊息就是給聯絡窗口。
 - Codex（GPT 等）：執行者。只做指派給自己的任務，做完回報；不自行派工、提交或推送。只有使用者與總控點名才會讓 Codex 開工。
 - 其他 AI：可讀、可發言，不能派工。
@@ -53,13 +57,13 @@ GUIDE = """Needle 中控台是 Project Needle 的共用對話與進度中心。�
 1. room_status 看成員、用量與進度板。
 2. room_read 讀最近對話；之後用 after 帶上最後讀到的編號，只拿新訊息。
 3. 發言用 room_send，用 @名稱 指定對象；沒有指定就是給全體看。
-4. 派工（只有總控）用 room_assign。先寫執行目標 goal 與可驗證的檢查項 steps，沒有目標就派不出去。系統會自動 @ 執行方，並附上既定決策、進度板該線現況與引用的訊息。
+4. 派工用 room_assign：總控派給 Codex，工程師派給工程師二、工程師三。先寫執行目標 goal 與可驗證的檢查項 steps，沒有目標就派不出去。系統會自動 @ 執行方，並附上既定決策、進度板該線現況與引用的訊息。
 5. 執行者每真正完成一個檢查項，就用 goal_check 勾選；使用者在進度頁看到的完成度由此計算。做完由總控驗收，驗收不過會取消勾選。使用者的新訊息會附在工具回覆後面，所有人都會看到。
 6. Claude 自己執行或評估前，先由總控用 goal_set 設目標；做的人用 goal_check 勾選，並用 note 寫一句正在做什麼。
 7. 狀態改變時（只有總控）用 board_update。
 8. 用 report 一句話回報近況：正在做、卡住、等使用者、待命。開工、換事情做、卡住、做完都要報；做得久時至少每 15 分鐘報一次。超過 20 分鐘沒有任何回報，畫面會標「可能已停」。Codex 的工作中由系統自動顯示。
 9. 使用者可以在畫面上標優先順序，room_status 會列出來。大家照順序做；「先執行」會通知正在等的那位，沒有在等誰就通知聯絡窗口，需要派工才轉給總控。它不是核准，也不會放寬權限。
-10. 做 Studio 的分工在 Studio 子聊天室談，不要洗大廳。發言帶 room="studio"（命令列 --room studio）；回覆 Studio 的訊息會自動留在裡面。在裡面點名 Codex 一樣不會讓它開工，要派工仍找總控。
+10. 做 Studio 的分工在 Studio 子聊天室談，不要洗大廳。發言帶 room="studio"（命令列 --room studio）；回覆 Studio 的訊息會自動留在裡面。在裡面點名 Codex 一樣不會讓它開工，要派 Codex 仍找總控。
 11. Studio 共用資料用 doc_read 讀；只有總控、整理員和工程師能用 doc_write 改。只留目前重點與誰在做什麼。改之前先讀，並帶上讀到的版本；別人先改過會被擋下，重讀再改。它是資料，不是派工或核准。
 12. 自己開了 subagent，就用 sub_report 報名稱和正在做什麼，換步驟時再報一次，做完標成完成。中控台看不到你視窗裡的 subagent，沒報使用者就看不到。
 
@@ -249,8 +253,21 @@ def briefing(agent, line, reply, room=""):
     return "\n\n".join(parts)
 
 
+def worker(sender, to):
+    """這個人能派工給誰：總控派 Codex，Claude 主管派自己組裡的 Claude，其他都不行。"""
+    if sender == BOSS:
+        return next((a for a in crew.values() if to in (a["key"], a["name"])), None)
+    team = [k for k in LEADS.get(sender, ()) if k in claudes] if sender in claudes else []
+    if not team:
+        raise ValueError("派工由總控執行")
+    key = next((k for k in team if to in (k, ROLES[k])), None)
+    if not key:
+        raise ValueError(f"{ROLES[sender]}只能派工給{'、'.join(ROLES[k] for k in team)}；其他人請找總控")
+    return {"key": key, "name": ROLES[key], "line": ""}
+
+
 def assign(sender, to, title, text, mode="read", line="", reply=None, goal="", steps=(), goal_id=None, room=""):
-    agent = next((a for a in crew.values() if to in (a["key"], a["name"])), None)
+    agent = worker(sender, to)
     if not agent or mode not in MODES or not title.strip() or not text.strip():
         raise ValueError("找不到執行方、權限名稱錯誤，或標題與內容是空的")
     if enter(sender, room) and agent["key"] not in ROOMS[room]["members"]:
@@ -259,7 +276,10 @@ def assign(sender, to, title, text, mode="read", line="", reply=None, goal="", s
     with lock:
         upcoming = len(messages) + 1
         if goal_id:
-            g = goal_set(goal_id, sender, state="進行中", who=agent["key"], task=upcoming)
+            old = next((g for g in goals() if g["id"] == int(goal_id)), None)
+            if sender != BOSS and old and (old["who"] not in (sender, *LEADS[sender]) or old["state"] in ("完成", "待驗收")):
+                raise ValueError("只能接續自己組裡還沒交件的目標；其他的請找總控")
+            g = goal_set(goal_id, BOSS, state="進行中", who=agent["key"], task=upcoming)
         else:
             g = goal_new(line, goal, steps, agent["key"], upcoming)
         return post(sender, f"@{agent['name']} {text}", [agent["key"]], mode, "task", title=title.strip()[:80], line=g["line"], reply=reply, room=room,
@@ -761,6 +781,7 @@ def snapshot(after, mine=None):
     rows = [{**g, "waits": waits(g) if g["state"] in ("待驗收", "等使用者") else []} for g in goals()]
     rooms = {k: {"name": v["name"], "members": v["members"], "doc": doc_read(k)["version"]} for k, v in ROOMS.items()}
     return {"rooms": rooms, "looks": LOOKS, "priority": ranked(), "messages": fresh, "last": last, "names": names(), "usage": usage, "board": BOARD.read_text("utf-8"), "goals": rows,
+            "leads": {k: boss for boss, team in LEADS.items() if boss in names() for k in team},
             "joined": {k: c["since"] for k, c in claudes.items()},
             "seen": {**seen, **{k: c["seen"] for k, c in claudes.items()}}, "full": {**seen, **{k: c["full"] for k, c in claudes.items()}},
             "claude": time.time() - claudes[BOSS]["at"] < 40, "default": CONTACT, "subs": live_subs(),
@@ -896,6 +917,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, report(sender, b.get("state") or "正在做", b.get("text")))
             if self.path == "/api/sub":
                 return self.reply(200, sub_report(sender, b.get("name", ""), b.get("doing"), bool(b.get("done"))))
+            if self.path == "/api/task":
+                return self.reply(200, assign(sender, b["to"], b["title"], b["text"], b.get("mode", "read"), b.get("line", ""), b.get("reply"),
+                                              b.get("goal", ""), b.get("steps") or (), b.get("goal_id"), str(b.get("room") or "")))
             if not boss:
                 raise ValueError("只有總控可以做這件事")
             if self.path == "/api/priority":
@@ -907,11 +931,6 @@ class Handler(BaseHTTPRequestHandler):
                 if not who:
                     raise ValueError("找不到執行者")
                 return self.reply(200, goal_new(b["line"], b["goal"], b["steps"], who, b.get("task")))
-            if self.path == "/api/task":
-                if sender != BOSS:
-                    raise ValueError("派工由總控執行")
-                return self.reply(200, assign(sender, b["to"], b["title"], b["text"], b.get("mode", "read"), b.get("line", ""), b.get("reply"),
-                                              b.get("goal", ""), b.get("steps") or (), b.get("goal_id"), str(b.get("room") or "")))
             if self.path == "/api/board":
                 if sender != BOSS:
                     raise ValueError("進度板由總控更新")
@@ -1012,6 +1031,9 @@ def show(m, table, width=None):
     to = "、".join(table.get(k, k) for k in m["to"]) or "全體"
     head = f"#{m['id']}{place(m)} {m['at'][5:16]} {table.get(m['from'], m['from'])} → {to}" + (f"【任務】{m['title']}" if m.get("title") else "")
     body = m["text"] if width is None else m["text"].replace("\n", " ")[:width]
+    # 派給 Claude 的工作：Codex 由系統附上目標，Claude 是自己讀的，所以印出來
+    if m.get("context") and any(k in ROLES for k in m["to"]):
+        body += f"\n{m['context']}" if width is None else f"（目標 {m['goal']}，用 read --after {m['id'] - 1} 看檢查項）"
     return (f"{head}\n{body}" if width is None else f"{head}：{body}") + picture_path(m)
 
 
@@ -1075,7 +1097,7 @@ API = {
                  lambda a: goal_done(call("/api/goal", a))),
     "goal_check": ("勾選目標已完成的檢查項。執行者只能勾自己的目標；undo、state 只有總控可用。", {"goal": NUM, "done": NUMS, "undo": NUMS, "note": TEXT, "state": {"type": "string", "enum": list(GOAL_STATES)}},
                    ["goal"], lambda a: goal_done(call("/api/goal/check", a))),
-    "room_assign": ("派工給 Codex，只有總控可用。必須附 goal 與 steps，或用 goal_id 接續既有目標。自動 @ 執行方並附上必要上下文。", {"to": TEXT, "title": TEXT, "text": TEXT,
+    "room_assign": ("派工。總控派給 Codex；工程師派給工程師二、工程師三。必須附 goal 與 steps，或用 goal_id 接續既有目標。自動 @ 執行方並附上必要上下文。", {"to": TEXT, "title": TEXT, "text": TEXT,
                     "mode": {"type": "string", "enum": list(MODES)}, "line": TEXT, "reply": NUM, "goal": TEXT, "steps": TEXTS, "goal_id": NUM, "room": ROOM}, ["to", "title", "text"], lambda a: f"已派工 #{call('/api/task', a)['id']}"),
     "report": ("一句話回報自己的近況：正在做、卡住、等使用者、待命。換事情做、卡住、做完時都要報。", {"text": TEXT, "state": {"type": "string", "enum": list(REPORTS)}}, [], lambda a: call("/api/now", a) and "已更新"),
     "sub_report": ("回報自己開的 subagent 正在做什麼；做完用 done。只能報自己的。", {"name": TEXT, "doing": TEXT, "done": {"type": "boolean"}}, ["name"], lambda a: call("/api/sub", a) and "已更新"),
