@@ -1,5 +1,21 @@
 # 03 Ink/Stitch、針路與 DST
 
+## #581 排針（80c118c）
+
+hole_offset_check.py 僅做合成圖形實驗。先回放 #499 比較外側轉點、針長和洞邊距離，再掃描 Ink/Stitch 底針內縮與兩層連接路徑。保留 4 mm 設定，不改正式引擎。
+
+在 03-routing 根目錄執行。第一行只讀舊 DST 計算。後兩行由總控於介面驗收後執行，結果在 output/corners581。先看 scan.csv，最後一行的 6 表示 0.6 mm，應依實測改為候選值的十分之一毫米格數。outside=False 時省去 --outside。重跑沿用完整快取並比對 SVG。
+
+```powershell
+python -B hole_offset_check.py
+python -B ../../control/quiet.py ../05-windows/.studio/Scripts/python.exe -B -X utf8 hole_offset_check.py --scan
+python -B ../../control/quiet.py ../05-windows/.studio/Scripts/python.exe -B -X utf8 hole_offset_check.py --matrix 6 --outside
+```
+
+菱形 10 mm、0° 初估最大侵入 0.4534 mm 加取樣誤差 0.005 mm 和 DST 半格對角 0.071 mm，向上取格為 0.6 mm。這假設底針隨輪廓平移，實際會重排。fill_underlay_inset_mm 同時影響外緣，不能保證尖端覆蓋。掃描 0–1 mm 每 0.1 mm 一格，分別維持預設及關閉 underpath、underlay_underpath。關閉不保證不穿洞。輸出分別列出原生及模擬後符合幾何條件的最小值，None 代表無解。不能用單案推論全體。
+
+raw_depth、raw_hits、raw_max 是原始 DST。模擬只處理單件單洞，將孔內端點移到鄰近格點，必要時加外側轉點或拆分超長針。未辨識面線與底線，不能直接用於產品。hits 要求零侵孔，jumps 不計起始定位。無解時保留違規，另行要求剪線與重定位，不把跳針當剪線。gap_delta 為相對 #499 的最大洞邊空隙增量，沿洞邊每最多 0.2 mm 取樣至最近普通針段，包含底針。僅為代理量，不能證明無露底。尖端和堆針另查 tip_mm、stack，不計入候選通過數。
+
 ## #499 排針（14e5fe6）
 
 hole_corners_check.py 量五種孔、兩種尺寸與三角度的原始 DST、尖角距離、重複落針與打樣結果。先比較底針和連接線，再決定是否需要調整 hole_detour.py。Studio 僅提示洞間距。
