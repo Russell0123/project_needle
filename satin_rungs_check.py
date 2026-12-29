@@ -1,4 +1,4 @@
-﻿"""Synthetic rail pairs, backend probe and independent DST measurements."""
+"""Synthetic rail pairs, backend probe and independent DST measurements."""
 import argparse
 from statistics import median
 import math
@@ -104,15 +104,22 @@ def gui():
         app.destroy()
 
 
-def measure(path):
+def measure(path, targets, center):
     rows = list(records(path.read_bytes()))
     strokes = [(i,a,b) for i,k,a,b in rows if k=="stitch" and math.dist(a,b)>=20]
-    # First ten full-width strokes; fold the return direction onto 0..90 degrees.
-    angle = median(math.degrees(math.atan2(abs(y-v),abs(x-u)))
-                   for _,(x,y),(u,v) in strokes[:10])
+    # Use the same physical neighbourhood before and after editing.
+    angles = []
+    for line in targets:
+        target = [(sum(axis)/2-c)*10 for axis,c in zip(zip(*line),center)]
+        def distance(step):
+            _,a,b = step
+            return math.dist(target, [(x+y)/2 for x,y in zip(a,b)])
+        near = sorted(strokes,key=distance)[:5]
+        angles.append([math.degrees(math.atan2(v-y,u-x)) % 180
+                       for _,(x,y),(u,v) in near])
     spacing = [math.dist(a,c)/10 for (i,a,_),(j,_,c) in zip(strokes,strokes[1:])
                if j==i+1]
-    return (sum(k=="stitch" for _,k,_,_ in rows), round(angle,2),
+    return (sum(k=="stitch" for _,k,_,_ in rows), angles,
             round(min(spacing),3),round(max(spacing),3))
 
 
@@ -130,14 +137,23 @@ if __name__ == "__main__":
     folder.mkdir(parents=True, exist_ok=True)
     print(folder, flush=True)
     results = {}
+    controls = {n[0]:lines for n,a,b,lines in shapes() if n in ("S2","L2","O2")}
     for name,a,b,lines in shapes():
         if not args.replay:
             probe(find_cli(), folder/(name+".svg"), svg(design(a,b,lines)))
         root = args.tilted if args.tilted and name in ("S2","L2","O2") else folder
-        results[name] = measure(root/(name+".dst"))
-        print(name, results[name], flush=True)
+        center = [(min(axis)+max(axis))/2 for axis in zip(*(a+b))]
+        row = measure(root/(name+".dst"),controls.get(name[0],lines),center)
+        results[name] = row
+        print(name,row[0],row[2:],flush=True)
     for name, row in results.items():
         if name.startswith("count") and name!="count0":
             assert row[0] != results["count0"][0] and row[3] > .5
     for letter in "SLO":
         assert results[letter+"0"] != results[letter+"2"]
+
+        before,after = [results[letter+i][1] for i in "02"]
+        turns = [round(abs(median((y-x+90)%180-90 for x in a for y in b)),2)
+                 for a,b in zip(before,after)]
+        print(letter,"turns (degrees)",turns)
+        assert len(turns)==len(controls[letter]) and max(turns)>3

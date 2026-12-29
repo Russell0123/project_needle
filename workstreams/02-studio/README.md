@@ -1,10 +1,18 @@
 # 02 Studio 操作介面
 
+## #444 排針（9235397）
+
+studio_core、studio_geometry 參數表與 pull_check.py 檢查每側補償、舊檔及寬度界線。satin_rungs_check 改量各方向線附近。
+
+平包針與榻榻米填針的「每側收縮補償設定 mm」使用 Ink/Stitch 3.3.0 的 pull_compensation_mm，0 省略。平包針雙軌及指定方向線寬度加兩倍補償，超過 10 mm 需分割，超過 20 mm 拒絕。填針設定不保證等量外移，含孔拒絕非零值。未改輪廓。以下是測資，實際布料需試繡。
+
+以同頁 quiet.py 命令改跑 pull_check.py 及 pull_check.py --gui。離線用 python -B pull_check.py output/先前的輸出目錄。設定 0、0.2、0.5 mm，直帶上下界距中心 2、2.2、2.5 mm，葉片 4、4.2、4.5 mm，方填針左右 10、10.4、10.7 mm。6 mm 方孔內落針 0、28、32。expand_mm 為整體擴張，0.5 也侵孔 33 針。短針對照 short_stitch_distance_mm 固定 0.5，short_stitch_inset 0→30，兩份各 236 針，108 點改變，直段也受影響。未接介面。
+
 ## #345 排針｜平包針方向線（f8b2562）
 
 選平包針後按「加一條」，拖藍色方塊調兩端，依編號「刪除此條」。可保留 0–20 條。「用每一對當方向線」取代原線，開口首尾向內移一段的 5% 以穿過雙軌，閉環首尾重合只算一次。閉環須雙軌同向、內外相套，兩側最後一點各自重回起點。自動新增只試 63 個位置，失敗可先移動既有線。
 
-在工作樹根目錄以 `python -B ../../control/quiet.py ../05-windows/.studio/Scripts/python.exe -B -X utf8 satin_rungs_check.py` 產生 DST，另加 `--gui` 測操作和舊檔另存。輸出為針數、前十個長度至少 2 mm 的針步對水平銳角中位數、連續兩步均達 2 mm 時隔一針的同側距離最小與最大值（mm）。0 無線、1 內部對點、2 刻意調斜。調斜不保證鄰距更均勻。
+在工作樹根目錄以 `python -B ../../control/quiet.py ../05-windows/.studio/Scripts/python.exe -B -X utf8 satin_rungs_check.py` 產生 DST，另加 `--gui` 測操作和舊檔另存。輸出為針數、連續兩步均達 2 mm 時隔一針的同側距離最小與最大值（mm）。每條調斜方向線取中點最近的五個長度至少 2 mm 的針步，前後同位置各五針，計算 25 組模 180° 的角差中位數再取絕對值。0 無線、1 內部對點、2 刻意調斜。調斜不保證鄰距更均勻。
 
 studio_geometry.py、studio.py、satin_input.py 與 satin_rungs_check.py。沿用原 SVG 子路徑。先確認後端對不同條數及閉環的處理，回讀 S、直角、o 的針向及同側鄰距。以 quiet.py 執行 satin_rungs_check.py，檢查舊檔與新增、刪除、拖動及拒絕錯誤。
 

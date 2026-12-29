@@ -65,9 +65,10 @@ FIELDS = {
     "edge_base": ("沿邊底針", False, None, None, ("satin",), "contour_underlay"),
     "zig_base": ("鋸齒底針", False, None, None, ("satin",), "zigzag_underlay"),
     "split_mm": ("長針分割 mm（0 關閉）", 0, 0, 10, ("satin",), "max_stitch_length_mm"),
+    "pull_mm": ("每側收縮補償設定 mm", 0, 0, 10, ("satin", "fill"), "pull_compensation_mm"),
 }
 
-SATIN_OPTIONS = ("edge_base", "zig_base", "split_mm")
+OPTIONAL_FIELDS = ("edge_base", "zig_base", "split_mm", "pull_mm")
 
 
 def defaults(kind):
@@ -80,7 +81,7 @@ def blank():
 
 def check_params(k, params):
     expected = defaults(k).keys()
-    optional = set(SATIN_OPTIONS) if k == "satin" else set()
+    optional = set(OPTIONAL_FIELDS)
     if not isinstance(params, dict) or not expected - optional <= params.keys() <= expected:
         raise ValueError("欄位與針法不符")
     for name, v in params.items():
@@ -135,14 +136,16 @@ def validate(doc):
             if k != "satin":
                 raise ValueError("只有平包針能有中心線")
             centerline.check(o["centerline"])
+        check_params(k, o["params"])
+        if k == "fill" and o["params"].get("pull_mm") and (o.get("hole") or o.get("holes")):
+            raise ValueError("收縮補償會使填針侵入孔洞，請將補償設為 0")
         check_geometry(o)
         check_rungs(o)
-        check_params(k, o["params"])
     # Keep UI defaults out of legacy projects. Validate first so false-like
     # invalid values cannot silently disappear. Never mutate an undo snapshot.
     objects = None
     for i, obj in enumerate(doc["objects"]):
-        if obj["kind"] != "satin":
+        if obj["kind"] not in ("satin", "fill"):
             continue
         params = obj["params"]
         if "centerline" in obj and not centerline.matches(obj):
@@ -150,12 +153,12 @@ def validate(doc):
             if objects is None:
                 objects = list(doc["objects"])
             obj = objects[i] = {key: v for key, v in obj.items() if key != "centerline"}
-        if any(key in params and not params[key] for key in SATIN_OPTIONS):
+        if any(key in params and not params[key] for key in OPTIONAL_FIELDS):
             if objects is None:
                 objects = list(doc["objects"])
             objects[i] = {**obj, "params": {
                 key: value for key, value in params.items()
-                if key not in SATIN_OPTIONS or value
+                if key not in OPTIONAL_FIELDS or value
             }}
     return doc if objects is None else {**doc, "objects": objects}
 
@@ -335,7 +338,7 @@ def svg(doc, origin=False):
             )
             style = f"fill:none;stroke:{c};stroke-width:{params['width']}"
         for n, v in params.items():
-            if n in SATIN_OPTIONS and not v:
+            if n in OPTIONAL_FIELDS and not v:
                 continue
             if n == "split_mm" and params.get("zig_base"):
                 attr["zigzag_underlay_max_stitch_length_mm"] = str(v)

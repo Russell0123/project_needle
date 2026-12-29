@@ -150,8 +150,18 @@ def check_geometry(o):
             n > 2 and not simple(a + b[::-1]) and not closed_band(a, b)
         ):
             raise ValueError("兩軌應同向、不可交叉，對應寬度 0.4–20 mm")
-        if max(widths) > 10 and not o.get("params", {}).get("split_mm"):
-            raise ValueError("平包針超過 10 mm，開啟長針分割即可，請設為 7（上限 20 mm）")
+        check_pull_width(o, max(widths))
+
+
+def check_pull_width(o, width):
+    params = o.get("params", {})
+    adjusted = round(width + 2 * params.get("pull_mm", 0), 12)
+    if adjusted > 20:
+        raise ValueError(f"收縮補償後寬度 {adjusted:g} mm 超過 20 mm 上限")
+    if adjusted > 10 and not params.get("split_mm"):
+        if params.get("pull_mm"):
+            raise ValueError("收縮補償後超過 10 mm，開啟長針分割即可")
+        raise ValueError("平包針超過 10 mm，開啟長針分割即可，請設為 7（上限 20 mm）")
 
 
 def rails_for(obj):
@@ -288,5 +298,8 @@ def check_rungs(obj):
         for j, other in enumerate(lines[:i-1], 1):
             if intersects(u,v,*other):
                 raise ValueError(f"第 {i} 條方向線與第 {j} 條交叉")
-        if crossing(u,v,rails[0],i) >= crossing(u,v,rails[1],i):
+        left, right = (crossing(u,v,rail,i) for rail in rails)
+        if left >= right:
             raise ValueError(f"第 {i} 條方向線方向顛倒，請從左軌指向右軌")
+        if obj.get("params", {}).get("pull_mm"):
+            check_pull_width(obj, (right-left)*math.dist(u,v))
