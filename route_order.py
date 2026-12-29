@@ -105,6 +105,7 @@ class Shape:
         self.can_reverse = kind in ("run", "bean") and not pins and points[0] != points[-1]
         self.fixed = [key for key in ("start", "end") if key in pins]
         self.auto = kind in SOURCES
+        self.kind = kind
 
     def covers(self, p):
         return any(len(a) > 2 and inside(p, a[:-1] if a[0] == a[-1] else a) for a in self.areas) and not any(
@@ -112,16 +113,38 @@ class Shape:
         )
 
 
-    def under(self, p):
-        """p 這裡有沒有這件的線：在面裡，或壓在線條上。"""
-        if self.covers(p):
+    def under(self, p, sure):
+        """p 這裡有沒有這件的線。
+
+        sure=True 是一定蓋得住，用來判斷連接線看不看得到；False 是可能有線，用來判斷有沒有壓到。
+        """
+        if self.auto:  # 面以邊緣為界，只是貼著不算；一整圈的平包針中間是空的
+            return (sum(inside(p, a[:-1] if a[0] == a[-1] else a) for a in self.areas) % 2 == 1
+                    and not any(inside(p, gap) for gap in self.gaps))
+        if not sure and self.kind in ("manual", "ripple") and self.covers(p):
             return True
-        if self.auto:  # 面以邊緣為界，只是貼著不算
-            return False
-        reach = self.reach + THREAD / 2
+        slack = self.reach + THREAD / 2
         left, top, right, bottom = self.box
-        return (left - reach <= p[0] <= right + reach and top - reach <= p[1] <= bottom + reach
-                and any(math.dist(p, closest(p, a, b)) <= reach for a, b in self.lines))
+        if not (left - slack <= p[0] <= right + slack and top - slack <= p[1] <= bottom + slack):
+            return False
+        last = len(self.lines) - 1
+        for k, (a, b) in enumerate(self.lines):
+            near = closest(p, a, b)
+            far = math.dist(p, near)
+            if far <= THREAD / 2:
+                return True
+            # 寬度只在線的兩側，頭尾外面沒有線；轉角外側不一定蓋得到，只當作可能有
+            if far <= slack and (near not in (tuple(a), tuple(b)) or square(p, a, b)
+                                 or not sure and (near == tuple(a) and k or near == tuple(b) and k < last)):
+                return True
+        return False
+
+
+def square(p, a, b):
+    """p 是不是正好在線段端點的正側邊。"""
+    size = math.dist(a, b)
+    along = ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / size if size else -1
+    return -1e-6 <= along <= size + 1e-6
 
 
 def overlap(a, b):
@@ -209,9 +232,9 @@ class Plan:
             steps = max(2, math.ceil(math.dist(p, q) / 0.1))
             for n in range(steps + 1):
                 spot = tuple(u + (v - u) * n / steps for u, v in zip(p, q))
-                below = next((x for x in reversed(order[:k]) if self.shapes[x].under(spot)), None)
+                below = next((x for x in reversed(order[:k]) if self.shapes[x].under(spot, self.threads[x] == self.threads[a])), None)
                 if (below is not None and self.threads[below] != self.threads[a]
-                        and not any(self.shapes[x].covers(spot) for x in order[k:])):  # 後來蓋住就看不到
+                        and not any(self.shapes[x].auto and self.shapes[x].under(spot, True) for x in order[k:])):  # 後來蓋住就看不到
                     found.append((a, b))
                     break
         return found

@@ -185,6 +185,31 @@ assert Plan(thin).exposed([0, 1, 3, 2]) == [(1, 3)] and Plan(thin).exposed([1, 3
 # 藍底上先墊一塊紅的，紅線壓在紅上看不到：要看最上面那一件
 padded = design(("fill", BLUE, box(5, 5, 20, 12)), ("fill", RED, box(11, 7, 4, 7)), ("fill", RED, box(7, 8)), ("fill", RED, box(14, 8)))
 assert Plan(padded).exposed([0, 1, 2, 3]) == []
+# 鋸齒的寬度只在兩側，頭尾外面沒有線：從末端接出去的線看得到
+for width, gap in ((3, 1.5), (2, 1.1), (6, 2.8)):
+    tail = design(("fill", BLUE, box(3, 3, 44, 44)), ("zigzag", RED, [[14, 8], [14, 18]]),
+                  ("fill", "#22aa44", box(34, 30, 8, 8)), ("fill", RED, box(11, 18 + gap, 6, 8)))
+    tail["objects"][1]["params"]["width"] = width
+    plan = check(f"鋸齒寬 {width} 相距 {gap}", validate(tail))
+    assert not plan["changed"] and plan["exposed"] == 1, plan
+    assert Plan(tail).exposed([0, 1, 3, 2]) == [(1, 3)]
+# 只是圍成一圈、中間空的，蓋不住裡面的連接線
+RINGS = {
+    "平針圈": ("run", box(8, 8, 20, 20) + [[8, 8]]),
+    "逐針圈": ("manual", box(8, 8, 20, 20)),
+    "平包針圈": ("satin", [[8, 8], [28, 8], [28, 28], [8, 28], [8, 8], [10, 10], [26, 10], [26, 26], [10, 26], [10, 10]]),
+}
+for name, (kind, points) in RINGS.items():
+    hoop = design(("fill", BLUE, box(3, 3, 44, 44)), (kind, RED, points),
+                  ("fill", RED, box(12, 12)), ("fill", RED, box(19, 12)))
+    assert Plan(hoop).exposed([0, 1, 2, 3])[-1:] == [(2, 3)], (name, Plan(hoop).exposed([0, 1, 2, 3]))
+# 鋸齒兩側蓋得到的地方，線還是看不到；轉角外側不保證蓋得到
+zig = Plan(design(("zigzag", RED, [[10, 10], [20, 10], [20, 20]]))).shapes[0]
+side = zig.reach
+assert zig.under((15, 10 - side), True) and zig.under((10, 10 - side), True)
+assert not zig.under((10 - side, 10), False) and not zig.under((20, 20 + side), False)
+corner = (20 + side * .6, 10 - side * .6)
+assert zig.under(corner, False) and not zig.under(corner, True)
 # 原本就露出一條，新順序沒有更多，就可以建議
 already = pair(2, BLUE, ("fill", RED, box(2, 40)), ("fill", RED, box(30, 40)))
 already = execute(already, "order", index=3, to=2)
