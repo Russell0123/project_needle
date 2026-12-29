@@ -1,4 +1,5 @@
 import os, json, shutil, tempfile
+import math
 import re
 from time import monotonic
 from concurrent.futures import ThreadPoolExecutor
@@ -21,6 +22,7 @@ import short_stitch
 from copy import deepcopy
 from studio_core import (
     CLOSED,
+    LINES,
     FILL_METHODS,
     DISPLAY_KINDS as KINDS,
     FIELDS,
@@ -36,7 +38,7 @@ PALETTE = ["#148678", "#172B43", "#E79924", "#BB4959", "#67509A"]
 
 import theme
 from theme import GREEN, INK as NAVY
-from workspace_ui import Workspace
+from workspace_ui import HINTS, Workspace
 
 
 def enable_windows_dpi():
@@ -52,7 +54,9 @@ def enable_windows_dpi():
 class Studio(Workspace, tk.Tk):
     adding = False  # 加點模式
     editing = "選取"  # 沒在畫圖時的工具：選取或節點
-    last_pen = "run"  # 上次的畫法
+    last_pen = "pen"  # 上次的畫法：pen 一般、satin 平包針、manual 逐針
+    last_line, last_face = "run", "fill"  # 一般畫法畫出線、色塊時用的針法，換過就沿用
+    at_start = False  # 滑鼠正停在可以封閉的第一點上
     drag_from = None  # 按下的位置
 
     def __init__(self):
@@ -93,9 +97,10 @@ class Studio(Workspace, tk.Tk):
         self.layout(KINDS, CLOSED)
         self.c.bind("<Button-1>", self.press)
         self.c.bind("<Double-Button-1>", self.double)
+        self.c.bind("<Button-3>", lambda e: self.finish() if self.draft and not self.panning else None)
         self.c.bind("<B1-Motion>", self.motion)
         self.c.bind("<ButtonRelease-1>", self.release)
-        self.bind("<Escape>", lambda e: self.reset())
+        self.bind("<Escape>", self.escape)
         self.bind("<Return>", lambda e: self.finish() if self.mode else self.apply())
         self.bind("<Control-z>", lambda e: self.undo())
         self.bind("<Control-y>", lambda e: self.redo())
@@ -103,6 +108,7 @@ class Studio(Workspace, tk.Tk):
         self.bind("<Control-o>", lambda e: self.press_button("開啟"))
         self.bind("<Delete>", self.shortcut)
         self.bind("<space>", self.shortcut)
+        self.bind("<BackSpace>", self.shortcut)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.refresh()
 
@@ -113,20 +119,27 @@ class Studio(Workspace, tk.Tk):
         if event.widget.winfo_class() in ("Entry", "TEntry", "TCombobox", "Text",
                                          "Spinbox", "TSpinbox"):
             return
-        if event.keysym == "Delete" and self.parts and (self.node, self.rung) != (None, None):
-            self.tell("看針路時不能刪點或方向線，請按 Esc 回去再選一次。要刪整件，請先點物件。")
+        if event.keysym == "BackSpace":
+            if self.draft:
+                self.undo()
             return "break"
-        if event.keysym == "Delete" and self.node is not None and not self.mode:
-            self.remove_node()
-            return "break"
-        if event.keysym == "Delete" and self.rung is not None and not self.mode:
-            self.edit_rungs("delete")
-            return "break"
-        if event.keysym == "Delete" and self.spare and not self.mode:
-            self.tell("沒有選中點或方向線。要刪整件，請先點物件或空白處，再按 Delete。")
-            return "break"
-        self.press_button("刪除" if event.keysym == "Delete" else "播放")
+        self.delete_selected() if event.keysym == "Delete" else self.press_button("播放")
         return "break"
+
+    def delete_selected(self):
+        """Delete 鍵和「編輯」選單的刪除：選中點就刪點，選中方向線就刪線，否則刪整件。"""
+        if self.mode:
+            self.press_button("刪除")
+        elif self.parts and (self.node, self.rung) != (None, None):
+            self.tell("看針路時不能刪點或方向線，請按 Esc 回去再選一次。要刪整件，請先點物件。")
+        elif self.node is not None:
+            self.remove_node()
+        elif self.rung is not None:
+            self.edit_rungs("delete")
+        elif self.spare:
+            self.tell("沒有選中點或方向線。要刪整件，請先點物件或空白處，再按 Delete。")
+        else:
+            self.press_button("刪除")
 
     def tell(self, msg):
         self.status.config(text=str(msg)[:105])
@@ -189,7 +202,7 @@ class Studio(Workspace, tk.Tk):
         return answer[0]
 
     def tool_name(self):
-        return {"hole": "洞", "manual": "逐針"}.get(self.mode) or KINDS.get(self.mode, "")
+        return {"hole": "洞", "manual": "逐針", "pen": "鋼筆"}.get(self.mode) or KINDS.get(self.mode, "")
 
     def shortfall(self):
         """目前畫的為什麼還不能完成；可以完成就回空字串。"""
@@ -233,6 +246,14 @@ class Studio(Workspace, tk.Tk):
             self.pool.shutdown()
             self.temp.cleanup()
             self.destroy()
+
+    def escape(self, event=None):
+        """畫到一半按 Esc 是取消；鋼筆還沒點時，回到選取。"""
+        if self.editing == "鋼筆" and not self.draft and not self.parts and self.mode != "hole":
+            self.reset()
+            self.use("選取")
+        else:
+            self.reset()
 
     def reset(self):
         if self.mode and self.draft:
@@ -286,6 +307,8 @@ class Studio(Workspace, tk.Tk):
             self.load_photo(doc["reference"])
             self.update_doc(doc, index)
             self.mode, self.draft = mode, draft or []
+            if mode:  # 復原回畫到一半，就能接著點
+                self.panning, self.editing = False, "節點" if mode == "hole" else "鋼筆"
             if order:
                 self.satin_input.order.set(order)
             for key, value in (fields or {}).items():
@@ -468,36 +491,86 @@ class Studio(Workspace, tk.Tk):
         self.reset()
         self.panning = False
         self.mode = k
-        if k != "hole":
+        if k == "hole":
+            self.edit_nodes()  # 洞畫完或取消，都回到節點
+        else:
+            self.editing = "鋼筆"
+        if k in self.drawing_tools:
             self.last_pen = k
         if k == "satin":
             self.satin_input.order.set(self.satin_input.preferred)
         self.edit_group = None
         self.draw()
-        if k == "fill":
-            self.tell("逐點畫封閉輪廓，按完成後在右欄選填針、輪廓、圓形或波紋。")
-            return
         if k == "manual":
             self.tell(
                 "每次點擊指定一個針點，請避開過近或過長的針距。完成後可選首尾鎖針。"
             )
             return
-        if k == "zigzag":
-            self.tell(
-                "先畫中心線，再設定寬度、同側峰距與兩端鎖針。重算後核對實際針點。"
-            )
-            return
         self.tell(
             "點法隨時可換，已點的點會保留。Enter 完成，Ctrl+Z 退一點。"
             if k == "satin"
-            else "逐點繪製，按完成或 Enter，Ctrl+Z 撤回末點。"
+            else self.PEN_HINT
         )
+
+    PEN_HINT = "點一下加一點。點回第一點變成色塊，按 Enter 完成線條。"
+
+    def pen(self, name):
+        """選畫法。還沒點之前右欄照常可用，點下第一點才開始畫。"""
+        if name == self.mode or name == "satin":
+            self.start(name)
+            return
+        if not self.switch():
+            return
+        self.reset()
+        self.panning, self.editing, self.last_pen = False, "鋼筆", name
+        self.draw()
+        self.tell(self.PEN_HINT if name == "pen" else "每點一下就是一針，請避開過近或過長的針距。")
+
+    def closes(self, e):
+        """這一下是不是點回第一點。按住 Shift 不吸附。"""
+        return (self.mode in ("pen", "hole", *CLOSED) and len(self.draft) >= 3 and not getattr(e, "state", 0) & 1
+                and math.dist(self.screen(*self.draft[0]), (e.x, e.y)) <= 8 * self.dpi_factor)
+
+    def near_start(self, e):
+        """靠近第一點時放大變色，讓人知道再點就會封閉。"""
+        near = not self.panning and self.closes(e)
+        if near == self.at_start and near == bool(self.c.find_withtag("close")):
+            return
+        self.at_start = near
+        self.c.delete("close")
+        if near:
+            x, y = self.screen(*self.draft[0])
+            r = 9 * self.dpi_factor
+            self.c.create_rectangle(x-r, y-r, x+r, y+r, fill=GREEN, outline="white", width=2, tags="close")
+        if near or self.mode:
+            self.tell("點一下就封閉。按住 Shift 可以不封閉。" if near else f"繼續畫{self.tool_name()}，按 Enter 完成。")
 
     def method(self, target):
         if not self.ready():
             return
-        if self.change("method", kind=target):
-            self.tell(f"已選 {CLOSED[target]}。設定會分別保留，可預覽或直接匯出。")
+        obj = self.doc["objects"][self.index]
+        if target == obj["kind"]:
+            self.tell(HINTS["逐針"] if target == "manual" else f"已經是{KINDS[target]}")
+            return
+        extra, playing = {}, bool(self.parts)
+        if target == "satin" and "satin" not in obj.get("saved_params", {}):  # 第一次換，用中心線畫法的寬度
+            try:
+                extra["width"] = float(self.satin_input.width.get())
+            except ValueError:
+                extra["width"] = 3
+            if extra["width"] > 10:
+                extra["params"] = {"split_mm": 7}
+        if not self.change("method", kind=target, **extra):
+            return
+        if target in CLOSED:
+            self.last_face = target
+        elif target != "satin":
+            self.last_line = target
+        lost = "rungs" in obj or "cycles" in obj or {"start", "end"} & set(obj.get("commands", {}))
+        if playing:
+            self.preview()
+        self.tell(f"已換成{KINDS[target]}，點不變。" + (
+            "方向線和起收針位置已移除，Ctrl+Z 可復原。" if obj["kind"] == "satin" and lost else ""))
 
     def smooth(self):
         if self.index < 0 or not self.ready():
@@ -524,7 +597,7 @@ class Studio(Workspace, tk.Tk):
             self.start("hole")
             self.tell("在填針區內逐點繪製孔洞，至少三點。完成後會取代原孔洞。")
 
-    def finish(self):
+    def finish(self, closed=False):
         if self.mode and self.mode != "satin" and self.shortfall():
             self.tell(self.shortfall())
         elif self.mode == "hole":
@@ -547,15 +620,14 @@ class Studio(Workspace, tk.Tk):
             self.change(
                 "add",
                 select=i,
-                kind=self.mode,
+                kind=self.mode if self.mode != "pen" else self.last_face if closed else self.last_line,
                 color=PALETTE[i % len(PALETTE)],
                 points=points,
                 params={"split_mm": 7} if self.mode == "satin" and self.split_draft.get() else {},
                 **extra,
             )
         if not self.mode:
-            self.edit_nodes()  # 畫完直接可以調整點
-            self.draw()
+            self.draw()  # 鋼筆還在，再點就畫下一件
 
     def order(self, v):
         if self.index < 0 or not self.ready():
@@ -902,17 +974,21 @@ class Studio(Workspace, tk.Tk):
             obj = self.doc["objects"][self.index]
             thread = {name: obj.get("thread", {}).get(name, "") for name in LABELS}
             self.toggles = {}
-            if obj["kind"] in CLOSED:
-                methods = tk.Frame(self.panel, bg=theme.OPT)
-                methods.pack(fill="x", pady=3)
-                for key, label in CLOSED.items():
-                    self.button(
-                        methods,
-                        label,
-                        lambda target=key: self.method(target),
-                        look="choice",
-                    ).config(padx=round(8 * self.dpi_factor))
-                    self.mark(label, obj["kind"] == key)
+            methods = tk.Frame(self.panel, bg=theme.OPT)
+            methods.pack(fill="x", pady=3)
+            family = (CLOSED if obj["kind"] in CLOSED else {"manual": "逐針"} if obj["kind"] == "manual"
+                      else {k: KINDS[k] for k in (*LINES, "satin")})
+            for key, label in family.items():
+                self.button(
+                    methods,
+                    label,
+                    lambda target=key: self.method(target),
+                    look="choice",
+                ).config(padx=round(8 * self.dpi_factor))
+                self.mark(label, obj["kind"] == key)
+                if key in LINES and obj["kind"] == "satin" and "centerline" not in obj:
+                    self.buttons[label].config(state="disabled")
+                    self.dress(self.buttons[label])
             for key, value in {
                 "color": obj["color"],
                 **thread,
@@ -1160,6 +1236,13 @@ class Studio(Workspace, tk.Tk):
         p = self.point(e)
         if not all(0 <= n <= 50 for n in p):
             return
+        if self.editing == "鋼筆" and not self.mode:
+            if self.busy:
+                self.tell("正在計算，請稍等")
+                return
+            self.start(self.last_pen)
+            if not self.mode:
+                return
         if self.parts:
             # Reuse editor hit regions without disturbing playback on a miss.
             hit = tk.Canvas(self)
@@ -1174,6 +1257,9 @@ class Studio(Workspace, tk.Tk):
                 hit.destroy()
             return
         if self.mode:
+            if self.closes(e):
+                self.finish(closed=True)
+                return
             self.future.clear()
             self.draft.append(p)
             self.draw()
@@ -1219,8 +1305,15 @@ class Studio(Workspace, tk.Tk):
                 self.refresh()
 
     def double(self, e):
-        """點兩下：選取工具切到節點，節點工具在邊線上加點；其他時候當成再點一下。"""
-        if self.mode or self.panning or self.parts or self.adding or self.busy or self.index < 0:
+        """點兩下：畫圖時完成，選取工具切到節點，節點工具在邊線上加點；其他時候當成再點一下。"""
+        if self.editing == "鋼筆" and not self.mode and not self.panning:
+            return  # 第一下已經封閉並完成
+        if self.mode and not self.panning:
+            last = self.draft and math.dist(self.screen(*self.draft[-1]), (e.x, e.y)) <= 8 * self.dpi_factor
+            if last or not self.closes(e):  # 第一下已經加了點；想封閉卻沒過檢查時，不改成畫線
+                self.finish()
+            return
+        if self.panning or self.parts or self.adding or self.busy or self.index < 0:
             return self.press(e)
         if self.editing == "選取":
             obj = f"obj{self.index}"
@@ -1271,7 +1364,7 @@ class Studio(Workspace, tk.Tk):
         if self.timer is not None:
             self.after_cancel(self.timer)
         self.timer = None
-        self.buttons["播放"].config(text="播放")
+        self.retitle("播放", "播放")
 
     def rewind(self):
         if self.parts:
@@ -1299,7 +1392,7 @@ class Studio(Workspace, tk.Tk):
         if self.timer is not None:
             self.stop()
             return
-        self.buttons["播放"].config(text="暫停")
+        self.retitle("播放", "暫停")
 
         def tick():
             self.timer = None
@@ -1366,12 +1459,12 @@ class Studio(Workspace, tk.Tk):
                     tags="needle",
                 )
             self.paint_spots()
-            self.buttons["重算預覽"].config(text="返回編輯")
+            self.retitle("重算預覽", "返回編輯")
             return
         self.stop()
         self.position = None
         if not self.busy:
-            self.buttons["重算預覽"].config(text="重算預覽")
+            self.retitle("重算預覽", "重算預覽")
         self.info.config(
             text="還沒算針路" if self.doc["objects"] else ""
         )
@@ -1395,7 +1488,7 @@ class Studio(Workspace, tk.Tk):
                 return [self.screen(x, y) for x, y in points]
 
             if chosen:
-                if self.mode or self.editing == "節點":  # 選取工具不顯示可拖的點
+                if self.mode or self.editing == "節點" and not self.panning:  # 選取工具不顯示可拖的點
                     handles = screen(pts + hole)
                 if self.mode == "satin":
                     self.satin_input.paint(c, self.screen)
@@ -1461,7 +1554,7 @@ class Studio(Workspace, tk.Tk):
                 c.create_line(*ends, fill=ink, width=4 if chosen else 2, tags=f"line{j}")
                 c.create_text(ends[0][0]+8, ends[0][1]-8, text=str(j+1),
                               fill="#b34700" if chosen else "#124989", tags=f"line{j}")
-                for k, (x, y) in enumerate(ends if self.editing == "節點" else ()):
+                for k, (x, y) in enumerate(ends if self.editing == "節點" and not self.panning else ()):
                     c.create_rectangle(
                         x - 4,
                         y - 4,
@@ -1538,7 +1631,7 @@ class Studio(Workspace, tk.Tk):
                 return
             self.busy = False
             self.update_state()
-            self.buttons["重算預覽"].config(text="重算預覽")
+            self.retitle("重算預覽", "重算預覽")
             try:
                 parts, center = job.result()
                 shorts = self.found[1] if self.found[0] == folder else None

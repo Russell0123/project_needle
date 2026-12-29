@@ -4,8 +4,6 @@ import os
 from pathlib import Path
 import tkinter as tk
 
-import theme
-
 import centerline
 from studio_geometry import check_geometry, intersects, simple, closed_band
 
@@ -132,16 +130,16 @@ class SatinInput(tk.Frame):
                 self.next_step = "請先退回太窄的那一對"
             if "太寬" in message:
                 message += "\n想先點完一側？直接改選上面的點法，已點的點會保留。"
-            guide = "沿色帶前進，每次先左再右。"
+            guide = "每次先左再右，"
         else:
             # 還不知道左側點到哪裡為止，所以按完成才檢查，也不先畫色帶。
             self.error = "左右至少各兩點。" if len(points) < 4 else ""
             message = self.check_rails(split) if points and points == self.failed else ""
             self.next_step = f"分側，已點 {len(points)} 點"
             guide = "先點完整左側，再同方向點右側，兩側點數要一樣。按完成時檢查。"
-        # 還沒點完一對、還不到兩對，是正常進度，不用錯誤的顏色
-        waiting = "還缺右點" in message or "請補第" in message
-        self.message.config(fg=theme.MUTE if waiting else theme.RED)
+        # 還沒點完一對、還不到兩對，是正常進度；上方步驟已經寫了
+        if "還缺右點" in message or "請補第" in message:
+            message = ""
         self.message.config(text=message)
         self.app.instructions.config(
             text=f"{guide}{'至少兩點' if center else '至少兩對'}。\n點錯按 Ctrl+Z。"

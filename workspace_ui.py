@@ -13,6 +13,7 @@ import outline
 import production
 import ruler
 import theme
+from studio_core import CLOSED
 from theme import INK
 
 HINTS = {
@@ -22,6 +23,8 @@ HINTS = {
     "重算預覽": "切換針路預覽  Ctrl+Enter", "匯出 DST": "輸出機器檔與色表  Ctrl+E",
     "打樣包": "把打樣要用的檔案包成 ZIP", "工作單": "列印給機台人員的工作單", "結束": "關閉 Studio",
     "顯示參考底圖": "顯示或藏起參考底圖", "節點": "拖曳點來改形狀，邊線上點兩下加點",
+    "＋一般": "畫線或色塊：點回第一點變成色塊，Enter 完成線條", "＋平包針": "沿著色帶左右點，或畫中心線設寬度",
+    "＋逐針": "每點一下就是一針", "逐針": "逐針是固定針點，不能換針法",
     "鋼筆": "一點一點畫出形狀", "適合視窗": "重設縮放與位置  Ctrl+0",
     "標註": "圈出問題並寫給總控  F8",
     "播放": "播放或暫停針路  空白鍵", "刪除": "刪除選取物件  Delete",
@@ -75,6 +78,8 @@ class Workspace:
             button.bind(event, lambda e: self.tip.place_forget())
 
     def purpose(self, label):
+        if label in ("平針", "三次繡", "鋸齒", "平包針", *CLOSED.values()):
+            return f"換成{label}，點不變"
         return HINTS.get(label, "繪製" + label[1:] if label.startswith("＋") else label)
 
     def press_button(self, label):
@@ -108,6 +113,8 @@ class Workspace:
             return "先重算預覽"
         if not obj:
             return "先選一件物件"
+        if label in ("平針", "三次繡", "鋸齒"):
+            return "左右點的平包針沒有中心線，不能改成線"
         if label == "刪點":
             return "看針路時不能刪點，按 Esc 回去編輯" if self.parts else "先用節點工具點一個點"
         if label == "移除孔洞" and obj.get("holes"):
@@ -232,12 +239,9 @@ class Workspace:
 
         box = group("鋼筆", "鋼筆")
         self.drawing_tools = {}
-        for k in sorted(kinds, key="run bean zigzag satin fill manual".find):
-            label = kinds[k]
-            if k not in closed or k == "fill":
-                self.drawing_tools[k] = "＋" + label
-                self.button(box, "＋" + label, lambda key=k: self.start(key), look="choice",
-                            text="逐針" if k == "manual" else label)
+        for k, label in dict(pen="一般", satin="平包針", manual="逐針").items():
+            self.drawing_tools[k] = "＋" + label
+            self.button(box, "＋" + label, lambda key=k: self.pen(key), look="choice", text=label)
 
         box = group("畫圖", "")
         step = tk.Frame(box, bg=theme.OPT, width=round(200 * self.dpi_factor), height=round(32 * self.dpi_factor))
@@ -417,6 +421,11 @@ class Workspace:
                      font=theme.font(self.dpi_factor, bold=b.on))
         feedback.sync(b)
 
+    def retitle(self, label, text):
+        """按鈕和選單的字一起換。"""
+        self.buttons[label].config(text=text)
+        self.menus.rename(label, text)
+
     def mark(self, label, on):
         b = self.buttons[label]
         if b.on != on:
@@ -470,7 +479,7 @@ class Workspace:
         for name in icons.TOOLS:
             self.mark(name, name == now)
         for kind, label in self.drawing_tools.items():
-            self.mark(label, kind == self.mode)
+            self.mark(label, kind == (self.mode or self.last_pen))
         # 還沒點任何點時可以換畫法；畫洞沒有畫法可選，直接顯示步驟
         group = "畫圖" if now == "鋼筆" and (self.draft or self.mode == "hole") else now
         box = self.options[group]
@@ -559,8 +568,7 @@ class Workspace:
                 self.dress(b)
         self.menus.enable(states)
         curve = "改成折線" if obj.get("smooth") else "改成曲線"
-        self.buttons["曲線／折線"].config(text=curve)
-        self.menus.rename("曲線／折線", curve)
+        self.retitle("曲線／折線", curve)
         self.show_tool()
 
     def layers(self):
@@ -612,6 +620,7 @@ class Workspace:
     def coordinates(self, e):
         x, y = self.point(e)
         self.loc.config(text=f"X {x:.1f}   Y {y:.1f} mm")
+        self.near_start(e)
 
     def fit(self):
         self.zoom = 1
@@ -643,7 +652,7 @@ class Workspace:
             self.tell("拖曳來移動畫布，也可按住中鍵。")
             return
         if name == "鋼筆":
-            self.start(self.mode or self.last_pen)
+            self.start(self.mode) if self.mode else self.pen(self.last_pen)
             return
         if self.mode and not self.switch():
             return

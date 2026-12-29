@@ -4,6 +4,7 @@ import json, sys, subprocess, tempfile, time, zipfile, shutil
 from pathlib import Path
 from unittest.mock import patch
 from studio import Studio
+from studio import KINDS
 from studio_dst_check import decode
 from dst_audit import records
 from studio_core import execute, blank
@@ -46,7 +47,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not app.pending(), app.status["text"]
 
     def add(name, pts):
-        click("＋" + name)
+        app.start(next(k for k, v in KINDS.items() if v == name))
         for x, y in pts:
             for e in ("<Motion>", "<Button-1>", "<ButtonRelease-1>"):
                 px, py = app.screen(x, y)

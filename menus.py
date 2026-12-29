@@ -63,7 +63,7 @@ class Menus:
                     menu.add_separator()
                     continue
                 text, label, keys = item
-                run = lambda label=label: app.press_button(label)
+                run = app.delete_selected if label == "刪除" else lambda label=label: app.press_button(label)
                 if label == "顯示參考底圖":
                     menu.add_checkbutton(label=text, variable=app.ref_visible, command=app.draw)
                 else:

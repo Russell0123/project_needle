@@ -85,7 +85,8 @@ def check(app):
         for point in points:
             click(point)
         ready(False)
-        assert reason in panel.message["text"], panel.error
+        waiting = "還缺" in panel.error or "請補" in panel.error  # 正常進度只寫在上方，不當成錯誤
+        assert reason in panel.error and (panel.message["text"] == "") == waiting, panel.error
         if "太寬" in reason:
             assert "開啟長針分割即可" in panel.message["text"]
         app.finish()

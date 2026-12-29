@@ -16,8 +16,8 @@ from outline_check import WAVE, fill
 
 POINTS = [[5, 5], [12, 6]]
 ASKS = ["選取", "節點", "打樣包", "工作單", "開啟", "匯入 SVG", "底圖", "重算預覽", "匯出 DST",
-        "＋三次繡", "＋平包針", "＋填針", "＋手動針點", "＋鋸齒", "畫孔洞"]
-FREE = ["鋼筆", "顯示參考底圖", "平移", "＋", "－", "適合視窗", "標註", "儲存", "另存", "＋平針", "取消"]
+        "＋平包針", "＋逐針", "畫孔洞"]
+FREE = ["鋼筆", "顯示參考底圖", "平移", "＋", "－", "適合視窗", "標註", "儲存", "另存", "＋一般", "取消"]
 
 
 class World:
@@ -61,7 +61,7 @@ def prepare(app, mode, n, doc=None):
     app.draft = []
     app.reset()
     app.panning = False
-    app.zoom = 2
+    app.zoom, app.last_pen, app.last_line = 2, "pen", "run"
     app.update_doc(doc or fill(), 0)
     app.saved, app.history = app.doc, []
     app.future.clear()
@@ -98,7 +98,7 @@ def everything(app):
     count = 0
     for n in range(3):
         for label in list(app.buttons):
-            prepare(app, "run", n)
+            prepare(app, "pen", n)
             b = app.buttons[label]
             if not b.winfo_exists() or label == "結束":  # 結束會真的關掉
                 continue
@@ -129,16 +129,16 @@ def everything(app):
 def answers(app):
     for label in ASKS:
         for word in ("完成", "取消"):
-            prepare(app, "run", 2)
+            prepare(app, "pen", 2)
             with World(app, lambda labels: next((x for x in labels if x.startswith(word)), labels[-1])) as world:
                 use(app, label)
             where = label, word
             assert len([a for a in world.asked if a[0] == "還沒畫完"]) == 1, (where, "只能問一次")
             assert len(app.doc["objects"]) == 1 + (word == "完成"), where
-            assert not app.draft and app.mode != "run", where
-            wanted = {v: k for k, v in app.drawing_tools.items()}.get(label)
+            assert not app.draft and app.mode != "pen", where
+            wanted = {"＋平包針": "satin"}.get(label)
             wanted = "hole" if label == "畫孔洞" else wanted
-            if (label, word) == ("畫孔洞", "完成"):  # 剛完成的平針不能畫洞，要說原因
+            if (label, word) == ("畫孔洞", "完成"):  # 剛完成的線不能畫洞，要說原因
                 wanted = None
                 assert app.status["text"] == "先選取填針物件"
             assert app.mode == wanted, (where, app.mode, "要接著做原本按的事")
@@ -151,10 +151,10 @@ def answers(app):
                 app.busy = False
                 app.update_state()
                 app.undo()
-                assert app.mode == "run" and app.draft == POINTS, (where, "復原要能找回草稿")
+                assert app.mode == "pen" and app.draft == POINTS, (where, "復原要能找回草稿")
     # 快捷鍵走同一個詢問
     for keys in ("<Control-o>", "<Control-Return>", "<Control-e>"):
-        prepare(app, "run", 2)
+        prepare(app, "pen", 2)
         app.focus_force()
         with World(app) as world:
             app.event_generate(keys)
@@ -162,24 +162,24 @@ def answers(app):
         assert len(world.asked) == 1 and app.draft == POINTS, keys
     # 檔案選單的兩項
     for i in ("打樣包", "工作單"):
-        prepare(app, "run", 2)
+        prepare(app, "pen", 2)
         with World(app) as world:
             app.press_button(i)
         assert len(world.asked) == 1 and app.draft == POINTS, i
     # 點清單裡別的物件
     two = dict(fill(), objects=fill()["objects"] + WAVE["objects"])
     for word, index, n in (("繼續", 0, 2), ("取消", 1, 2), ("完成", 1, 3)):
-        prepare(app, "run", 2, two)
+        prepare(app, "pen", 2, two)
         with World(app, lambda labels: next(x for x in labels if x.startswith(word))) as world:
             app.select_layer_object(1)
         assert len(world.asked) == 1 and app.index == index and len(app.doc["objects"]) == n, word
-        assert (app.mode == "run") == (word == "繼續"), word
+        assert (app.mode == "pen") == (word == "繼續"), word
     # 平移中按鋼筆，是回來接著畫
-    prepare(app, "run", 1)
+    prepare(app, "pen", 1)
     with World(app) as world:
         press(app.buttons["平移"])
         press(app.buttons["鋼筆"])
-    assert not world.asked and app.mode == "run" and not app.panning and len(app.draft) == 1
+    assert not world.asked and app.mode == "pen" and not app.panning and len(app.draft) == 1
     print("通過  完成並切換、取消並切換、繼續畫、快捷鍵、檔案選單、平移後回來")
 
 
@@ -221,33 +221,33 @@ def window(app):
                     box.destroy()  # 檢查沒過也要關窗，不然會一直等人按
         return run
 
-    def ask(n, act, mode="run"):
+    def ask(n, act, mode="pen"):
         prepare(app, mode, n)
         zoom = app.zoom, app.scale
         app.after(100, during(act))
-        app.buttons["＋三次繡"].invoke()
+        app.buttons["＋逐針"].invoke()
         assert (app.zoom, app.scale) == zoom
         return seen[-1]
 
     text, labels = ask(2, lambda box, b: b["繼續畫"].invoke())
-    assert labels == ["完成並切換", "取消並切換", "繼續畫"] and "平針還沒畫完，要怎麼做？" in text
-    assert app.mode == "run" and app.draft == POINTS
+    assert labels == ["完成並切換", "取消並切換", "繼續畫"] and "鋼筆還沒畫完，要怎麼做？" in text
+    assert app.mode == "pen" and app.draft == POINTS
     ask(2, lambda box, b: box.event_generate("<Escape>"))
-    assert app.mode == "run" and app.draft == POINTS
+    assert app.mode == "pen" and app.draft == POINTS
     ask(2, lambda box, b: box.destroy())  # 按視窗右上角的 X
-    assert app.mode == "run" and app.draft == POINTS
+    assert app.mode == "pen" and app.draft == POINTS
     ask(2, lambda box, b: b["完成並切換"].invoke())
-    assert app.mode == "bean" and len(app.doc["objects"]) == 2
+    assert app.current_tool() == "鋼筆" and app.last_pen == "manual" and len(app.doc["objects"]) == 2
     text, labels = ask(1, lambda box, b: b["取消並切換"].invoke())
     assert labels[0] == "完成並切換" and grey[-1] == ["完成並切換"] and "還差 1 點才能完成" in text, (text, labels)
-    assert app.mode == "bean" and len(app.doc["objects"]) == 1
+    assert app.current_tool() == "鋼筆" and app.last_pen == "manual" and len(app.doc["objects"]) == 1
     text, labels = ask(2, lambda box, b: b["繼續畫"].invoke(), "fill")
     assert "填針" in text and "至少要 3 點，還差 1 點才能完成" in text and grey[-1] == ["完成並切換"], text
     def enter(box, b):
         assert box.focus_get() is b["繼續畫"]
         box.focus_get().event_generate("<Return>")
     ask(1, enter)
-    assert app.mode == "run" and app.draft == POINTS[:1], "點不夠時 Enter 是繼續畫"
+    assert app.mode == "pen" and app.draft == POINTS[:1], "點不夠時 Enter 是繼續畫"
     print("通過  詢問視窗在 Studio 裡，Esc 和 X 等於繼續畫，不能完成就說還差幾點")
 
 
@@ -275,7 +275,7 @@ def reasons(app):
         return found
 
     count = 0
-    prepare(app, "run", 1)
+    prepare(app, "pen", 1)
     count += sweep("畫圖")
     assert app.why("完成") == "至少要 2 點，還差 1 點"
     assert app.why("播放") == "先完成目前畫的"
@@ -285,7 +285,7 @@ def reasons(app):
     app.update()
     app.buttons["刪除"].event_generate("<Enter>")
     assert app.tip.winfo_manager()
-    app.start("run")
+    app.start("pen")
     app.update()
     assert not app.tip.winfo_manager(), "按鈕收走後，提示不能留在畫面上"
     app.buttons["刪除"].event_generate("<Enter>")
@@ -322,13 +322,13 @@ def reasons(app):
 def saving(app, folder):
     """畫到一半存檔：存已完成的，並講明沒完成的沒存；點還在。"""
     for n in (0, 1, 2):
-        prepare(app, "run", n)
+        prepare(app, "pen", n)
         app.path = Path(folder) / f"{n}.json"
         with World(app) as world:
             press(app.buttons["儲存"])
         kept = json.loads(app.path.read_text(encoding="utf8"))
         assert kept["objects"] == json.loads(json.dumps(app.doc["objects"])) and len(kept["objects"]) == 1
-        assert app.mode == "run" and app.draft == POINTS[:n] and not world.asked
+        assert app.mode == "pen" and app.draft == POINTS[:n] and not world.asked
         assert ("目前畫的還沒完成" in app.status["text"]) == bool(n), app.status["text"]
         assert ("未儲存" in app.state_label["text"]) == bool(n), app.state_label["text"]
         with World(app) as world:

@@ -93,11 +93,11 @@ def steady(app):
         app.rows.selection_set("1")
         same("換物件")
         assert {k: b.winfo_rootx() for k, b in shown(app).items() if k in places
-                and k not in ("填針", "輪廓", "圓形", "波紋")}.items() <= places.items()
+                and k not in ("填針", "輪廓", "圓形", "波紋", "平針", "三次繡", "鋸齒", "平包針")}.items() <= places.items()
         for kind in app.drawing_tools:
             app.start(kind)
             same(kind)
-            assert app.buttons["＋平針"].winfo_ismapped() and not app.buttons["完成"].winfo_ismapped()
+            assert app.buttons["＋一般"].winfo_ismapped() and not app.buttons["完成"].winfo_ismapped()
             for n in range(1, 6):
                 app.draft = [[5, 5], [5, 9], [12, 5], [12, 9], [20, 5]][:n]
                 app.draw()
@@ -176,12 +176,45 @@ def tools(app):
     app.draft = [p[:] for p in POINTS]
     app.draw()
     app.buttons["完成"].invoke()
-    assert app.editing == "節點" and app.current_tool() == "節點"
-    app.start("run")
-    for spot in ((5, 5), (5, 5)):  # 畫圖時快速連點，兩下都要算
-        at = dict(zip("xy", map(round, app.screen(*spot))))
-        app.c.event_generate("<Button-1>", **at)
-    assert len(app.draft) == 2 and app.mode == "run"
+    assert app.current_tool() == "鋼筆" and not app.mode, "畫完停在鋼筆"
+    # 選單的刪除和 Delete 鍵一樣：選中點就只刪點
+    menu, i = app.menus.places["刪除"]
+    app.update_doc(TWO, 0)
+    app.use("節點")
+    app.select_layer_object(1)
+    app.pick_node(1)
+    n = len(app.doc["objects"][1]["points"])
+    menu.invoke(i)
+    assert len(app.doc["objects"]) == 2 and len(app.doc["objects"][1]["points"]) == n-2, app.status["text"]
+    app.use("選取")
+    app.select_layer_object(1)
+    menu.invoke(i)
+    assert len(app.doc["objects"]) == 1
+    # 平移時不顯示可拖的點；平移中取消再復原，回來就能接著點
+    app.update_doc(TWO, 0)
+    app.use("節點")
+    app.use("平移")
+    assert not handles()
+    app.start("pen")
+    app.draft = [p[:] for p in POINTS]
+    app.use("平移")
+    app.reset()
+    app.undo()
+    assert app.mode == "pen" and app.draft == POINTS and not app.panning and app.current_tool() == "鋼筆"
+    app.draft = []
+    app.reset()
+    # 按鈕改名時，選單跟著改
+    words = lambda label: app.menus.places[label][0].entrycget(app.menus.places[label][1], "label")
+    app.parts = [("#223344", [(n % 9, 0) for n in range(5000)])]
+    app.draw()
+    assert words("重算預覽") == app.buttons["重算預覽"]["text"] == "返回編輯"
+    app.play()
+    assert words("播放") == app.buttons["播放"]["text"] == "暫停"
+    app.stop()
+    assert words("播放") == app.buttons["播放"]["text"] == "播放"
+    app.reset()
+    assert words("重算預覽") == app.buttons["重算預覽"]["text"] == "重算預覽"
+    app.use("選取")
     print("通過  選取、節點、點兩下、自動切換")
 
 
@@ -200,6 +233,8 @@ def menu_items(app):
                     menu.invoke(i)
                     assert app.ref_visible.get() != was
                     menu.invoke(i)
+                elif label == "刪除":
+                    assert menu.entrycget(i, "accelerator") == "Delete"  # 做的事在 tools 段測
                 else:
                     assert menu.entrycget(i, "accelerator") == keys
                     menu.invoke(i)

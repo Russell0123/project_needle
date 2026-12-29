@@ -67,12 +67,13 @@ def check(app):
     assert not app.welcome.winfo_ismapped()
     assert buttons["填針"].on and buttons["填針"]["bg"] == theme.SIDE and buttons["填針"].master["bg"] == GREEN
     assert app.bind("<Alt-x>")
-    buttons["＋平針"].invoke()
+    app.start("pen")
     state("drawing", ["取消"] + export, playback + ["完成", "刪除"])
     app.draft = [[2, 2], [3, 3]]
     app.draw()
     state("drawing ready", ["完成", "取消"] + export, playback)
     buttons["取消"].invoke()
+    app.use("選取")  # 取消後還在鋼筆
     app.busy = True
     app.update_state()
     state("busy", ["平移"], export + playback + edit + ["開啟", "匯入 SVG"])
@@ -85,7 +86,7 @@ def check(app):
     app.press(SimpleNamespace(x=round(x), y=round(y)))
     assert app.parts is None and app.index == 0 and app.rows.selection() == ("0",)
     state("picked", export + edit, playback)
-    buttons["＋平針"].invoke()
+    app.start("pen")
     app.draft = [[2, 2], [3, 3]]
     app.draw()
     buttons["完成"].invoke()

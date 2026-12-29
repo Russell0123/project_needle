@@ -214,6 +214,7 @@ def window_check(root):
         kept = app.doc
         assert "band" in app.vars and app.status["text"] == "已開啟"
         node = app.doc["objects"][0]["points"][10]
+        app.use("節點")
         drag(node, 1)
         assert app.doc == kept, "只點一下節點不能算移動"
         drag(node, 8)
