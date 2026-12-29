@@ -1,0 +1,376 @@
+"""建議物件的繡製順序與走線方向，目標是少跳針、少換色。只給建議，不改原檔。
+
+    python route_order.py 專案.json          # 印出建議
+    python route_order.py 專案.json --json   # 給程式讀
+
+數字是從圖形估算的，實際跳針以 Ink/Stitch 產出的 DST 為準。
+"""
+
+import math
+from copy import deepcopy
+
+from outline import SOURCES, rings, tidy
+from route_audit import penetrates
+from studio_core import validate
+from studio_geometry import edges, holes, inside, intersects, sample
+from thread_plan import assignments
+
+JUMP = 3.0  # mm；同色接點相距這麼多就會跳針（Ink/Stitch 3.3.0 實測，見 COMMANDS.md）
+MARGIN = 0.5  # mm；邊緣相距這麼近就當作重疊，上下順序不動
+CLOSED_GAP = 1.0  # mm；線條首尾相距這麼近就當作圍起來的一圈
+MIN_GAIN = 1.0  # mm；次數都沒少時，總長至少要省這麼多才值得改
+BUDGET = 400_000  # 搜尋量上限（檢查過的接點數）。不用時間，結果才會每次相同
+
+
+# ---- 圖形 ----
+
+def closest(p, a, b):
+    """線段 ab 上離 p 最近的點。"""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    size = dx * dx + dy * dy
+    t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / size)) if size else 0
+    return (a[0] + t * dx, a[1] + t * dy)
+
+
+def nearest(lines_a, lines_b):
+    """兩組折線最近的一對點，回傳 (距離, 甲點, 乙點)。交叉時距離為 0。"""
+    best = (math.inf, None, None)
+    for a, b in lines_a:
+        for c, d in lines_b:
+            if a != b and c != d and intersects(a, b, c, d):
+                return 0.0, tuple(a), tuple(a)
+            for p, q in ((a, closest(a, c, d)), (b, closest(b, c, d)),
+                         (closest(c, a, b), c), (closest(d, a, b), d)):
+                far = math.dist(p, q)
+                if far < best[0] - 1e-9:
+                    best = (far, tuple(p), tuple(q))
+    return best
+
+
+def hull(points):
+    pts = sorted({tuple(p) for p in points})
+    if len(pts) < 3:
+        return pts
+    halves = []
+    for line in (pts, pts[::-1]):
+        half = []
+        for p in line:
+            while len(half) > 1 and (
+                (half[-1][0] - half[-2][0]) * (p[1] - half[-2][1])
+                <= (half[-1][1] - half[-2][1]) * (p[0] - half[-2][0])
+            ):
+                half.pop()
+            half.append(p)
+        halves += half[:-1]
+    return halves
+
+
+class Shape:
+    """一件物件會繡到的範圍，以及可能的起針、收針位置。"""
+
+    def __init__(self, obj):
+        kind, points, params = obj["kind"], obj["points"], obj["params"]
+        pins = obj.get("commands", {})
+        self.reach = params["width"] / 2 if kind == "zigzag" else params.get("pull_mm", 0)
+        self.gaps = holes(obj)
+        self.areas = []
+        if kind in SOURCES:
+            loops = rings(obj)
+            self.areas = loops
+        else:
+            line = points + points[:1] if kind == "ripple" else sample(points, obj.get("smooth", False))
+            loops = [tidy(line)]
+            if kind == "manual":
+                self.areas = [hull(points)]  # 手動針點可能是逐針排出來的面
+            elif len(points) > 2 and math.dist(line[0], line[-1]) <= CLOSED_GAP:
+                self.areas = [loops[0]]
+        self.lines = [pair for loop in loops for pair in zip(loop, loop[1:])]
+        self.border = self.lines + [pair for gap in self.gaps for pair in edges(gap)]
+        spots = [p for pair in self.border for p in pair]
+        self.box = [f(p[k] for p in spots) for f in (min, max) for k in (0, 1)]
+        # 可以從哪裡開始、在哪裡結束：一個定點，或邊上任一處（Ink/Stitch 自己挑近的）
+        def spot(p):
+            return [(tuple(p), tuple(p))]
+        if kind in SOURCES:
+            self.start, self.end = (
+                spot(points[pins[key]]) if key in pins else self.lines for key in ("start", "end")
+            )
+        else:
+            self.start, self.end = spot(points[0]), spot(points[-1])
+            if kind == "ripple":  # 波紋從第一點往中間繞
+                self.end = spot([sum(v) / len(v) for v in zip(*points)])
+        # 使用者動過起收點或剪線的物件，方向也不動
+        self.can_reverse = kind in ("run", "bean") and not pins and points[0] != points[-1]
+        self.fixed = [key for key in ("start", "end") if key in pins]
+        self.auto = kind in SOURCES
+
+    def covers(self, p):
+        return any(len(a) > 2 and inside(p, a[:-1] if a[0] == a[-1] else a) for a in self.areas) and not any(
+            inside(p, gap) for gap in self.gaps
+        )
+
+
+def overlap(a, b):
+    """兩件的先後會影響成品就算重疊；邊緣很近、一件圍住另一件也算。"""
+    margin = MARGIN + a.reach + b.reach
+    if any(a.box[k] - margin > b.box[k + 2] or b.box[k] - margin > a.box[k + 2] for k in (0, 1)):
+        return False
+    return (
+        b.covers(a.lines[0][0])
+        or a.covers(b.lines[0][0])
+        or nearest(a.border, b.border)[0] <= margin
+    )
+
+
+# ---- 估算 ----
+
+class Plan:
+    """一份專案的估算與限制。order 是原物件索引的排列。"""
+
+    def __init__(self, doc):
+        self.objects = doc["objects"]
+        self.shapes = [Shape(o) for o in self.objects]
+        n = self.count = len(self.objects)
+        # 同色又同線材才算同一卷線。線材要用整個色段的，單件可能沒填
+        self.threads = []
+        rows = iter(assignments(doc))
+        for i, obj in enumerate(self.objects):
+            if not i or obj["color"].upper() != self.objects[i - 1]["color"].upper():
+                rgb, row = next(rows)
+            self.threads.append((rgb, tuple(sorted(row.items()))))
+        self.gaps = [gap for shape in self.shapes for gap in shape.gaps]
+        self.above = [
+            [j for j in range(i + 1, n) if overlap(self.shapes[i], self.shapes[j])] for i in range(n)
+        ]
+        self.below = [[i for i in range(j) if j in self.above[i]] for j in range(n)]
+        self.links = {}
+        self.spent = 0
+
+    def allowed(self, order):
+        place = {x: k for k, x in enumerate(order)}
+        if any(place[i] > place[j] for i in range(self.count) for j in self.above[i]):
+            return False
+        # 色碼相同但線材不同的兩件相鄰會被併成一段
+        return not any(
+            self.threads[a][0] == self.threads[b][0] and self.threads[a] != self.threads[b]
+            for a, b in zip(order, order[1:])
+        )
+
+    def link(self, a, back_a, b, back_b):
+        """從 a 收針到 b 起針：((穿過孔洞, 跳針, 長度), 收針點, 起針點)。"""
+        key = a, back_a, b, back_b
+        if key not in self.links:
+            one, two = self.shapes[a], self.shapes[b]
+            far, p, q = nearest(one.start if back_a else one.end, two.end if back_b else two.start)
+            jump = far >= JUMP or self.threads[a] != self.threads[b]
+            crossing = far > 0 and any(penetrates(p, q, gap) for gap in self.gaps)
+            self.links[key] = (int(crossing), int(jump), far if jump else 0.0), p, q
+        return self.links[key]
+
+    def walk(self, order, turn=True):
+        """這個順序下最好的走線方向，回傳 (代價, 反轉的物件)。"""
+        self.spent += len(order)
+        ways = {}
+        for k, x in enumerate(order):
+            new = {}
+            for back in (False, True) if turn and self.shapes[x].can_reverse else (False,):
+                options = []
+                for was, (cost, path) in ways.items():
+                    step = self.link(order[k - 1], was, x, back)[0]
+                    options.append((tuple(c + s for c, s in zip(cost, (*step, int(back)))), path + (back,)))
+                new[back] = min(options) if k else ((0, 0, 0.0, int(back)), (back,))
+            ways = new
+        cost, path = min(ways.values())
+        return cost, {x for x, back in zip(order, path) if back}
+
+    def report(self, order, turn=True):
+        cost, back = self.walk(order, turn)
+        changes = sum(self.threads[a] != self.threads[b] for a, b in zip(order, order[1:]))
+        return dict(color_changes=changes, jumps=cost[1], jump_mm=round(cost[2], 3), hole_crossings=cost[0]), back
+
+
+NUMBERS = ("color_changes", "jumps", "jump_mm", "hole_crossings")
+
+
+def excess(new, old):
+    """比原本差的程度；全都沒變差才是 0。"""
+    return sum(max(0, new[k] - old[k] - 1e-6) for k in NUMBERS)
+
+
+def rank(new, old):
+    return (excess(new, old), new["color_changes"], new["jumps"], round(new["jump_mm"], 3), new["hole_crossings"])
+
+
+def better(new, old):
+    if excess(new, old):
+        return False
+    return (
+        new["color_changes"] < old["color_changes"]
+        or new["jumps"] < old["jumps"]
+        or new["hole_crossings"] < old["hole_crossings"]
+        or new["jump_mm"] <= old["jump_mm"] - MIN_GAIN
+    )
+
+
+def greedy(plan, first):
+    """從 first 開始，同色優先、就近接下一件。"""
+    order, left = [], set(range(plan.count))
+    while left:
+        ready = [x for x in sorted(left) if not any(b in left for b in plan.below[x])]
+        if not order:
+            if first not in ready:
+                return None
+            pick = first
+        else:
+            last = order[-1]
+            ready = [x for x in ready if plan.threads[x][0] != plan.threads[last][0]
+                     or plan.threads[x] == plan.threads[last]]
+            if not ready:
+                return None
+            plan.spent += len(ready)
+            pick = min(ready, key=lambda x: (
+                plan.threads[x] != plan.threads[last],
+                min(plan.link(last, a, x, b)[0] for a in ways(plan, last) for b in ways(plan, x)),
+                x,
+            ))
+        order.append(pick)
+        left.remove(pick)
+    return order
+
+
+def ways(plan, x):
+    return (False, True) if plan.shapes[x].can_reverse else (False,)
+
+
+def search(plan, before):
+    """先試幾種起頭，再反覆搬動一件或一整段，直到沒有更好或用完額度。"""
+    keep = list(range(plan.count))
+    starts = [keep]
+    for first in keep:
+        if plan.spent > BUDGET / 4:
+            break
+        found = greedy(plan, first)
+        if found and found not in starts:
+            starts.append(found)
+
+    def score(order):
+        numbers, back = plan.report(order)
+        return (*rank(numbers, before), len(back), order)
+
+    pool = sorted(score(s) for s in starts if plan.allowed(s))[:3]
+    if not any(p[-1] == keep for p in pool):
+        pool.append(score(keep))
+    best = pool[0]
+    for current in pool:
+        moved = True
+        while moved and plan.spent < BUDGET:
+            moved = False
+            order = current[-1]
+            for size in range(1, plan.count):
+                for at in range(plan.count - size + 1):
+                    rest = order[:at] + order[at + size:]
+                    for to in range(len(rest) + 1):
+                        if to == at or plan.spent >= BUDGET:
+                            continue
+                        plan.spent += 1
+                        trial = rest[:to] + order[at:at + size] + rest[to:]
+                        if plan.allowed(trial):
+                            new = score(trial)
+                            if new < current:
+                                current, moved = new, True
+                                break
+                    if moved:
+                        break
+                if moved:
+                    break
+        best = min(best, current)
+    return best[-1]
+
+
+# ---- 對外 ----
+
+def suggest(doc):
+    """回傳建議，不改傳入的專案。索引都從 0 起算，座標是設計 mm。
+
+    changed 為 False 時，order 就是原順序。
+    """
+    doc = validate(deepcopy(doc))
+    keep = list(range(len(doc["objects"])))
+    if not keep:
+        empty = dict.fromkeys(NUMBERS, 0)
+        return dict(changed=False, order=[], objects=[], before=empty, after=dict(empty), locked=[])
+    plan = Plan(doc)
+    before, _ = plan.report(keep, turn=False)
+    order, back = keep, set()
+    after = before
+    if len(keep) > 1:
+        trial = search(plan, before)
+        numbers, turned = plan.report(trial)
+        if plan.allowed(trial) and better(numbers, before):
+            order, back, after = trial, turned, numbers
+    steps = []
+    for k, x in enumerate(order):
+        shape = plan.shapes[x]
+        start = plan.link(order[k - 1], order[k - 1] in back, x, x in back)[2] if k else None
+        end = plan.link(x, x in back, order[k + 1], order[k + 1] in back)[1] if k + 1 < len(order) else None
+        if not shape.auto:
+            start, end = [side[0][0] for side in (shape.start, shape.end)][:: -1 if x in back else 1]
+        else:
+            if "start" in shape.fixed:
+                start = shape.start[0][0]
+            if "end" in shape.fixed:
+                end = shape.end[0][0]
+        steps.append(dict(
+            object=x,
+            reverse=x in back,
+            # None 是整份的頭尾，沒有鄰件可以靠近，由 Ink/Stitch 決定
+            start=start and [round(v, 3) for v in start],
+            end=end and [round(v, 3) for v in end],
+            fixed=shape.fixed,
+        ))
+    return dict(
+        changed=order != keep or bool(back),
+        order=order,
+        objects=steps,
+        before=before,
+        after=after,
+        locked=[[i, j] for i in keep for j in plan.above[i]],
+    )
+
+
+def apply(doc, plan):
+    """套用建議，回傳新專案。填針與平包針的起收點維持自動，Ink/Stitch 會自己挑近的。"""
+    new = deepcopy(doc)
+    new["objects"] = []
+    for step in plan["objects"]:
+        obj = deepcopy(doc["objects"][step["object"]])
+        if step["reverse"]:
+            obj["points"].reverse()
+        new["objects"].append(obj)
+    return validate(new)
+
+
+def text(plan):
+    old, new = plan["before"], plan["after"]
+    lines = [
+        f"{name} {old[key]:g} → {new[key]:g}"
+        for key, name in (("jumps", "跳針"), ("jump_mm", "跳針總長 mm"), ("color_changes", "換色"),
+                          ("hole_crossings", "跨孔移動"))
+    ]
+    if not plan["changed"]:
+        return "維持原順序。估算：" + "，".join(lines)
+    order = "、".join(f"{s['object'] + 1}{'（反轉）' if s['reverse'] else ''}" for s in plan["objects"])
+    return f"建議順序：{order}\n估算：" + "，".join(lines)
+
+
+if __name__ == "__main__":
+    import argparse
+    import json
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("project", type=Path)
+    parser.add_argument("--json", action="store_true")
+    opt = parser.parse_args()
+    result = suggest(json.loads(opt.project.read_text(encoding="utf8")))
+    print(json.dumps(result, ensure_ascii=False, indent=2) if opt.json else text(result))
