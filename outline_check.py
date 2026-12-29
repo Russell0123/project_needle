@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import outline
+from sample_pack import package
 from studio_core import blank, execute, render_preview, svg, validate
 from studio_geometry import area2, rails_for, sample
 
@@ -30,6 +31,13 @@ def satin(points, smooth=True, **params):
 def fill():
     doc = execute(blank(), "add", kind="fill", color="#223344", points=[[8, 8], [42, 10], [38, 40], [12, 36]])
     return execute(doc, "hole", points=circle(6, []))
+
+
+def square(turn):
+    """方洞，第一點輪流是四個角。"""
+    doc = execute(blank(), "add", kind="fill", color="#223344", points=[[5, 5], [45, 5], [45, 45], [5, 45]])
+    corners = [[18, 18], [32, 18], [32, 32], [18, 32]]
+    return execute(doc, "hole", points=corners[turn:] + corners[:turn])
 
 
 LEAF = satin([[25, 5], [17, 18], [18, 32], [25, 45], [25.4, 5], [33, 18], [32, 32], [25.4, 45]], split_mm=7)
@@ -79,12 +87,23 @@ def shape_check():
         assert len(two) == 2 and all(r[0] == r[-1] for r in two)
         for ring, edge in zip(two, rails_for(obj)):
             assert fit(ring, edge) < 0.12 and abs(area2(ring[:-1])) > 500
+    for gap, count in ((0.45, 2), (0.6, 1)):  # 接縫 0.5 mm 以內才算接上
+        obj = satin(circle(14, [[39, 25-gap]]) + circle(10, [[35, 25-gap]]))["objects"][0]
+        assert [round(math.dist(r[0], r[-1]), 3) for r in rails_for(obj)] == [gap]*2
+        assert len(outline.rings(obj)) == count, gap
     # 開口明顯的 C 形不是圓環，照一般帶子描一圈
     c = [circle(r, [])[:11] for r in (14, 10)]
     assert len(outline.rings(satin(c[0] + c[1])["objects"][0])) == 1
     obj = fill()["objects"][0]
     assert outline.rings(obj) == [obj["points"] + obj["points"][:1]]
-    assert outline.rings(obj, True) == [obj["points"] + obj["points"][:1], obj["hole"] + obj["hole"][:1]]
+    k = min(range(12), key=lambda i: math.dist(obj["hole"][i], obj["points"][0]))
+    turned = obj["hole"][k:] + obj["hole"][:k]  # 孔邊從離外框起點最近的角開始
+    assert outline.rings(obj, True) == [obj["points"] + obj["points"][:1], turned + turned[:1]]
+    for turn in range(4):
+        obj2 = square(turn)["objects"][0]
+        assert outline.rings(obj2, True)[1] == [[18, 18], [32, 18], [32, 32], [18, 32], [18, 18]], turn
+    # 最近的角若隔著洞，就改用看得到的角
+    assert outline.near([[24, 22], [2, 20], [48, 20]], [24, 8])[0] == [2, 20]
     closed = dict(obj, points=obj["points"] + obj["points"][:1])
     assert outline.rings(closed) == outline.rings(obj), "已封口的填針不能多出重複點"
     straight = outline.rings(satin([[10, 10], [10, 40], [14, 10], [14, 40]], False)["objects"][0])
@@ -156,6 +175,20 @@ def real_check():
     print("通過  真的匯出 DST：外框落針貼著原件邊緣，頭尾接上")
 
 
+def pack_check():
+    """方洞四種起點，外框換色後都打得了包。"""
+    def run(turn):
+        doc = execute(square(turn), "outline", kind="run", step=1.7, color="#c0392b", hole=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            render_preview(doc, Path(tmp) / "out")
+            package(doc, Path(tmp) / "out", Path(tmp) / "a.zip")
+            return (Path(tmp) / "a.zip").stat().st_size
+
+    with ThreadPoolExecutor(2) as pool:
+        assert all(pool.map(run, range(4)))
+    print("通過  方洞不管從哪一角畫起，換色外框都能打包")
+
+
 def window_check():
     from studio import Studio
     from windows_dpi_check import clipped_controls
@@ -206,7 +239,17 @@ def window_check():
         assert app.doc == WAVE and app.index == 0
         show(fill())
         assert any("孔洞" in t for t in checks())
-        app.outline_same.set(True)
+        hint = app.outline_hint
+        assert not hint.winfo_ismapped()
+        same = [w for w in hint.master.winfo_children() for w in w.winfo_children()
+                if w.winfo_class() == "Checkbutton" and "同色" in w["text"]][0]
+        same.invoke()
+        app.update()
+        assert app.outline_same.get() and hint.winfo_ismapped() and "建議換色" in hint["text"]
+        same.invoke()
+        app.update()
+        assert not hint.winfo_ismapped()
+        same.invoke()
         app.outline_hole.set(False)
         app.outline_make.invoke()
         assert [o["color"] for o in app.doc["objects"]] == ["#223344"]*2
@@ -231,6 +274,7 @@ if __name__ == "__main__":
     shape_check()
     edit_check()
     real_check()
+    pack_check()
     if "--no-gui" not in sys.argv:
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, APPDATA=tmp):
             window_check()

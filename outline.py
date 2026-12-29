@@ -5,7 +5,7 @@
 
 import math
 
-from studio_geometry import holes, closed_band, rails_for
+from studio_geometry import closed_band, holes, inside, rails_for
 
 KINDS = ("run", "bean")
 SOURCES = ("satin", "fill", "contour", "circular")
@@ -35,6 +35,16 @@ def tidy(line):
     return [pts[i] for i in sorted(keep)]
 
 
+def near(line, start):
+    """從離外框起點最近、中間又不隔著洞的角開始，兩圈之間的跳針才不會橫越洞。"""
+    def cost(p):
+        path = ([a + (b-a)*k/20 for a, b in zip(start, p)] for k in range(1, 20))
+        return any(inside(q, line) for q in path), math.dist(start, p)
+
+    k = min(range(len(line)), key=lambda i: cost(line[i]))
+    return line[k:] + line[:k]
+
+
 def rings(obj, hole=False):
     """外框的每一圈；都是閉合的，最後一點等於第一點。"""
     if obj["kind"] not in SOURCES:
@@ -48,6 +58,8 @@ def rings(obj, hole=False):
     found = []
     for line in [obj["points"]] + (holes(obj) if hole else []):
         line = line[:-1] if line[0] == line[-1] else line
+        if found:
+            line = near(line, found[0][0])
         found.append(tidy(line + line[:1]))
     return found
 

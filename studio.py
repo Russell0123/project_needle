@@ -9,6 +9,7 @@ from tkinter import filedialog, messagebox, colorchooser
 from PIL import Image, ImageOps
 from sample_pack import package
 import centerline
+import nodes
 import production
 from machine_panel import paint_marks
 from thread_plan import LABELS
@@ -34,7 +35,7 @@ PALETTE = ["#148678", "#172B43", "#E79924", "#BB4959", "#67509A"]
 BG = "#eaf1f4"
 
 
-from workspace_ui import Workspace
+from workspace_ui import DARK, Workspace
 
 
 def enable_windows_dpi():
@@ -48,6 +49,9 @@ def enable_windows_dpi():
 
 
 class Studio(Workspace, tk.Tk):
+    adding = False  # 加點模式
+    drag_from = None  # 按下的位置
+
     def __init__(self):
         enable_windows_dpi()
         super().__init__()
@@ -64,6 +68,7 @@ class Studio(Workspace, tk.Tk):
         self.last_parts, self.spots, self.aligned = None, [], False  # 提醒要圈的針
         self.found = None, None
         self.rung = self.rung_count = None  # 選中的方向線、共幾條
+        self.node = self.node_count = None  # 選中的點、共幾點
         self.spare = False  # 剛刪掉方向線，先擋住下一個 Delete，免得連整件一起刪
         self.shown = None  # 右欄現在顯示哪一件
         self.shorts = None  # 太短的針，只留在畫面，不寫進匯出檔
@@ -165,11 +170,17 @@ class Studio(Workspace, tk.Tk):
         if event.widget.winfo_class() in ("Entry", "TEntry", "TCombobox", "Text",
                                          "Spinbox", "TSpinbox"):
             return
-        if event.keysym == "Delete" and self.rung is not None and not (self.mode or self.parts):
+        if event.keysym == "Delete" and self.parts and (self.node, self.rung) != (None, None):
+            self.tell("看針路時不能刪點或方向線，請按 Esc 回去再選一次。要刪整件，請先點物件。")
+            return "break"
+        if event.keysym == "Delete" and self.node is not None and not self.mode:
+            self.remove_node()
+            return "break"
+        if event.keysym == "Delete" and self.rung is not None and not self.mode:
             self.edit_rungs("delete")
             return "break"
         if event.keysym == "Delete" and self.spare and not self.mode:
-            self.tell("方向線已刪。要刪整件，請先點物件或空白處，再按 Delete。")
+            self.tell("沒有選中點或方向線。要刪整件，請先點物件或空白處，再按 Delete。")
             return "break"
         self.buttons["刪除" if event.keysym == "Delete" else "播放"].invoke()
         return "break"
@@ -239,8 +250,11 @@ class Studio(Workspace, tk.Tk):
         if self.mode and self.draft:
             self.history.append(self.snapshot())
             self.future.clear()
-        self.mode = self.parts = self.drag = None
+        if self.parts and (self.node, self.rung) != (None, None):
+            self.spare = True  # 本來選的是點或線，回到編輯後別讓 Delete 刪掉整件
+        self.mode = self.parts = self.drag = self.node = self.rung = None
         self.draft = []
+        self.add_points(False)
         self.draw()
         self.tell("選物件後可拖曳白色節點，參數按 Enter 或離開欄位確認。")
 
@@ -385,7 +399,7 @@ class Studio(Workspace, tk.Tk):
         try:
             raw = json.loads(Path(path).read_text(encoding="utf8"))
             doc = validate(raw)
-            self.shown = self.rung = None
+            self.shown = self.rung = self.node = None
             loose = [str(i) for i, (a, b) in enumerate(zip(raw["objects"], doc["objects"]), 1)
                      if "centerline" in a and "centerline" not in b]
             self.saved = doc
@@ -604,11 +618,12 @@ class Studio(Workspace, tk.Tk):
         long, short = ([(x["objects"][0], short_stitch.text(x), x) for x in found.get(key, [])]
                        for key in ("long", "warnings"))
         over += long
-        items = over + short
+        lost = [(x[-1], short_stitch.unclear(x)) for x in found.get("unclear", [])]
+        items = over + short + lost
         if not items:
             return
-        title = ("、".join(f"{len(x)} 件{name}" for x, name in ((over, "太長"), (short, "太短")) if x)
-                 if short or long else f"{len(over)} 件超過設定")
+        title = ("、".join(f"{len(x)} 件{name}" for x, name in ((over, "太長"), (short, "太短"), (lost, "無法判斷")) if x)
+                 if short or long or lost else f"{len(over)} 件超過設定")
         pos = 0
 
         def jump():
@@ -696,6 +711,9 @@ class Studio(Workspace, tk.Tk):
         if self.shorts is None:
             lines.append("太短的針沒有檢查到，請重算預覽")
         else:
+            for x in self.shorts.get("unclear", []):
+                warnings[len(lines)+1] = x[-1]-1
+                lines.append(short_stitch.unclear(x))
             for x in self.shorts.get("long", []) + self.shorts["warnings"]:
                 warnings[len(lines)+1] = x
                 lines.append(short_stitch.text(x) + "，指令 " + "、".join(map(str, x["records"][:12])))
@@ -743,6 +761,79 @@ class Studio(Workspace, tk.Tk):
         scroll.pack(side="right", fill="y")
         text.pack(fill="both", expand=True)
 
+    def add_points(self, on=None):
+        """加點模式：在邊線上點一下加一點，按 Esc 或再按一次按鈕結束。"""
+        want = not self.adding if on is None else on
+        if want and (not self.ready() or self.busy or self.index < 0):
+            return
+        if want and self.parts:
+            self.reset()  # 針路預覽裡看不到邊線
+        if want == self.adding:
+            return
+        self.adding = want
+        self.mark("加點", want, DARK)
+        self.draw()
+        if want:
+            self.tell("在邊線上點一下就加一點，加完可直接拖。Esc 結束。")
+
+    def pick_node(self, node):
+        self.node = node
+        if node is not None:
+            self.rung = None
+        self.update_state()
+        self.draw()
+
+    def after_nodes(self, old, text):
+        """加、刪點後，把一起變動的事說清楚。"""
+        new = self.doc["objects"][self.index]
+        was, now = old.get("commands", {}), new.get("commands", {})
+        lost = [name for key, name in (("start", "起針"), ("end", "收針")) if key in was and key not in now]
+        gone = len(old.get("rungs", [])) - len(new.get("rungs", []))
+        if lost:
+            text += f"{'和'.join(lost)}原本在這裡，已回到自動。"
+        if gone:
+            text += f"那一段的 {gone} 條方向線也移除了。"
+        if "centerline" in old and "centerline" not in new:
+            text += "已變回一般平包針，不能再一次改寬度。"
+        self.tell(text + "Ctrl+Z 可回來。")
+
+    def insert_node(self, e):
+        obj = self.doc["objects"][self.index]
+        x, y = 25 + (e.x-self.cx)/self.scale, 25 + (e.y-self.cy)/self.scale
+        far, ring, pos, side = nodes.locate(obj, (x, y))
+        if far * self.scale > 8:
+            self.tell("請點在選取物件的邊線上。Esc 結束加點。")
+            return
+        if ring and "holes" in obj:
+            self.tell("多個洞的邊還不能加點，外圈可以。")
+            return
+        if not self.change("insert", pos=pos, hole=ring):
+            return
+        node = nodes.join(obj, ring, int(pos) + 1)
+        if side:  # 點在右側就抓右邊那一點
+            node += len(self.doc["objects"][self.index]["points"]) // 2
+        self.drag, self.drag_from = node, (e.x, e.y)
+        self.pick_node(node)
+        new = self.doc["objects"][self.index]
+        text = f"已加{'一對點' if new['kind'] == 'satin' else '一點'}（{nodes.label(new, node)}）。"
+        if new.get("smooth") and not ring:
+            text += f"曲線跟著微調，最多移動 {nodes.drift(obj, new):.1f} mm。"
+        self.after_nodes(obj, text)
+
+    def remove_node(self):
+        if not self.ready() or self.busy or self.index < 0:
+            return
+        if self.node is None:
+            self.tell("先點一個白點，再刪點")
+            return
+        obj = self.doc["objects"][self.index]
+        node = self.node
+        ring, k = nodes.split(obj, node)
+        if self.change("remove", node=k, hole=ring):
+            self.pick_node(None)
+            self.spare = True
+            self.after_nodes(obj, f"已刪{nodes.label(obj, node)}。")
+
     def edit_rungs(self, action):
         if not self.ready() or self.busy or self.index < 0:
             return
@@ -780,6 +871,8 @@ class Studio(Workspace, tk.Tk):
     def pick_rung(self, number):
         """點線、改編號都走這裡，畫面變色的就是會被刪的那條。"""
         self.rung = number
+        if number is not None:
+            self.node = None
         if number is not None and self.rung_number.get() != str(number+1):
             self.rung_number.set(str(number+1))
         self.draw()
@@ -914,6 +1007,10 @@ class Studio(Workspace, tk.Tk):
                     self.button(row, "移除全部", self.toggle_rungs)
         shown = len(self.doc["objects"]), self.index  # 這兩個都沒變，就是同一件
         count = len(obj.get("rungs", [])) if self.index >= 0 else 0
+        points = len(obj["points"]) + len(obj.get("hole", [])) if self.index >= 0 else 0
+        if shown != self.shown or points != self.node_count:
+            self.node = None
+        self.node_count = points
         if shown != self.shown:  # 換物件才回頂端，改同一件時留在原地
             self.inspector.yview_moveto(0)
         if shown != self.shown:
@@ -1076,10 +1173,24 @@ class Studio(Workspace, tk.Tk):
             return
         tags = self.c.gettags("current")
         if not any(tag.startswith(("rung", "node")) for tag in tags):
-            for item in self.c.find_overlapping(e.x-4, e.y-4, e.x+4, e.y+4):
-                tags = next(((t,) for t in self.c.gettags(item) if t.startswith("line")), tags)
+            near = [t for item in self.c.find_overlapping(e.x-4, e.y-4, e.x+4, e.y+4)
+                    for t in self.c.gettags(item)]
+            for kind in ("node", "line"):  # 方向線常壓在白點上，先認白點
+                found = [t for t in near if t.startswith(kind)]
+                if found:
+                    tags = found[-1:]
+                    break
         if not self.apply():
             return
+        node = next((int(t[4:]) for t in tags if t.startswith("node")), None)
+        if self.adding and self.index >= 0 and not any(t.startswith(("node", "rung")) for t in tags):
+            return self.insert_node(e)
+        if node != self.node:
+            self.pick_node(node)
+            if node is not None:
+                self.tell(f"已選{nodes.label(self.doc['objects'][self.index], node)}。Delete 刪"
+                          + ("這一對" if self.doc["objects"][self.index]["kind"] == "satin" else "這一點")
+                          + "，拖曳可移動。")
         picked = next((int(t[4:].split("_")[0]) for t in tags if t.startswith(("rung", "line"))), None)
         if picked != self.rung:
             self.pick_rung(picked)
@@ -1117,7 +1228,7 @@ class Studio(Workspace, tk.Tk):
                 self.draw()
                 return
             center = "centerline" in self.doc["objects"][self.index]
-            if center and max(abs(e.x-self.drag_from[0]), abs(e.y-self.drag_from[1])) < 4:
+            if self.drag_from and max(abs(e.x-self.drag_from[0]), abs(e.y-self.drag_from[1])) < 4:
                 self.draw()  # 只是點一下，不算移動
                 return
             n = len(self.doc["objects"][self.index]["points"])
@@ -1295,13 +1406,19 @@ class Studio(Workspace, tk.Tk):
                     width=4 if o["kind"] == "bean" else 2,
                     **kw,
                 )
+        lit = set()
+        if self.node is not None and not self.mode and self.index >= 0:
+            obj, lit = self.doc["objects"][self.index], {self.node}
+            if obj["kind"] == "satin":  # 左右一對一起亮，刪的就是這一對
+                half = len(obj["points"]) // 2
+                lit.add((self.node + half) % (2*half))
         for j, (x, y) in enumerate(handles):
             c.create_oval(
                 x - 5,
                 y - 5,
                 x + 5,
                 y + 5,
-                fill="white",
+                fill="#ff7a00" if j in lit else "white",
                 outline=NAVY,
                 width=2,
                 tags=f"node{j}",
@@ -1374,6 +1491,7 @@ class Studio(Workspace, tk.Tk):
             return
         if self.busy or not self.ready():
             return
+        self.add_points(False)
         if self.parts:
             self.reset()
             return
