@@ -5,6 +5,8 @@
 """
 
 import math
+import tempfile
+from difflib import SequenceMatcher
 from pathlib import Path
 
 from dst_audit import long_stitches, records
@@ -14,6 +16,7 @@ LIMIT_MM = 0.3
 LONG_MM = 10  # 平包針寬度的上限，和畫圖時擋下的標準一樣
 FILL_SHARE = 0.1  # 既有範例最多 4.6%
 FILLS = ("fill", "contour", "circular", "ripple")
+OVERLAP = 20  # 同一種「分不出是哪件」的落針超過這麼多，才算整片疊在一起
 SLACK = 0.15  # DST 只有 0.1 mm 一格，再留一點誤差
 
 
@@ -96,6 +99,41 @@ def owners(points, objects):
     return [tuple(j for j in range(k) if head[i][j] + tail[i][j] - cost[i][j] <= best + 1e-6) for i in range(n)]
 
 
+def solo(doc):
+    """另算一份每件不同顏色的對照，換色處就是件與件的交界。回傳每件的落針點。"""
+    from ink.export import export
+    from studio_core import find_cli, svg
+
+    objects = [{**{k: v for k, v in o.items() if k != "thread"}, "color": f"#{i+1:06x}"}
+               for i, o in enumerate(doc["objects"])]
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "design.svg"
+        source.write_bytes(svg(dict(doc, objects=objects)))
+        export(source, Path(tmp) / "out", find_cli())
+        rows = landings((Path(tmp) / "out/design.dst").read_bytes())
+    found = [[] for _ in objects]
+    for block, _, p, _, _ in rows:
+        found[block].append(p)
+    return found
+
+
+def matched(points, alone, group):
+    """拿對照逐針比對，說出每針屬於哪一件；針路因換色而不同就回傳 None，不猜。"""
+    other = [(p, i) for i in group for p in alone[i]]
+    who = [None] * len(points)
+    for a, b, size in SequenceMatcher(None, points, [p for p, _ in other], autojunk=False).get_matching_blocks():
+        for k in range(size):
+            who[a + k] = other[b + k][1]
+    if who.count(None) > 0.02 * len(points) or set(who) - {None} != set(group):
+        return None
+    for k, i in enumerate(who):  # 對照在交界多了固定針，前後同一件的零星幾針可以補上
+        if i is None:
+            before = next((w for w in reversed(who[:k]) if w is not None), None)
+            after = next((w for w in who[k:] if w is not None), None)
+            who[k] = before if before == after else (before, after)
+    return [w if isinstance(w, tuple) else (w,) for w in who]
+
+
 def place(item, center):
     """最短（或最長）那一針的中點，畫布上的 mm。"""
     (x, y), (u, v) = item["spots"][0]
@@ -112,11 +150,23 @@ def find(doc, folder, center=None):
         groups[-1].append(i)
     rows = landings((Path(folder) / "design.dst").read_bytes())
     result = dict(warnings=[], fill=0, lock=0)
+    alone = None
     for b, group in enumerate(groups):
         mine = [r for r in rows if r[0] == b]
         if len(group) > 1 and center:
             points = [(x / 10 + center[0], y / 10 + center[1]) for _, _, (x, y), _, _ in mine]
             who = [tuple(group[j] for j in s) for s in owners(points, [objects[i] for i in group])]
+            mixed = {key for key in set(who) if len(key) > 1 and who.count(key) > OVERLAP}
+            if mixed:
+                try:
+                    alone = alone or solo(doc)
+                    sure = matched([r[2] for r in mine], alone, group)
+                except Exception:
+                    sure = None  # 只是提醒，對照算不出來也不能擋預覽
+                if sure:
+                    who = [tuple(i for i in key if i is not None) for key in sure]
+                else:
+                    result.setdefault("unclear", []).extend([i + 1 for i in key] for key in sorted(mixed))
         else:
             who = [tuple(group)] * len(mine)
         long = {}
@@ -143,6 +193,10 @@ def find(doc, folder, center=None):
                     shortest_mm=round(min(r[3] for r in short), 2), records=[r[1] for r in short],
                     spots=[spot[r[1]] for r in sorted(short, key=lambda r: r[3])]))
     return result
+
+
+def unclear(objects):
+    return f"第 {'、'.join(map(str, objects))} 件疊在一起，無法判斷有沒有太長或太短的針"
 
 
 def text(item):

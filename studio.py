@@ -598,11 +598,12 @@ class Studio(Workspace, tk.Tk):
         long, short = ([(x["objects"][0], short_stitch.text(x), x) for x in found.get(key, [])]
                        for key in ("long", "warnings"))
         over += long
-        items = over + short
+        lost = [(x[-1], short_stitch.unclear(x)) for x in found.get("unclear", [])]
+        items = over + short + lost
         if not items:
             return
-        title = ("、".join(f"{len(x)} 件{name}" for x, name in ((over, "太長"), (short, "太短")) if x)
-                 if short or long else f"{len(over)} 件超過設定")
+        title = ("、".join(f"{len(x)} 件{name}" for x, name in ((over, "太長"), (short, "太短"), (lost, "無法判斷")) if x)
+                 if short or long or lost else f"{len(over)} 件超過設定")
         pos = 0
 
         def jump():
@@ -690,6 +691,9 @@ class Studio(Workspace, tk.Tk):
         if self.shorts is None:
             lines.append("太短的針沒有檢查到，請重算預覽")
         else:
+            for x in self.shorts.get("unclear", []):
+                warnings[len(lines)+1] = x[-1]-1
+                lines.append(short_stitch.unclear(x))
             for x in self.shorts.get("long", []) + self.shorts["warnings"]:
                 warnings[len(lines)+1] = x
                 lines.append(short_stitch.text(x) + "，指令 " + "、".join(map(str, x["records"][:12])))
