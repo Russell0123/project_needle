@@ -72,9 +72,10 @@ FIELDS = {
     "zig_base": ("鋸齒底針", False, None, None, ("satin",), "zigzag_underlay"),
     "split_mm": ("長針分割 mm（0 關閉）", 0, 0, 10, ("satin",), "max_stitch_length_mm"),
     "pull_mm": ("每側收縮補償設定 mm", 0, 0, 10, ("satin", "fill"), "pull_compensation_mm"),
+    "around_holes": ("連接線繞開洞", False, None, None, ("fill",), None),
 }
 
-OPTIONAL_FIELDS = ("edge_base", "zig_base", "split_mm", "pull_mm")
+OPTIONAL_FIELDS = ("edge_base", "zig_base", "split_mm", "pull_mm", "around_holes")
 
 
 def defaults(kind):
@@ -171,12 +172,15 @@ def validate(doc):
             if objects is None:
                 objects = list(doc["objects"])
             obj = objects[i] = {key: v for key, v in obj.items() if key != "centerline"}
-        if any(key in params and not params[key] for key in OPTIONAL_FIELDS):
+        drop = {key for key in OPTIONAL_FIELDS if key in params and not params[key]}
+        if "around_holes" in params and not holes(obj):
+            drop.add("around_holes")
+        if drop:
             if objects is None:
                 objects = list(doc["objects"])
             objects[i] = {**obj, "params": {
                 key: value for key, value in params.items()
-                if key not in OPTIONAL_FIELDS or value
+                if key not in drop
             }}
     return doc if objects is None else {**doc, "objects": objects}
 
@@ -315,6 +319,8 @@ def execute(doc, op, **args):
             a[i]["smooth"] = args["enabled"]
     elif op in ("hole", "holes", "add_hole", "delete_hole"):
         hole_ops.change(a[i], op, args)
+        if op == "add_hole" and args.get("around_holes") and a[i]["kind"] == "fill":
+            a[i]["params"]["around_holes"] = True
     elif op == "node":
         number = args.get("hole", False)
         target = nodes.tracks(a[i], number)[0] if number else a[i]["points"]
@@ -417,6 +423,8 @@ def svg(doc, origin=False):
         for n, v in params.items():
             if n in OPTIONAL_FIELDS and not v:
                 continue
+            if n == "around_holes" and holes(o):
+                attr["underpath"] = attr["underlay_underpath"] = "false"
             if n == "split_mm" and params.get("zig_base"):
                 attr["zigzag_underlay_max_stitch_length_mm"] = str(v)
             if n == "lines":

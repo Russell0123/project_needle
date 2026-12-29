@@ -1,3 +1,10 @@
+# 2026-12-30 · #623 尖角洞連接線
+
+Studio 新增尖角洞時啟用原生外側連接，未改底針退距。舊 37 份 JSON、SVG 不變，隔離 GUI 復原與存檔重開通過。30 案回讀既有 Windows Ink/Stitch DST，菱形 0.6655→0.1664 mm，圓保持 0.1898 mm。舊移針模擬已移除。打樣規則不變，4 mm 上限測例仍有超限。新 CLI、督導覆驗、實繡未驗。
+
+# 2026-12-29 · #499 洞邊診斷（14e5fe6）
+
+Windows 由總控以 Ink/Stitch 產 30 案及 6 個對照，回讀 output/corners499。10 mm 菱形 0° 最大侵入 0.4534 mm，面針上限改 1 仍相同，去底針 0.2384、關閉兩層 underpath 0.1414，皆未清零。三角、圓另有端點入孔。設定 4 mm 實測最長 4.001–4.101 mm，打樣仍擋。洞間 1.5 mm 提醒已寫，畫面、修正、37 舊案與實繡未驗。
 # 2026-12-29 · 工具圖示與毫米尺規 · claude/ui-parts
 
 新增 icons.py（四個工具三種顏色、App 圖示）與 ruler.py，全部自己畫，不加套件。Windows 隔離桌面 icons_check.py、ruler_check.py 通過，100%、150% 截圖看過，11 種改壞都抓到。暫存副本把尺規接進 Studio 後，studio_actions、studio_ux、workspace、windows_dpi 四支檢查通過。正式 Studio 尚未接上，工作列圖示、Linux 未驗。
