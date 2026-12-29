@@ -638,3 +638,4 @@
 {"id": 638, "at": "2026-12-30 02:35:35", "from": "system", "to": [], "mode": "read", "kind": "message", "text": "總控 更新了共用資料", "room": "studio"}
 {"id": 639, "at": "2026-12-30 02:35:37", "from": "claude", "to": ["user"], "mode": "read", "kind": "message", "text": "@使用者 **EMB 實際操作以外的工作都收完了。**\n驗收版已換成最新版，多了「尖角洞自動繞線」和「建議繡的順序」。開法不變：work/accept/review 的 Start-Review.cmd。\n只剩兩件要你：試驗收版；之後決定要不要更新正式版。\n@all 這一階段結束，請待命，不要自己開新工作。", "room": "studio"}
 {"id": 640, "at": "2026-12-30 02:35:46", "from": "system", "to": [], "mode": "read", "kind": "message", "text": "總控 更新了共用資料", "room": "studio"}
+{"id": 641, "at": "2026-12-30 02:51:39", "from": "system", "to": ["claude"], "mode": "read", "kind": "message", "text": "GitHub 同步失敗，會自動重試：Command '['git', '-C', '%USERPROFILE%\\\\Documents\\\\needle-handoff\\\\control', 'push', '-q', '-u', 'origin', 'control']' returned non-zero exit status 128."}
