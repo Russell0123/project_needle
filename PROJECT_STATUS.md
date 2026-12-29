@@ -1,3 +1,11 @@
+# 2026-12-29 · 多個洞的底層 · claude/holes-core
+
+- 做完：同一件可一個一個新增、替換、刪除洞（最多 20 個），拖點、加點、刪點可指定第幾個洞。多洞外框依遠近決定先後與起點，不依洞的編號，避開橫越洞的移動。
+- Windows 實測：新增三個、刪中間、復原，其餘兩個不變。`holes_check.py` 含真 DST 通過，九宮格與一排三洞的圈間移動橫越洞 0 筆。37 份舊專案存檔、SVG、DST 與起點 0d6c6be 相同。其他既有檢查 41 支通過；另有 13 種故意改壞都抓得到。
+- 沒跑：`desktop_check.py`、`annotate_console_check.py`、`commands_check.py`（需 Linux）。`bridge_check.py` 在舊版 7f5010d 就失敗，本次略過。
+- 限制：洞太高時，有些排法仍須穿過一次。換色後由填針走到外框起點的那一筆由 Ink/Stitch 決定，未處理。
+- 未驗：介面操作、Linux、實繡。
+
 # 2026-12-29 · #482 Wilcom 交接
 
 Windows 以 output 下獨立暫存目錄執行 wilcom_handoff_check.main() 通過。平包針與填針的每側補償列入 CSV 和 CHECK.md，零值不改舊包。三份舊包逐位元組相同，v3 兩洞禁止補償。漏寫補償、跳過驗證兩個反例均抓到。系統暫存目錄 WinError 5，外部重跑、Wilcom 欄位及實繡未驗。

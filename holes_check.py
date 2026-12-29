@@ -6,8 +6,10 @@
 """
 
 import hashlib
+import itertools
 import json
 import math
+import random
 import sys
 import tempfile
 import time
@@ -157,6 +159,22 @@ def through(a, b, rings):
     return False
 
 
+def passes(spots, shape):
+    walls = [outline.wall(r) for r in shape]
+    return sum(outline.crossed(a, b, walls) for a, b in zip(spots, spots[1:]))
+
+
+def fewest(start, shape):
+    """試完所有先後和起點，最少要穿過幾次。"""
+    best = 99
+    for order in itertools.permutations(shape):
+        for spots in itertools.product(*order):
+            best = min(best, passes([start, *spots], shape))
+            if not best:
+                return 0
+    return best
+
+
 def outline_check():
     for name, shape in (("九宮格", TURNED), ("一排三個", ROW)):
         obj = fill(*shape)["objects"][0]
@@ -171,6 +189,19 @@ def outline_check():
         print(f"      {name}：{len(shape)} 個洞，圈與圈之間共 {far:.1f} mm，都不橫越洞")
     found = outline.rings(fill(*STUCK)["objects"][0], True)
     assert sum(through(a[-1], b[0], STUCK) for a, b in zip(found, found[1:])) == 1, "無解時也只能穿過一次"
+    # 隨機四個洞，穿過洞的次數要和逐一試完所有先後與角的最佳結果相同
+    rnd = random.Random(1)
+    for turn in range(12):
+        shape = []
+        while len(shape) < 4:
+            x, y, w, h = rnd.uniform(3, 38), rnd.uniform(3, 38), rnd.uniform(3, 18), rnd.uniform(3, 18)
+            if x+w < 47 and y+h < 47 and all(
+                    x+w+1 < q[0][0] or q[2][0]+1 < x or y+h+1 < q[0][1] or q[2][1]+1 < y for q in shape):
+                shape.append(box(x, y, w, h))
+            elif rnd.random() < .02:
+                shape = []
+        found = [r[0] for r in outline.rings(fill(*shape)["objects"][0], True)]
+        assert passes(found, shape) == fewest([2, 2], shape), f"第 {turn} 組還有更好的路"
     # 最多 20 個洞、每個都是細密曲線，也不能讓畫面卡住
     many = [[[7 + i % 5*9 + 3*math.cos(t/60*math.tau), 7 + i//5*11 + 3*math.sin(t/60*math.tau)] for t in range(60)]
             for i in range(20)]
