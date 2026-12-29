@@ -278,6 +278,13 @@ talk = lambda who, text, room_="studio", **kw: hit(who, "/api/send", {"text": te
 insiders = room.ROOMS["studio"]["members"]
 room.tokens.update({"codex-gpt": "gpt"})
 check("工程師、工程師二、工程師三與做 Studio 的 Codex 都是成員", {E, E2, E3, "gpt", "codex1", "codex2"} <= set(insiders))
+NEW = {f"claude:{n}": n for n in ("工程師三", "整理員", "體驗審查", "複驗")}
+snap = {c["key"]: c for c in room.snapshot(0)["claudes"]}
+check("四位新成員都在名單上，沒回報過就不寫成工作中", all(k in snap and snap[k]["state"] == "idle" and not snap[k].get("text") and not snap[k]["updated"] for k in NEW if k != E3))
+check("四位都點得到名，只點到自己", all(send(B, f"@{n} 你好")["to"] == [k] for k, n in NEW.items()))
+check("三位工程師不會互相誤觸", [send(B, f"@{n} 你好")["to"] for n in ("工程師", "工程師二", "工程師三")] == [[E], [E2], [E3]] and set(send(B, "@工程師三 和 @工程師 看")["to"]) == {E, E3})
+check("四位都能發言，但不能派工，也不能改別人的目標", all(cli(k, "say", "我在")[0] == 0 and room.messages[-1]["from"] == k and hit(k, "/api/task", task)[0] == 400 and hit(k, "/api/goal/check", {"goal": gid, "done": [2]})[0] == 400 for k in NEW))
+check("四位都能用 now 回報", all(cli(k, "now", "--state", "待命", "等派工")[0] == 0 and {c["key"]: c for c in room.snapshot(0)["claudes"]}[k]["text"] == "等派工" for k in NEW))
 check("入口叫 Studio 開發，畫面拿得到", room.snapshot(0)["rooms"]["studio"]["name"] == "Studio 開發" and 'id="rooms"' in page_)
 check("成員、Codex 與使用者都能在裡面講話", all(talk(w, "分工")[1].get("room") == "studio" for w in (*[k for k in insiders if k in room.claudes], "gpt", "user")))
 last = len(room.messages)
@@ -435,7 +442,7 @@ tabs = page[page.index('<nav id="tabs"'):page.index("</nav>", page.index('<nav i
 check("最下方分頁有圖示也有文字", all(f"</svg>{w}" in tabs for w in ("成員", "對話", "進度")) and "body[data-tab=board] #talk,body:not([data-tab=board]) #board{display:none}" in page)
 zoo = page[page.index("const zoo="):page.index("const pool=")]
 check("每個 Claude 身分都有畫得出來、不重複的頭像與工作說明", all(f"\n  {v['art']}:[" in zoo and v["job"] for v in room.LOOKS.values()) and len({v["art"] for v in room.LOOKS.values()}) == len(room.ROLES))
-check("新成員只要改 TEAM 一處", all(n not in page for n in ("工程師二", "工程師三")))
+check("新成員只要改 TEAM 一處", all(n not in page for n in ("工程師二", "工程師三", "整理員", "體驗審查", "複驗")))
 check("不再只寫「離線」", "（離線" not in page)
 
 print(f"\n{'全部通過' if not failed else f'{failed} 項失敗'}")

@@ -25,6 +25,9 @@ TEAM = [
     ("工程師", "寫 Studio", "beaver", 258, True),
     ("工程師二", "改中控台", "fox", 195, True),
     ("工程師三", "寫 Studio", "rabbit", 325, True),
+    ("整理員", "整理共用資料", "elephant", 78, True),
+    ("體驗審查", "看好不好用", "koala", 118, True),
+    ("複驗", "重跑檢查", "mouse", 228, True),
     ("EMB 交接", "把設計交給 Wilcom", "sheep", 345, False),
 ]
 role_key = lambda name: BOSS if name == "總控" else f"claude:{name}"

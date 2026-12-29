@@ -42,6 +42,8 @@ h1,h2,h3{font-family:var(--round);font-weight:400;margin:0}h1{font-size:25px;lin
 .s-idle p,.s-stale p{color:var(--soft)}.busy .row .st time{color:inherit}
 .busy{position:relative;display:grid;grid-template-columns:58px minmax(0,1fr);gap:0 12px;align-items:center;padding:3px 8px;border-radius:14px 14px 4px 14px}
 .busy>.av{width:58px;height:58px;align-self:start}.busy>.dots{position:absolute;left:23px;bottom:-1px;margin:0;width:28px}.busy{min-height:82px}
+/* 待命的縮小，人多時少捲一點 */
+.busy.s-idle{min-height:64px}.busy.s-idle>.av{width:46px;height:46px;justify-self:center}
 .pick{font:400 17px/1.35 var(--round);text-align:left;color:var(--t);overflow-wrap:anywhere}.pick::after{content:"";position:absolute;inset:0;border-radius:14px 14px 4px 14px}
 .busy:hover{background:var(--wash)}.busy.on{background:#ffffff2b}.pick:focus-visible{outline:0}.pick:focus-visible::after{outline:2px solid var(--link);outline-offset:-2px}
 .busy .row{display:flex;gap:10px;align-items:baseline;justify-content:space-between}.busy .row time{font-size:13px;color:var(--soft);flex:none}
@@ -372,6 +374,8 @@ function people(){
     ...S.crew.map(a=>{const g=a.busy&&S.goals.find(g=>g.tasks.includes(a.task));return{key:a.key,name:a.name,a,by:a.busy&&(all.get(a.task)||[...all.values()].find(m=>m.id>S.seen[a.key]&&["user","claude"].includes(m.from)&&m.to.includes(a.key)))?.from==="user"?"user":"claude",goal:g,state:a.busy?"work":"idle",now:a.activity,time:a.seconds,what:a.busy&&!g?all.get(a.task)?.title||"回覆訊息":""}})]}
 const subs=k=>(S.subs||[]).filter(s=>s.by===k),led=p=>`<p class="by">由${face(p.by,"",1)}<b class="${hue(p.by)}">${esc(name(p.by))}</b> 指揮</p>`;
 function crewOf(k){const l=subs(k);return l.length?`<ul class="subs ${hue(k)}">${l.map(s=>{const id=`sub:${s.by}:${s.id}`,q=ago(s.at);look(id,s.by,s.id);return`<li>${face(id,q<900?"work":"stall")}<div><div class="row"><b>${esc(s.name)}</b><time>${q<900?dur(ago(s.since)):dur(q)+"沒動靜"}</time></div><p>${inline(s.doing)}</p><p class="by">subagent，由 <b>${esc(name(k))}</b> 指揮</p></div></li>`}).join("")}</ul>`:""}
+// 從沒回報也沒發言的人，不說他待命
+const mute=p=>p.state==="idle"&&p.claude&&p.upd==null&&!p.text;
 const word={work:"工作中",stuck:"卡住",review:"等驗收",wait:"等你",idle:"待命",stale:"可能已停",stall:"可能已停",off:"待命"};
 // 新伺服器直接給狀態；舊伺服器沿用上面的推測
 function crewNow(){return people().map(p=>{const s=(S.claudes||[]).find(c=>c.key===p.key)||p.a,n=Date.now()/1e3;
@@ -404,16 +408,16 @@ function draw(){
   const all_=crewNow(),btn=(p,x="")=>`<button class="pick" data-who="${esc(p.key)}" aria-pressed="${focus===p.key}">${esc(p.name)}${x}</button>`,on=p=>focus===p.key?"on":"";
   const busy=all_.filter(p=>p.state==="work"),needs=all_.filter(p=>p.state==="wait");
   const card=p=>{const quiet=p.state==="idle",when=p.state==="work"?dur(p.time):p.upd!=null?`${dur(p.upd).replace("剛開始","剛剛")}${p.upd<60?"":"前"}`:"",talk=chat(p.key,p.by),g=p.goal;
-    return`<article class="busy s-${p.state} ${hue(p.key)} ${on(p)}">${face(p.key,p.state)}<div><div class="row"><span>${btn(p)}${rankTag(p.key)}${quiet||p.state==="stale"?"":` <span class="lead">${esc(name(p.by))}指揮</span>`}</span><span class="st">${word[p.state]}${when?` <time>${when}</time>`:""}</span></div>${p.waits?.length&&p.state==="review"?`<p class="for">已交件，${esc(waitText(p.waits))}</p>`:""}
-    <p>${g&&!quiet?`<span class="n">${g.steps.filter(s=>s.done).length}/${g.steps.length}</span>`:""}${quiet&&p.claude&&/^(暫停|原定)/.test(away(p))?esc(away(p)):p.text?(quiet?"上次：":p.state==="stale"?"最後在做：":"")+inline(p.text):quiet?"還沒有紀錄":""}</p>
+    return`<article class="busy s-${p.state} ${hue(p.key)} ${on(p)}">${face(p.key,p.state)}<div><div class="row"><span>${btn(p)}${rankTag(p.key)}${quiet||p.state==="stale"?"":` <span class="lead">${esc(name(p.by))}指揮</span>`}</span><span class="st">${mute(p)?"還沒回報":word[p.state]}${when?` <time>${when}</time>`:""}</span></div>${p.waits?.length&&p.state==="review"?`<p class="for">已交件，${esc(waitText(p.waits))}</p>`:""}
+    <p>${g&&!quiet?`<span class="n">${g.steps.filter(s=>s.done).length}/${g.steps.length}</span>`:""}${quiet&&p.claude&&/^(暫停|原定)/.test(away(p))?esc(away(p)):p.text?(quiet?"上次：":p.state==="stale"?"最後在做：":"")+inline(p.text):quiet&&!mute(p)?"還沒有紀錄":""}</p>
     ${quiet&&p.a&&!p.a.busy?`<small class="by">讀到 #${S.seen[p.key]??0}，點名才會讀</small>`:""}
       ${!quiet&&p.state!=="review"&&talk?`<p class="with">${talk}</p>`:""}${p.a?.busy?(id=>`<button class="quiet stop ${sure(id)?"sure":""}" data-stop="${id}" aria-label="${sure(id)?`確定停止 ${esc(p.name)}？再按一次`:`停止 ${esc(p.name)}`}">${sure(id)?"確定停止？":"停止"}</button>`)(`${p.key}:${p.a.task}`):""}</div>${dots(p.key,p.name)}</article>${crewOf(p.key)}`};
   const rank=["wait","stuck","work","review","stale","idle"]; // 要注意的排前面，不捲也看得到
-  const team=(t,l)=>{const c=s=>l.filter(p=>p.state===s).length,x=[[c("work"),"工作中"],[c("wait"),"等你"],[c("stuck"),"卡住"],[c("review"),"等驗收"]].filter(([n])=>n).map(([n,w])=>`${n} ${w}`).join("，");return`<h2>${t}<span>${x||"都在待命"}</span></h2>${[...l].sort((a,b)=>rank.indexOf(a.state)-rank.indexOf(b.state)).map(card).join("")}`};
+  const team=(t,l)=>{const c=s=>l.filter(p=>p.state===s).length,x=[[c("work"),"工作中"],[c("wait"),"等你"],[c("stuck"),"卡住"],[c("review"),"等驗收"]].filter(([n])=>n).map(([n,w])=>`${n} ${w}`).join("，");return`<h2>${t}<span>${x||"沒有人在工作"}</span></h2>${[...l].sort((a,b)=>rank.indexOf(a.state)-rank.indexOf(b.state)).map(card).join("")}`};
   put($("#crew"),"crew",team("Claude Code",all_.filter(p=>p.claude))+team("Codex",all_.filter(p=>!p.claude)));
   document.title=needs.length?`等你：${needs[0].name}`:busy.length?`Needle，${busy.length} 人工作中`:"Needle";
   const sel=all_.find(p=>p.key===focus);$("#who").hidden=!sel;$("#who").className=sel?hue(sel.key):"";if(sel)put($("#who"),"who",detail(sel));
-  put($("#strip"),"strip",sel?"":[["工作中",["work"]],["等你",["wait"]],["卡住",["stuck"]],["等驗收",["review"]],["可能已停",["stale"]],["待命",["idle"]]].map(([w,s])=>[w,all_.filter(p=>s.includes(p.state))]).filter(([,l])=>l.length).map(([w,l])=>`<span>${w}</span>${l.map(p=>`<button data-who="${esc(p.key)}" title="${esc(p.name)}">${face(p.key,p.state)}${esc(p.name)}</button>`).join("")}`).join(""));
+  put($("#strip"),"strip",sel?"":[["工作中",["work"]],["等你",["wait"]],["卡住",["stuck"]],["等驗收",["review"]],["可能已停",["stale"]],["待命",["idle"]],["沒回報",["mute"]]].map(([w,s])=>[w,all_.filter(p=>s.includes(mute(p)?"mute":p.state))]).filter(([,l])=>l.length).map(([w,l])=>`<span>${w}</span>${l.map(p=>`<button data-who="${esc(p.key)}" title="${esc(p.name)}">${face(p.key,p.state)}${esc(p.name)}</button>`).join("")}`).join(""));
   $(".none-yet")?.remove();if((sel||room)&&!$$("#log .msg").some(d=>!d.hidden))$("#log").insertAdjacentHTML("beforeend",`<p class="empty none-yet">${sel?`還沒有和${esc(sel.name)}有關的對話`:"這裡還沒有對話。做 Studio 的人在這裡分工，不會洗到主聊天"}</p>`);
   loadDoc();
   const def=all_.find(p=>p.key===(S.default||"claude"));box.placeholder=`直接說就是給${def?.name||"Claude"}${def?.claude&&away(def)?`（${away(def)}，訊息會留著）`:""}`;
