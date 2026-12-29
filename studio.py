@@ -202,7 +202,7 @@ class Studio(Workspace, tk.Tk):
         name = self.path.name if self.path else "未命名"
         return self.ask("尚未儲存", f"要儲存「{name}」的變更嗎？", ("儲存", "不儲存", "取消"), "儲存")
 
-    def ask(self, title, text, labels, focus, colors=None):
+    def ask(self, title, text, labels, focus, colors=None, off=()):
         """在 Studio 正上方問一題，回傳按鈕文字；按 Esc 或關掉視窗等於最後一個。"""
         box = tk.Toplevel(self, bg="white", padx=24, pady=18)
         box.title(title)
@@ -230,6 +230,7 @@ class Studio(Workspace, tk.Tk):
                 relief="flat",
                 padx=14,
                 pady=5,
+                state="disabled" if label in off else "normal",
             )
             b.bind("<Return>", lambda e, label=label: choose(label))
             b.pack(side="left", padx=(8, 0))
@@ -267,10 +268,11 @@ class Studio(Workspace, tk.Tk):
         done, drop, stay = f"完成並{verb}", f"取消並{verb}", "繼續畫"
         answer = self.ask(
             "還沒畫完",
-            f"{self.tool_name()}還沒畫完，要怎麼做？" + (f"\n還不能完成：{short}" if short else ""),
-            (drop, stay) if short else (done, drop, stay),
+            f"{self.tool_name()}還沒畫完，要怎麼做？" + (f"\n{short}{'才能完成' if '還差' in short else ''}" if short else ""),
+            (done, drop, stay),
             stay if short else done,
-            {done: GREEN},
+            {} if short else {done: GREEN},
+            (done,) if short else (),
         )
         if answer == done:
             self.finish()

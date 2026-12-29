@@ -6,25 +6,16 @@ Windows 的 Tk 滑過時不會換色。這裡在滑過時把按鈕設成 active�
 
 import tkinter as tk
 
-DARK = ("#3d566a", "#16202a")  # (滑過, 按住)
-LIGHT = ("#c3d8e2", "#a5c3d1")
-COLORS = {
-    "#142f46": DARK, "#142e42": DARK, "#202932": DARK, "#30404d": DARK,
-    "#dce8ec": LIGHT, "#dce5ec": LIGHT, "#ffffff": LIGHT, "#f0f0f0": LIGHT,
-    "#c5e8f6": ("#aedcf0", "#a5c3d1"),  # 使用中
-    "#087b72": ("#066a62", "#04524c"), "#00655d": ("#066a62", "#04524c"),
-}
+# 白字的綠色按鈕往白色靠會看不清，直接指定 (滑過, 按住)
+FIXED = {"#087b72": ("#066a62", "#04524c"), "#00655d": ("#066a62", "#04524c")}
 
 
-def shades(widget, color):
-    rgb = [v // 257 for v in widget.winfo_rgb(color)]
-    key = "#%02x%02x%02x" % tuple(rgb)
-    if key in COLORS:
-        return COLORS[key]
-    # 線色色塊、黃色提醒：留著原本的顏色，只變亮或變暗
-    dark = 299*rgb[0] + 587*rgb[1] + 114*rgb[2] < 140000
-    goal, steps = (255, (0.18, 0.32)) if dark else (0, (0.1, 0.2))
-    return tuple("#%02x%02x%02x" % tuple(round(v + (goal-v)*k) for v in rgb) for k in steps)
+def shades(widget, back, ink):
+    """由目前的底色往字色靠近，得到 (滑過, 按住)；換配色也會自動跟著變。"""
+    base, goal = ([v // 257 for v in widget.winfo_rgb(c)] for c in (back, ink))
+    key = "#%02x%02x%02x" % tuple(base)
+    return FIXED.get(key) or tuple(
+        "#%02x%02x%02x" % tuple(round(v + (g-v)*k) for v, g in zip(base, goal)) for k in (0.12, 0.24))
 
 
 def sync(widget):
@@ -32,7 +23,7 @@ def sync(widget):
     if not isinstance(widget, tk.Widget) or widget["state"] == "disabled":
         return
     over = getattr(widget, "over", False)
-    hover, down = shades(widget, widget["bg"])
+    hover, down = shades(widget, widget["bg"], widget["fg"])
     widget.config(state="active" if over else "normal", activeforeground=widget["fg"],
                   activebackground=down if getattr(widget, "down", False) else hover)
 

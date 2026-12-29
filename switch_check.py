@@ -1,6 +1,6 @@
 """畫到一半按別的功能：每顆按鈕都要有反應，有點才問，灰色要說原因，存檔不漏講。
 
-從 repo 根目錄用 quiet.py 執行。
+從 repo 根目錄用 quiet.py 執行；後面可加段落名稱只跑那幾段，例如 answers window。
 """
 
 import json
@@ -27,9 +27,9 @@ class World:
         self.app, self.answer, self.asked, self.outside = app, answer, [], []
 
     def __enter__(self):
-        def ask(title, text, labels, focus, colors=None):
+        def ask(title, text, labels, focus, colors=None, off=()):
             self.asked.append((title, text, labels))
-            return self.answer(labels) if self.answer else labels[-1]
+            return self.answer([x for x in labels if x not in off]) if self.answer else labels[-1]
 
         def outside(name, value):
             return lambda *a, **k: self.outside.append((name, k)) or value
@@ -159,6 +159,14 @@ def answers(app):
         with World(app) as world:
             app.exports.invoke(i)
         assert len(world.asked) == 1 and app.draft == POINTS, i
+    # 點清單裡別的物件
+    two = dict(fill(), objects=fill()["objects"] + WAVE["objects"])
+    for word, index, n in (("繼續", 0, 2), ("取消", 1, 2), ("完成", 1, 3)):
+        prepare(app, "run", 2, two)
+        with World(app, lambda labels: next(x for x in labels if x.startswith(word))) as world:
+            app.select_layer_object(1)
+        assert len(world.asked) == 1 and app.index == index and len(app.doc["objects"]) == n, word
+        assert (app.mode == "run") == (word == "繼續"), word
     # 平移中按選取，是回來接著畫
     prepare(app, "run", 1)
     with World(app) as world:
@@ -185,7 +193,7 @@ def fails(app):
 
 def window(app):
     """真的詢問視窗。"""
-    seen = []
+    seen, grey = [], []
 
     def during(act):
         def run():
@@ -195,10 +203,15 @@ def window(app):
             row = next(w for w in box.winfo_children() if w.winfo_class() == "Frame")
             buttons = {b["text"]: b for b in row.winfo_children()}
             seen.append((" ".join(text), list(buttons)))
+            grey.append([k for k, b in buttons.items() if b["state"] == "disabled"])
             x, y = box.winfo_rootx(), box.winfo_rooty()
             assert app.winfo_rootx() < x and x+box.winfo_width() < app.winfo_rootx()+app.winfo_width()
             assert app.winfo_rooty() < y and y+box.winfo_height() < app.winfo_rooty()+app.winfo_height()
-            act(box, buttons)
+            try:
+                act(box, buttons)
+            finally:
+                if box.winfo_exists():
+                    box.destroy()  # 檢查沒過也要關窗，不然會一直等人按
         return run
 
     def ask(n, act, mode="run"):
@@ -219,10 +232,15 @@ def window(app):
     ask(2, lambda box, b: b["完成並切換"].invoke())
     assert app.mode == "bean" and len(app.doc["objects"]) == 2
     text, labels = ask(1, lambda box, b: b["取消並切換"].invoke())
-    assert labels == ["取消並切換", "繼續畫"] and "還差 1 點" in text, (text, labels)
+    assert labels[0] == "完成並切換" and grey[-1] == ["完成並切換"] and "還差 1 點才能完成" in text, (text, labels)
     assert app.mode == "bean" and len(app.doc["objects"]) == 1
     text, labels = ask(2, lambda box, b: b["繼續畫"].invoke(), "fill")
-    assert "填針" in text and "至少要 3 點，還差 1 點" in text and len(labels) == 2, text
+    assert "填針" in text and "至少要 3 點，還差 1 點才能完成" in text and grey[-1] == ["完成並切換"], text
+    def enter(box, b):
+        assert box.focus_get() is b["繼續畫"]
+        box.focus_get().event_generate("<Return>")
+    ask(1, enter)
+    assert app.mode == "run" and app.draft == POINTS[:1], "點不夠時 Enter 是繼續畫"
     print("通過  詢問視窗在 Studio 裡，Esc 和 X 等於繼續畫，不能完成就說還差幾點")
 
 
@@ -251,9 +269,18 @@ def reasons(app):
     prepare(app, "run", 1)
     count += sweep("畫圖")
     assert app.why("完成") == "至少要 2 點，還差 1 點"
-    assert app.why("播放") == "先完成目前畫的，再重算預覽"
+    assert app.why("播放") == "先完成目前畫的"
     assert app.why("起收針與移動") == "先完成或取消目前畫的"
     assert app.why("針路檢查") == "先重算預覽"
+    app.reset()
+    app.update()
+    app.buttons["刪除"].event_generate("<Enter>")
+    assert app.tip.winfo_manager()
+    app.start("run")
+    app.update()
+    assert not app.tip.winfo_manager(), "按鈕收走後，提示不能留在畫面上"
+    app.buttons["刪除"].event_generate("<Enter>")
+    assert not app.tip.winfo_manager()
     app.reset()
     for name, doc in (("平包針", WAVE), ("填針", fill())):
         app.update_doc(doc, 0)
@@ -305,11 +332,11 @@ def saving(app, folder):
 def check(app, folder):
     errors = []
     app.report_callback_exception = lambda *e: errors.append(e)
-    for step in (everything, answers, fails, window, reasons):
-        step(app)
-        assert not errors, errors
-    saving(app, folder)
-    assert not errors, errors
+    steps = (everything, answers, fails, window, reasons, lambda app: saving(app, folder))
+    for name, step in zip(("everything", "answers", "fails", "window", "reasons", "saving"), steps):
+        if not sys.argv[1:] or name in sys.argv[1:]:
+            step(app)
+            assert not errors, errors
 
 
 if __name__ == "__main__":

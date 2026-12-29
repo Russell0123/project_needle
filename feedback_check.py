@@ -95,12 +95,12 @@ def check(app):
     tool.event_generate("<ButtonPress-1>")
     tool.event_generate("<ButtonRelease-1>", state=0x100)
     app.update()
-    assert app.panning and tool["bg"] == "#c5e8f6" and paint(tool)[0] == "#aedcf0", "使用中又滑過"
+    assert app.panning and tool["bg"] == "#c5e8f6" and paint(tool)[0] == "#b1d1de", ("使用中又滑過", paint(tool))
     tool.event_generate("<Leave>")
     app.tool(False)
     tool.event_generate("<Enter>")
     app.tool(True)  # 停在上面時由別處切換，也要跟著換
-    assert paint(tool)[0] == "#aedcf0"
+    assert paint(tool)[0] == "#b1d1de"
     tool.event_generate("<Leave>")
     app.tool(False)
     app.start("run")

@@ -49,6 +49,8 @@ def window_sizes(width, height, factor):
 class Workspace:
     def hint(self, button, label):
         def show(event):
+            if not button.winfo_viewable():
+                return
             text = HINTS.get(label, "繪製" + label[1:] if label.startswith("＋") else label)
             if button["state"] == "disabled":
                 text = self.why(label)
@@ -90,7 +92,7 @@ class Workspace:
             if label == "完成":
                 return self.shortfall()
             if play:
-                return "先完成目前畫的，再重算預覽"
+                return "先完成目前畫的"
             if label == "針路檢查" and not self.cache:
                 return "先重算預覽"
             return "先完成或取消目前畫的"
@@ -107,7 +109,7 @@ class Workspace:
         if label == "移除孔洞" and obj.get("holes"):
             return "這一件有好幾個洞，還不能在這裡移除"
         return {"上移": "已經是第一件", "下移": "已經是最後一件", "曲線／折線": "手動針點不能改成曲線",
-                "畫孔洞": "只有填針、輪廓、圓形可以畫孔洞", "移除孔洞": "這一件沒有孔洞",
+                "畫孔洞": "只有色塊能加洞（波紋不行）", "移除孔洞": "這一件沒有孔洞",
                 "產生外框": "只有平包針和填針可以產生外框"}.get(label, "現在不能用")
 
     def layout(self, family, kinds, closed):
@@ -343,6 +345,7 @@ class Workspace:
             self.side.pack_propagate(False)
             for widget, _ in self.side_items:
                 widget.pack_forget()
+            self.tip.place_forget()  # 滑鼠下的按鈕連同外框一起收走時，Tk 不會通知
             instructions = {
                 "hole": "在填針區內點至少三點，完成後取代原孔洞。",
                 "fill": "沿外框點至少三點，完成後自動封閉。",
@@ -473,7 +476,7 @@ class Workspace:
             self.select_layer_object(self.layer_members[row])
 
     def select_layer_object(self, target):
-        if target is not None and self.ready():
+        if target is not None and self.switch():
             self.index = target
             self.parts = self.node = self.rung = None  # 點物件就是選整件
             self.spare = False
