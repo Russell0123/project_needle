@@ -145,6 +145,17 @@ def edge_distance(pt, a, b):
     return math.dist(pt, (a[0]+t*dx, a[1]+t*dy))
 
 
+def sharp_hole(points):
+    """A change of heading of at least 60 degrees, in either direction."""
+    for i, (x,y) in enumerate(points):
+        a,b = points[i-1],points[(i+1) % len(points)]
+        u,v = (x-a[0],y-a[1]),(b[0]-x,b[1]-y)
+        scale = math.hypot(*u)*math.hypot(*v)
+        if scale and u[0]*v[0]+u[1]*v[1] <= (.5+1e-12)*scale:
+            return True
+    return False
+
+
 def hole_spacing_tip(o):
     rings = holes(o)
     for i, ring in enumerate(rings):

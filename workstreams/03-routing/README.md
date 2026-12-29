@@ -1,20 +1,20 @@
 # 03 Ink/Stitch、針路與 DST
 
-## #581 排針（80c118c）
+## #623 排針（0a5906e）
 
-hole_offset_check.py 僅做合成圖形實驗。先回放 #499 比較外側轉點、針長和洞邊距離，再掃描 Ink/Stitch 底針內縮與兩層連接路徑。保留 4 mm 設定，不改正式引擎。
+studio_core、studio_geometry、studio 接原生連接設定。hole_offset_check.py 驗證舊 SVG、尖角分類、狀態復原與六份菱形 DST。
 
-在 03-routing 根目錄執行。第一行只讀舊 DST 計算。後兩行由總控於介面驗收後執行，結果在 output/corners581。先看 scan.csv，最後一行的 6 表示 0.6 mm，應依實測改為候選值的十分之一毫米格數。outside=False 時省去 --outside。重跑沿用完整快取並比對 SVG。
+Studio 在榻榻米填針新增有尖角的洞時，自動勾選「連接線繞開洞」，可手動關閉。輪廓轉向至少 60°（含內凹）算尖角。設定作用於整件，新增圓洞保留原設定。舊檔開啟不變；關閉或刪光洞時省略 around_holes。洞距小於 1.5 mm 時右欄提醒。
+
+開啟只在 SVG 指定 underpath 和 underlay_underpath 為 false，底針退距維持預設 0。#581 實測退距 0.6 mm 曾令圓、三角洞空隙增加約 0.16 mm，故不採用。原生設定在部分圓洞反而侵入 0.2162 mm，故不自動開。30 案依尖角分類回讀，菱形最深 0.6655→0.1664 mm，圓形維持 0.1898 mm。這是量測門檻，打樣仍會擋侵孔及超長針。未實繡。
 
 ```powershell
-python -B hole_offset_check.py
-python -B ../../control/quiet.py ../05-windows/.studio/Scripts/python.exe -B -X utf8 hole_offset_check.py --scan
-python -B ../../control/quiet.py ../05-windows/.studio/Scripts/python.exe -B -X utf8 hole_offset_check.py --matrix 6 --outside
+python -B -X utf8 hole_offset_check.py --replay
+python -B ../../control/quiet.py ../05-windows/.studio/Scripts/python.exe -B -X utf8 hole_offset_check.py --gui
+python -B ../../control/quiet.py ../05-windows/.studio/Scripts/python.exe -B -X utf8 hole_offset_check.py --cli
 ```
 
-菱形 10 mm、0° 初估最大侵入 0.4534 mm 加取樣誤差 0.005 mm 和 DST 半格對角 0.071 mm，向上取格為 0.6 mm。這假設底針隨輪廓平移，實際會重排。fill_underlay_inset_mm 同時影響外緣，不能保證尖端覆蓋。掃描 0–1 mm 每 0.1 mm 一格，分別維持預設及關閉 underpath、underlay_underpath。關閉不保證不穿洞。輸出分別列出原生及模擬後符合幾何條件的最小值，None 代表無解。不能用單案推論全體。
-
-raw_depth、raw_hits、raw_max 是原始 DST。模擬只處理單件單洞，將孔內端點移到鄰近格點，必要時加外側轉點或拆分超長針。未辨識面線與底線，不能直接用於產品。hits 要求零侵孔，jumps 不計起始定位。無解時保留違規，另行要求剪線與重定位，不把跳針當剪線。gap_delta 為相對 #499 的最大洞邊空隙增量，沿洞邊每最多 0.2 mm 取樣至最近普通針段，包含底針。僅為代理量，不能證明無露底。尖端和堆針另查 tip_mm、stack，不計入候選通過數。
+--replay 使用 output/corners581 的六份菱形對照（明設退距 0）；--cli 從正式 SVG 重新產生六份獨立 DST，每 0.01 mm 取樣，深度加 0.005 mm 誤差不得超過 0.2 mm。
 
 ## #499 排針（14e5fe6）
 
