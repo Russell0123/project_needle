@@ -121,7 +121,7 @@ def show(p):
 def format_check():
     o = satin(column(10, (10, 20, 30)), 1, 5)
     assert design(o)["objects"][0]["commands"] == {"start": 1, "end": 5}
-    assert [node_name(o, i) for i in (0, 2, 3, 5)] == ["第一側 01", "第一側 03", "第二側 01", "第二側 03"]
+    assert [node_name(o, i) for i in (0, 2, 3, 5)] == ["左 1", "左 3", "右 1", "右 3"]
     assert node_name(dict(kind="fill", points=[[0, 0]] * 6), 4) == "05"
     line = run((5, 5), (20, 5))
     for bad in (dict(o, commands={"start": 6}), dict(o, commands={"end": -1}),
@@ -244,7 +244,7 @@ def window_check(root):
 
         with zipfile.ZipFile(next(root.glob("*.zip"))) as z:
             text = z.read("README.txt").decode("utf-8-sig")
-        assert "物件 2 設計要求（兩側節點從 1 起算） 開始 第一側 03 結束 第二側 05" in text, text
+        assert "物件 2 設計要求（兩側節點從 1 起算） 開始 左 3 結束 右 5" in text, text
         pins("自動", "自動")
         assert app.doc == before
         click("復原")
