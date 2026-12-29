@@ -34,6 +34,12 @@ def closest(p, a, b):
     return (a[0] + t * dx, a[1] + t * dy)
 
 
+def along(a, b, step):
+    """a 到 b 每隔不超過 step 取一點，含兩端。"""
+    count = max(1, math.ceil(math.dist(a, b) / step))
+    return [(a[0] + (b[0] - a[0]) * k / count, a[1] + (b[1] - a[1]) * k / count) for k in range(count + 1)]
+
+
 def nearest(lines_a, lines_b):
     """兩組折線最近的一對點，回傳 (距離, 甲點, 乙點)。交叉時距離為 0。"""
     best = (math.inf, None, None)
@@ -101,11 +107,30 @@ class Shape:
             self.start, self.end = spot(points[0]), spot(points[-1])
             if kind == "ripple":  # 波紋從第一點往中間繞
                 self.end = spot([sum(v) / len(v) for v in zip(*points)])
+        # 實際的首末針可能落在哪裡（Ink/Stitch 3.3.0 真 DST 量過，見 route_order_dst.py --ends）
+        self.first, self.last = (self.maybe(kind, params, side) for side in ("start", "end"))
         # 使用者動過起收點或剪線的物件，方向也不動
         self.can_reverse = kind in ("run", "bean") and not pins and points[0] != points[-1]
         self.fixed = [key for key in ("start", "end") if key in pins]
         self.auto = kind in SOURCES
         self.kind = kind
+
+    def maybe(self, kind, params, side):
+        """首針或末針可能的位置。平針、三次繡、逐針和指定的起收點量到都是準的，只有一點。"""
+        ends = getattr(self, side)
+        point = ends[0][0]
+        if ends is self.lines:  # 自動起收點：Ink/Stitch 自己挑，輪廓填法甚至會停在另一頭，整圈都算
+            return [q for a, b in self.lines for q in along(a, b, 0.5)]
+        if kind == "zigzag":  # 針落在左右兩側，不在中線上；停在哪一側看長度
+            a, b = self.lines[0] if side == "start" else self.lines[-1][::-1]
+            size = math.dist(a, b) or 1
+            x, y = (b[1] - a[1]) / size * self.reach, (a[0] - b[0]) / size * self.reach
+            return along((point[0] - x, point[1] - y), (point[0] + x, point[1] + y), 0.5)
+        if kind == "ripple" and side == "end":  # 停在最裡面那一圈上，離中心不超過一圈的間距
+            far = max(math.dist(point, p) for pair in self.lines for p in pair) / params["lines"]
+            return [point] + [(point[0] + far * r * math.cos(t * math.pi / 8), point[1] + far * r * math.sin(t * math.pi / 8))
+                              for r in (0.5, 1) for t in range(16)]
+        return [point]
 
     def covers(self, p):
         return any(len(a) > 2 and inside(p, a[:-1] if a[0] == a[-1] else a) for a in self.areas) and not any(
@@ -119,6 +144,8 @@ class Shape:
         sure=True 是一定蓋得住，用來判斷連接線看不看得到；False 是可能有線，用來判斷有沒有壓到。
         """
         if self.auto:  # 面以邊緣為界，只是貼著不算；一整圈的平包針中間是空的
+            if sure and any(math.dist(p, closest(p, a, b)) <= THREAD / 2 for a, b in self.lines):
+                return True  # 沿著自己的邊走，和邊上的線疊在一起
             return (sum(inside(p, a[:-1] if a[0] == a[-1] else a) for a in self.areas) % 2 == 1
                     and not any(inside(p, gap) for gap in self.gaps))
         if not sure and self.kind in ("manual", "ripple") and self.covers(p):
@@ -221,23 +248,49 @@ class Plan:
         return cost, {x for x, back in zip(order, path) if back}
 
     def exposed(self, order, back=()):
-        """同色兩件之間短到不會跳針的連接線，有哪幾條看得到、又壓在別的顏色上。"""
-        found = []
-        for k, (a, b) in enumerate(zip(order, order[1:]), 1):
-            if self.threads[a] != self.threads[b]:
-                continue
-            (_, jump, _), p, q = self.link(a, a in back, b, b in back)
-            if jump or p == q:
-                continue
-            steps = max(2, math.ceil(math.dist(p, q) / 0.1))
-            for n in range(steps + 1):
-                spot = tuple(u + (v - u) * n / steps for u, v in zip(p, q))
-                below = next((x for x in reversed(order[:k]) if self.shapes[x].under(spot, self.threads[x] == self.threads[a])), None)
-                if (below is not None and self.threads[below] != self.threads[a]
-                        and not any(self.shapes[x].auto and self.shapes[x].under(spot, True) for x in order[k:])):  # 後來蓋住就看不到
-                    found.append((a, b))
-                    break
-        return found
+        """同色兩件之間短到不會跳針的連接線，有哪幾條可能看得到、又壓在別的顏色上。
+
+        起收針的位置不一定準，所以每個可能的位置都看；有一種會露出來就算。
+        """
+        return [(a, b) for k, (a, b) in enumerate(zip(order, order[1:]), 1)
+                if self.threads[a] == self.threads[b] and self.shows(order, k, a in back, b in back)]
+
+    def shows(self, order, k, back_a, back_b):
+        """order 裡第 k 件和前一件之間的連接線會不會露出來。"""
+        a, b = order[k - 1], order[k]
+        one, two = self.shapes[a], self.shapes[b]
+        # 收縮補償會讓針落到邊外，兩件實際上更近
+        limit = JUMP + sum(x.reach for x in (one, two) if x.auto)
+        if any(one.box[i] - limit - one.reach - two.reach > two.box[i + 2]
+               or two.box[i] - limit - one.reach - two.reach > one.box[i + 2] for i in (0, 1)):
+            return False
+        ends, starts = one.first if back_a else one.last, two.last if back_b else two.first
+        # 取樣點之間可能更近，所以也算對面整條邊上最近的那一點
+        far = lambda shape, spots: shape.lines if shape.auto and len(spots) > 1 else list(zip(spots, spots[1:]))
+        near = lambda p, lines: min((closest(p, *e) for e in lines), key=lambda q: math.dist(p, q))
+        here, there = far(one, ends), far(two, starts)
+        if there:
+            pairs = [(p, near(p, there)) for p in ends]
+        else:
+            pairs = [(p, starts[0]) for p in ends]
+        if here:
+            pairs += [(near(q, here), q) for q in starts]
+        if not (two.auto and there) or two.kind == "satin":  # 填針固定從離上一針最近的邊開始，其他不一定
+            pairs += [(p, q) for p in ends for q in starts]
+        seen = set()
+        for p, q in pairs:
+            if 0 < math.dist(p, q) < limit - 1e-6:
+                for spot in along(p, q, 0.1):
+                    key = round(spot[0] * 5), round(spot[1] * 5)  # 0.2 mm 內看一次就夠
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    below = next((x for x in reversed(order[:k])
+                                  if self.shapes[x].under(spot, self.threads[x] == self.threads[a])), None)
+                    if (below is not None and self.threads[below] != self.threads[a]
+                            and not any(self.shapes[x].auto and self.shapes[x].under(spot, True) for x in order[k:])):
+                        return True
+        return False
 
     def report(self, order, turn=True):
         cost, back = self.walk(order, turn)
@@ -363,7 +416,8 @@ def suggest(doc):
         trial = search(plan, before)
         numbers, turned = plan.report(trial)
         if plan.allowed(trial) and better(numbers, before):
-            exposed = max(0, len(plan.exposed(trial, turned)) - len(plan.exposed(keep)))
+            # 原本就接在一起的兩件不算新增；其他只要可能露出來，就維持原順序
+            exposed = len(set(plan.exposed(trial, turned)) - set(plan.exposed(keep)))
             if not exposed:  # 會多露出連接線，就維持原順序
                 order, back, after = trial, turned, numbers
     steps = []
@@ -422,7 +476,7 @@ def explain(doc, plan, most=8):
     """給使用者看的說明：會省多少、改哪幾件。"""
     if not plan["changed"]:
         if plan["exposed"]:
-            return (f"維持現在的順序。\n\n有一種順序移動比較短，但會多出 {plan['exposed']} 條連接線，"
+            return (f"維持現在的順序。\n\n有一種順序移動比較短，但可能會多出 {plan['exposed']} 條連接線，"
                     "露在別的顏色上面，所以不建議。")
         return "沒有更好的順序，現在的就可以。"
     old, new = plan["before"], plan["after"]

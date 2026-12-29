@@ -7,6 +7,7 @@
 
 import json
 import math
+import random
 import re
 import sys
 import tempfile
@@ -20,7 +21,7 @@ from dst_audit import records
 from hole_jump_audit import trim_candidate
 from ink.export import export
 from outline import SOURCES, rings
-from route_order import apply, suggest
+from route_order import JUMP, Plan, along, apply, closest, suggest
 from studio_core import find_cli, render, svg, validate
 from studio_geometry import holes
 
@@ -115,6 +116,68 @@ def bridges():
     return result == [False, True, False]
 
 
+ENDS = ("fill", "contour", "circular", "satin", "ripple", "manual", "zigzag", "run", "bean")
+
+
+def scatter(rnd):
+    """四個角落各放兩件靠得很近的同色物件，針法、形狀、角度都隨機。"""
+    from route_order_check import RED, box, design
+
+    def turn(points, x, y):
+        a = rnd.uniform(0, math.tau)
+        return [[round(x + u*math.cos(a) - v*math.sin(a), 2), round(y + u*math.sin(a) + v*math.cos(a), 2)] for u, v in points]
+
+    def shape(kind, x, y):
+        if kind in ("fill", "contour", "circular"):
+            n, r = rnd.choice((3, 4, 5, 6)), rnd.uniform(2.8, 4.5)
+            return turn([(r*math.cos(k*math.tau/n), r*math.sin(k*math.tau/n)) for k in range(n)], x, y)
+        w = rnd.uniform(1, 2.5)
+        return turn({"satin": [(-w, -4), (-w, 4), (w, -4), (w, 4)], "ripple": box(-3, -3, 2*w + 2, 6),
+                     "manual": [(-3, 0), (-1, 2), (1, 0), (3, 2)]}.get(kind, [(-3, -2), (1, -1), (3, 3)]), x, y)
+
+    items = []
+    for x, y in ((12, 12), (38, 12), (12, 38), (38, 38)):
+        a, d = rnd.uniform(0, math.tau), rnd.uniform(3, 5.2)
+        for side in (-1, 1):
+            kind = rnd.choice(ENDS)
+            items.append((kind, RED, shape(kind, *(min(44, max(6, c + side*d*f(a))) for c, f in ((x, math.cos), (y, math.sin))))))
+    doc = design(*items)
+    for obj in doc["objects"]:
+        if obj["kind"] == "zigzag":
+            obj["params"]["width"] = rnd.choice((1, 2, 3, 5))
+    return validate(doc)
+
+
+def ends(count, seed=1):
+    """真 DST 的末針到下一件首針，會露出來的，模型是不是都有算到。"""
+    from route_order_check import BLUE, box, design
+
+    rnd = random.Random(seed)
+    base = design(("fill", BLUE, box(0, 0, 50, 50)))["objects"]
+    found, missed = dict(露出且算到=0, 沒露出=0, 沒露出但保守算到=0, 跳過=0), []
+    for _ in range(count):
+        try:
+            doc = scatter(rnd)
+            real = separate(doc, range(8))
+        except (ValueError, RuntimeError):  # 隨機形狀不合格
+            found["跳過"] += 1
+            continue
+        for i in range(0, 8, 2):
+            p, q = ((x/10 + 25, y/10 + 25) for x, y in (real[i][-1], real[i+1][0]))
+            pair = Plan(dict(doc, objects=base + doc["objects"][i:i+2]))
+            both = pair.shapes[1:]
+            shown = 0.1 < math.dist(p, q) < JUMP - 0.05 and any(  # 離兩件都超過 0.3 mm 才算露出
+                not any(x.under(s, True) or min(math.dist(s, closest(s, *e)) for e in x.lines) <= 0.3 for x in both)
+                for s in along(p, q, 0.1))
+            said = pair.exposed([0, 1, 2]) == [(1, 2)]
+            if shown and not said:
+                missed.append(([o["kind"] for o in doc["objects"][i:i+2]], p, q))
+            else:
+                found["露出且算到" if shown else "沒露出但保守算到" if said else "沒露出"] += 1
+    print(f"首末針實測：{found}，漏掉 {len(missed)}", *missed, sep="\n")
+    return not missed and found["露出且算到"] > 0
+
+
 def cover(needles, width=THREAD):
     """這件的線蓋到哪些格。"""
     image = Image.new("1", (50*SCALE, 50*SCALE))
@@ -204,7 +267,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("projects", nargs="*", type=Path)
     parser.add_argument("--jobs", type=int, default=1)
+    parser.add_argument("--ends", type=int, metavar="份數", help="只量隨機圖形的首末針，每份四對")
+    parser.add_argument("--seed", type=int, default=1)
     opt = parser.parse_args()
+    if opt.ends:
+        return not ends(opt.ends, opt.seed)
     if opt.projects:
         jobs = [(str(p), json.loads(p.read_text(encoding="utf8"))) for p in opt.projects]
     else:
