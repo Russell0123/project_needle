@@ -483,14 +483,12 @@ class Workspace:
             if self.mode == "satin":
                 self.split_draft.set(False)
                 self.split_toggle.pack(anchor="w")
-            self.listing.pack_configure(expand=True)
             self.detail.pack_forget()  # 物件清單留著，畫到一半也能點別的物件
             self.tip.place_forget()  # 滑鼠下的按鈕連同外框一起收走時，Tk 不會通知
             self.instructions.config(text=f"{self.tool_name()}：點錯按 Ctrl+Z。")
             self.guide.pack(fill="x")
         elif not self.mode and self.guide.winfo_manager():
             self.guide.pack_forget()
-            self.listing.pack_configure(expand=False)
             self.detail.pack(fill="both", expand=True)
         if self.mode == "satin":
             if not self.satin_input.winfo_manager():

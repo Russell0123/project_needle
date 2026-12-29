@@ -60,6 +60,7 @@ class Studio(Workspace, tk.Tk):
     editing = "選取"  # 沒在畫圖時的工具：選取或節點
     last_pen = "pen"  # 上次的畫法：pen 一般、satin 平包針、manual 逐針
     last_line, last_face = "run", "fill"  # 一般畫法畫出線、色塊時用的針法，換過就沿用
+    field_undone = None  # 在輸入框裡復原後，重做清單有幾步
     ring_count = 0  # 現在這件有幾個洞
     hole_at = None  # 選中第幾個洞，從 1 算；只有一個洞時不必點
     thread_open = False  # 右欄的線材資料有沒有展開
@@ -110,9 +111,9 @@ class Studio(Workspace, tk.Tk):
         self.c.bind("<ButtonRelease-1>", self.release)
         self.bind("<Escape>", self.escape)
         self.bind("<Return>", lambda e: self.finish() if self.mode else self.apply())
-        self.bind("<Control-z>", lambda e: self.undo())
-        self.bind("<Control-y>", lambda e: self.redo())
-        self.bind("<Control-Shift-Z>", lambda e: self.redo())
+        self.bind("<Control-z>", lambda e: self.step_key(self.undo))
+        self.bind("<Control-y>", lambda e: self.step_key(self.redo))
+        self.bind("<Control-Shift-Z>", lambda e: self.step_key(self.redo))
         self.bind("<Control-o>", lambda e: self.press_button("開啟"))
         self.bind("<Delete>", self.shortcut)
         self.bind("<space>", self.shortcut)
@@ -330,6 +331,24 @@ class Studio(Workspace, tk.Tk):
                 self.draw()
         finally:
             self.restoring = False
+
+    def step_key(self, action):
+        """游標在右欄輸入框時，快捷鍵只復原或重做這一格，不動設計的其他地方。"""
+        focus = self.focus_get()
+        key = next((k for k, entry in self.entries.items() if entry is focus), None)
+        if key and not self.draft:
+            back = action == self.undo
+            own = self.pending() or self.edit_group and key in self.edit_group[0][1] if back else (
+                self.future and len(self.future) == self.field_undone)
+            if not own:
+                self.tell(f"這一格沒有可{'復原' if back else '重做'}的字。要{'復原' if back else '重做'}設計，先點一下畫布。")
+                return "break"
+            action()
+            self.field_undone = len(self.future) if back else None
+            if key in self.entries:  # 右欄重畫後，游標留在同一格
+                self.entries[key].focus_set()
+            return "break"
+        action()
 
     def redo(self):
         if self.busy or not self.future:

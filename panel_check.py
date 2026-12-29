@@ -96,7 +96,61 @@ def warn(app):
     assert not app.warned and not lit(1) and not marked(1)
 
 
-STEPS = dict(rows=rows, order=order, thread=thread, warn=warn)
+def drawing(app):
+    """畫平包針時，點法緊接在清單下面。"""
+    app.update_doc(make(2), 0)
+    app.start("satin")
+    app.update()
+    gap = app.guide.winfo_rooty() - (app.listing.winfo_rooty() + app.listing.winfo_height())
+    assert 0 <= gap < 30 * app.dpi_factor and app.rows.winfo_height() < app.side.winfo_height() * 0.4, gap
+    app.reset()
+
+
+def typing(app):
+    """游標在輸入框時，Ctrl+Z 只動這一格。"""
+    def key(name):
+        app.focus_get().event_generate(name)
+        app.update()
+
+    def focus(name):
+        app.entries[name].focus_force()
+        app.update()
+
+    app.update_doc(make(1), 0)
+    app.change("add", kind="satin", points=deepcopy(BAND), color="#445566", select=0)
+    before = app.doc
+    focus("spacing")
+    key("<Control-z>")
+    assert app.doc == before and "先點一下畫布" in app.status["text"], "沒打字時不能動到設計"
+    app.vars["spacing"].set("0.")
+    key("<Control-z>")
+    assert app.vars["spacing"].get() == "0.4" and app.doc == before
+    focus("spacing")
+    app.vars["spacing"].set("0.6")
+    key("<Return>")
+    assert app.doc["objects"][0]["params"]["spacing"] == 0.6
+    focus("spacing")
+    key("<Control-z>")
+    assert app.doc == before and app.focus_get() is app.entries["spacing"], "剛套用的值可以退回"
+    key("<Control-z>")
+    assert app.doc == before, "再按一次也不能動到設計"
+    key("<Control-y>")
+    assert app.doc["objects"][0]["params"]["spacing"] == 0.6
+    app.undo()
+    focus("spacing")
+    app.change("delete", select=0)
+    app.undo()
+    focus("spacing")
+    kept = app.doc
+    key("<Control-y>")
+    assert app.doc == kept, "重做也一樣"
+    app.c.focus_force()
+    app.update()
+    key("<Control-z>")
+    assert app.doc != before, "在畫布上照常復原設計"
+
+
+STEPS = dict(drawing=drawing, typing=typing, rows=rows, order=order, thread=thread, warn=warn)
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
