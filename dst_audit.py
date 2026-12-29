@@ -26,6 +26,28 @@ def records(data):
         yield number, "jump" if c & 128 else "stitch", start, (x, y)
 
 
+def long_stitches(data):
+    """被拆成跳針加落針的長針，回傳最後那筆落針的指令編號。
+
+    DST 單軸一筆最多 12.1 mm，再長就平分成幾筆：前面是跳針，最後一筆是落針，每筆位移相同。
+    真的跳針不一樣：先跳到位才下針，所以接著那筆落針的位移是 0。兩個特徵都符合才算長針，
+    其餘一律當跳針。
+    """
+    found, jumps, needle = set(), [], False
+    for number, kind, a, b in records(data):
+        step = b[0] - a[0], b[1] - a[1]
+        if kind == "jump":
+            jumps.append(step)
+            continue
+        if kind == "stitch" and jumps and needle:
+            total = [sum(s[k] for s in jumps) + step[k] for k in (0, 1)]
+            even = all(abs(s[k] - step[k]) <= 1 for s in jumps for k in (0, 1))
+            if even and max(map(abs, total)) > 121:
+                found.add(number)
+        needle, jumps = kind == "stitch", []
+    return found
+
+
 def crosses(start, end, half=(60, 50)):
     """Nonzero segment intersects open rectangle. Exact rational clipping."""
     if start == end:

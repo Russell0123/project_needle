@@ -6,6 +6,7 @@ from satin_input import SatinInput
 from tkinter import ttk
 from PIL import ImageTk
 
+import feedback
 import outline
 import production
 
@@ -18,6 +19,7 @@ HINTS = {
     "復原": "撤回上一步  Ctrl+Z", "重做": "重做上一步  Ctrl+Y / Ctrl+Shift+Z",
     "重算預覽": "切換針路預覽  Ctrl+Enter", "匯出 DST": "輸出機器檔與色表  Ctrl+E",
     "匯出 ▾": "打樣包、工作單  Alt+X", "適合視窗": "重設縮放與位置  Ctrl+0",
+    "標註": "圈出問題並寫給總控  F8",
     "播放": "播放或暫停針路  空白鍵", "刪除": "刪除選取物件  Delete",
     "＋平包針": "先選點法，至少點兩對。Ctrl+Z 退一點，Enter 完成",
     "完成": "完成繪製  Enter", "取消": "取消繪製，可復原  Esc",
@@ -25,12 +27,14 @@ HINTS = {
     "＋": "放大畫布", "－": "縮小畫布", "匯入 SVG": "附加向量物件",
     "選取": "點選物件或拖曳節點", "平移": "拖曳移動畫布，也可按住滑鼠中鍵",
     "上移": "提前繡製選取物件", "下移": "延後繡製選取物件",
+    "加點": "在選取物件的邊線上加點", "刪點": "刪除選中的白點  Delete",
     "產生外框": "沿選取的平包針或填針邊緣描一圈線",
     "單步": "前進一針", "回起點": "回到第一針前", "曲線／折線": "切換輪廓平滑方式",
     "針路檢查": "查看各色段與超長針步", "起收針與移動": "設定從哪裡起針、收針，兩件之間怎麼移動",
     "刪除此條": "刪除選中的方向線  Delete", "移除全部": "刪掉這一件的所有方向線",
 }
 PAPER = "#dce5ec"
+HOLED = ("fill", "contour", "circular")
 
 
 def window_sizes(width, height, factor):
@@ -45,7 +49,11 @@ def window_sizes(width, height, factor):
 class Workspace:
     def hint(self, button, label):
         def show(event):
+            if not button.winfo_viewable():
+                return
             text = HINTS.get(label, "繪製" + label[1:] if label.startswith("＋") else label)
+            if button["state"] == "disabled":
+                text = self.why(label)
             self.tip.config(text=text)
             x = button.winfo_rootx() - self.winfo_rootx()
             y = button.winfo_rooty() - self.winfo_rooty()
@@ -54,9 +62,55 @@ class Workspace:
             self.tip.place(x=max(0, min(x, self.winfo_width()-self.tip.winfo_reqwidth())), y=y)
             self.tip.lift()
 
+        def pressed(event):
+            if button["state"] == "disabled":
+                self.tell(self.why(label))  # 灰色的按下去也要說原因
+            else:
+                self.tip.place_forget()
+
         button.bind("<Enter>", show)
-        for event in ("<Leave>", "<ButtonPress>", "<Unmap>"):
+        button.bind("<ButtonPress>", pressed)
+        for event in ("<Leave>", "<Unmap>"):
             button.bind(event, lambda e: self.tip.place_forget())
+
+    def press_button(self, label):
+        """快捷鍵按下按鈕；按鈕是灰的就說原因。"""
+        if self.buttons[label]["state"] == "disabled":
+            self.tell(self.why(label))
+        self.buttons[label].invoke()  # 灰色時 Tk 自己不會執行
+
+    def why(self, label):
+        """灰色按鈕現在為什麼不能按。"""
+        objects = self.doc["objects"]
+        obj = objects[self.index] if 0 <= self.index < len(objects) else {}
+        play = label in ("播放", "單步", "回起點")
+        if self.busy:
+            return "正在計算，請稍等"
+        if label in ("復原", "重做"):
+            return f"沒有可以{label}的動作"
+        if self.mode:
+            if label == "完成":
+                return self.shortfall()
+            if play:
+                return "先完成目前畫的"
+            if label == "針路檢查" and not self.cache:
+                return "先重算預覽"
+            return "先完成或取消目前畫的"
+        if label in ("完成", "取消"):
+            return "現在沒有在畫圖"
+        if not objects:
+            return "先畫一件物件，或匯入 SVG"
+        if play or label == "針路檢查":
+            return "先重算預覽"
+        if not obj:
+            return "先選一件物件"
+        if label == "刪點":
+            return "看針路時不能刪點，按 Esc 回去編輯" if self.parts else "先點一個白點，再刪點"
+        if label == "移除孔洞" and obj.get("holes"):
+            return "這一件有好幾個洞，還不能在這裡移除"
+        return {"上移": "已經是第一件", "下移": "已經是最後一件", "曲線／折線": "手動針點不能改成曲線",
+                "畫孔洞": "只有色塊能加洞（波紋不行）", "移除孔洞": "這一件沒有孔洞",
+                "產生外框": "只有平包針和填針可以產生外框"}.get(label, "現在不能用")
 
     def layout(self, family, kinds, closed):
         self.dpi_factor = self.winfo_pixels("1i") / 96 if os.name == "nt" else 1
@@ -64,6 +118,8 @@ class Workspace:
             self.winfo_screenwidth(), self.winfo_screenheight(), self.dpi_factor
         )
         self.geometry("%dx%d" % initial)
+        if hasattr(self, "review_dir"):
+            self.geometry("+12+12")
         self.minsize(*minimum)
         self.family = family
         self.zoom = 1
@@ -102,6 +158,9 @@ class Workspace:
         self.percent.pack(side="left")
         self.button(header, "＋", lambda: self.magnify(1.25), RAIL)
         self.button(header, "適合視窗", self.fit, RAIL)
+        from review_feedback import annotate
+        self.button(header, "標註", lambda: annotate(self), RAIL)
+        self.bind("<F8>", lambda event: self.press_button("標註"))
         self.info = tk.Label(header, bg=RAIL, fg="#cde2ed", padx=10)
         self.info.pack(side="left")
         self.state_label = tk.Label(header, bg=RAIL, fg="#ffe0a4")
@@ -149,6 +208,8 @@ class Workspace:
         def pressed(event):
             self.tip.place_forget()
             self.spare = False  # 在清單點物件，就是要選整件
+            if self.parts:
+                self.node = self.rung = None
 
         self.rows.bind("<ButtonPress>", pressed)
         actions = tk.Frame(side, bg="white")
@@ -209,6 +270,8 @@ class Workspace:
         self.button(rail, "取消", self.reset, RAIL)
         group("編輯")
         self.button(rail, "曲線／折線", self.smooth, DARK)
+        self.button(rail, "加點", self.add_points, DARK)
+        self.button(rail, "刪點", self.remove_node, DARK)
         self.button(rail, "畫孔洞", self.hole, DARK)
         self.button(rail, "移除孔洞", lambda: self.hole(True), DARK)
         from outline_panel import panel as outline_panel
@@ -231,7 +294,6 @@ class Workspace:
         self.welcome = tk.Frame(self.c, bg="white", padx=6, pady=6)
         for title, action in [("開啟檔案", self.open), ("匯入 SVG", self.import_svg)]:
             button = tk.Button(self.welcome, text=title, command=action, bg=RAIL, fg="white",
-                      activebackground=DARK, activeforeground="white",
                       padx=12, pady=8)
             button.pack(side="left", padx=3)
             self.hint(button, title)
@@ -255,6 +317,7 @@ class Workspace:
             fg=DARK if selected or base == "#dce8ec" else "white",
             relief="solid" if selected else "flat", bd=1,
         )
+        feedback.sync(b)
 
     def row_hint(self, event):
         item = self.rows.identify_row(event.y)
@@ -282,6 +345,7 @@ class Workspace:
             self.side.pack_propagate(False)
             for widget, _ in self.side_items:
                 widget.pack_forget()
+            self.tip.place_forget()  # 滑鼠下的按鈕連同外框一起收走時，Tk 不會通知
             instructions = {
                 "hole": "在填針區內點至少三點，完成後取代原孔洞。",
                 "fill": "沿外框點至少三點，完成後自動封閉。",
@@ -315,7 +379,7 @@ class Workspace:
         self.mark("選取", not self.panning and not self.mode, RAIL)
         self.mark("平移", self.panning, RAIL)
         self.c.config(
-            cursor="fleur" if self.panning else "crosshair" if self.mode else "arrow"
+            cursor="fleur" if self.panning else "crosshair" if self.mode or self.adding else "arrow"
         )
         self.update_state()
 
@@ -323,6 +387,8 @@ class Workspace:
         dirty = self.doc != self.saved or self.pending() or bool(self.draft)
         name = self.path.name if self.path else "未命名"
         title = f"{name}{' ●' if dirty else ''} - Project Needle Studio {production.VERSION}"
+        if hasattr(self, "review_dir"):
+            title = "體驗版 · " + title
         if title != self.title():
             self.title(title)
         count = len(self.history) + len(self.draft) + int(self.pending())
@@ -337,28 +403,33 @@ class Workspace:
         ready = idle and bool(objects)
         playing = ready and bool(self.parts)
         drawing = bool(self.mode) and not self.busy
-        n = len(self.draft)
-        enough = n >= (3 if self.mode in ("fill", "hole") else 2)
-        if self.mode == "satin":
-            enough = not self.satin_input.error
+        enough = drawing and not self.shortfall()
         self.guide_finish.config(state="normal" if drawing and enough else "disabled")
+        feedback.sync(self.guide_finish)
         states = {
             "重做": bool(self.future) and not self.busy,
             "復原": count and not self.busy, "完成": drawing and enough, "取消": drawing,
             "上移": selected and self.index > 0, "下移": selected and self.index+1 < len(objects),
             "刪除": selected, "曲線／折線": selected and obj["kind"] != "manual",
-            "畫孔洞": obj.get("kind") in ("fill", "contour", "circular"),
+            "畫孔洞": obj.get("kind") in HOLED or drawing and (
+                self.mode in ("hole", "fill") or 0 <= self.index < len(objects)
+                and objects[self.index]["kind"] in HOLED),
+            "加點": selected, "刪點": selected and self.node is not None and not self.parts,
             "產生外框": obj.get("kind") in outline.SOURCES,
             "移除孔洞": bool(obj.get("hole")), "起收針與移動": selected,
             "儲存預設": selected, "套用預設": selected,
-            "重算預覽": ready, "匯出 DST": ready, "匯出 ▾": ready,
+            # 畫圖中也能按，會先問要完成還是取消
+            "重算預覽": ready or drawing, "匯出 DST": ready or drawing, "匯出 ▾": ready or drawing,
             "播放": playing, "單步": playing, "回起點": playing,
             "針路檢查": ready and bool(self.cache),
-            "開啟": idle, "匯入 SVG": idle, "底圖": idle,
+            "開啟": not self.busy, "匯入 SVG": not self.busy, "底圖": not self.busy, "標註": not self.busy,
         }
         for label in self.drawing_tools.values():
             if label != "畫孔洞":
-                states[label] = idle
+                states[label] = not self.busy
+        # 綠色主要按鈕只留一顆：畫圖時是「完成」
+        export = self.buttons["匯出 DST"]
+        export.base_bg = export.master["bg"] if self.mode else self.buttons["完成"].base_bg
         for label, enabled in states.items():
             b = self.buttons[label]
             light = b.master["bg"] == "white" or b.base_bg == SELECTED
@@ -367,6 +438,7 @@ class Workspace:
                      bg=b.base_bg if enabled else (muted if light else b.master["bg"]),
                      disabledforeground="#485562" if light else "#a4b5c3",
                      cursor="hand2" if enabled else "arrow")
+            feedback.sync(b)
         for label in ("完成", "取消"):
             b = self.buttons[label]
             if self.mode and not b.winfo_manager():
@@ -404,9 +476,10 @@ class Workspace:
             self.select_layer_object(self.layer_members[row])
 
     def select_layer_object(self, target):
-        if target is not None and self.ready():
+        if target is not None and self.switch():
             self.index = target
-            self.parts = None
+            self.parts = self.node = self.rung = None  # 點物件就是選整件
+            self.spare = False
             self.refresh()
         else:
             self.layers()
@@ -447,6 +520,9 @@ class Workspace:
             self.inspector.yview_scroll(-2 if up else 2, "units")
 
     def tool(self, pan):
+        # 畫到一半平移後按「選取」，是回來接著畫；已經在畫才是要離開
+        if not pan and self.mode and not self.panning and not self.switch():
+            return
         self.panning = pan
         self.anchor = None
         if not pan and self.parts:
@@ -455,8 +531,6 @@ class Workspace:
         self.tell(
             "拖曳平移，也可按住中鍵。"
             if pan
-            else "繼續描圖，Esc 取消。"
-            if self.mode
             else "點選物件，拖動白色節點。滾輪縮放。"
         )
 

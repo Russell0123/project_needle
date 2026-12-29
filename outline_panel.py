@@ -3,6 +3,7 @@
 import tkinter as tk
 from tkinter import colorchooser
 
+import feedback
 import outline
 from machine_panel import place
 from studio_core import execute
@@ -48,8 +49,13 @@ def panel(app):
     def paint(*args):
         ink = own if same.get() else color.get()
         r, g, b = (int(ink[n:n+2], 16) for n in (1, 3, 5))
+        if same.get() and obj.get("hole"):
+            hint.pack(anchor="w", pady=(4, 0))
+        else:
+            hint.pack_forget()
         swatch.config(text=ink, bg=ink, fg="black" if 299*r + 587*g + 114*b > 140000 else "white",
                       state="disabled" if same.get() else "normal", disabledforeground="#888")
+        feedback.sync(swatch)
 
     def choose():
         picked = colorchooser.askcolor(color.get(), parent=w)[1]
@@ -57,6 +63,8 @@ def panel(app):
             color.set(picked)
             paint()
 
+    hint = app.outline_hint = tk.Label(w, text="洞角可能壓線，打樣包可能停下，建議換色", bg="white",
+                                       fg="#7a4a00", wraplength=300, justify="left")
     swatch = tk.Button(line, command=choose, width=9)
     swatch.pack(side="left")
     tk.Checkbutton(line, text="和原件同色", variable=same, command=paint, bg="white").pack(side="left", padx=8)

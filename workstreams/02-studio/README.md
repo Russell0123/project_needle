@@ -58,3 +58,12 @@ Windows 隔離實測兩支 exit 0，0.99 秒一步、1.01 秒兩步。草稿逐�
 - workspace_ui.py:286、352 更新提示、選孔和移除可用性。outline_panel.py:64–65 用 holes(obj) 決定是否可連孔描邊。
 - studio.py:697 依 object 和 hole_index（均從 1 起算）列檢查與定位。讀檔、匯入、預覽、復原及另存重開需整合複驗。
 Windows 重跑 `python ../../control/quiet.py .\.studio\Scripts\python.exe -B -X utf8 multi_hole_check.py`。本機沿用 #307 暫存包裝器，依序跑 output/legacy445.py old（9235397 根目錄模組副本）、output/legacy445.py、multi_hole_check.py、output/reg445.py，全部 exit 0。追加獨立矩形線段核對後用 --replay output/multi-3388470b608a4590aee941e35bea3bf7 通過。
+
+## #481 標註版｜codex/annotate，基準 87a1b68
+GPT 負責 review_feedback.py、Studio 入口、Start-Review.cmd、annotate/console.patch、annotate_check.py。驗收以 quiet.py 跑 annotate_check.py，確認只擷取本視窗、設計不變、離線保留與手動重送，再跑 studio_ux_check、studio_actions_check、workspace_check。只接測試伺服器。
+
+### #481 交付與驗收
+總控先在 control 審查並用 git apply --check 檢查 annotate/console.patch，再套用並重啟。中控台 Python 須已有 Pillow。圖片只留 room/images/，補丁已排除 Git，文字、版本、選取摘要與圖名仍按原訊息規則同步。標註只供溝通，沿用中控台本機使用者身分，不是授權依據。
+把驗收過的完整程式副本放在 work/review，備妥該目錄獨立 .studio（含 Pillow、pyembroidery），保留 private，更新時不要覆蓋它。從 work/review 或同層工作樹雙擊 Start-Review.cmd，指向固定副本，使用 pythonw。按標註或 F8，確認圖中沒有私人資料再送出。中控台未開時保留 private/annotations，重開標註後按重送最早一筆。專案放 private/projects，暫存放 private/temp。
+Windows 在 work/gpt 以 python ../../control/quiet.py ../05-windows/.studio/Scripts/python.exe -B -X utf8 annotate_check.py 驗證。相同方式跑 studio_actions_check.py、studio_ux_check.py、workspace_check.py。套用補丁前執行 python -B annotate_console_check.py，只在 output 建副本與隨機本機測試埠。
+本輪用 output/wrap.py 替代受限暫存目錄。標註、離線、存檔隔離、控制台副本、actions 通過，故意漏畫標註觸發像素斷言。ux 和 workspace 受 Ink/Stitch 快取唯讀阻擋，待外部複驗。實際部署、瀏覽器呈現及使用者操作未驗。

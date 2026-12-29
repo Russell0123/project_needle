@@ -2,9 +2,10 @@
 
 import centerline
 import machine
+import nodes
 import outline
 import shutil
-import json, os, re, tempfile
+import json, math, os, re, tempfile
 from studio_geometry import (
     holes, hole_fields, project_version,
     simple,
@@ -18,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
 from xml.etree import ElementTree as ET
+from dst_audit import long_stitches, records
 from ink.export import export
 from thread_plan import validate_thread, write_sheet
 
@@ -27,6 +29,8 @@ FILL_METHODS = {
     "circular": "circular_fill",
 }
 CLOSED = dict(fill="填針", contour="輪廓", circular="圓形", ripple="波紋")
+LINES = ("run", "bean", "zigzag")
+SHORT = 1  # mm；線比這更短就不能換成平包針
 KINDS = {
     "run": "平針",
     "bean": "三次繡",
@@ -132,6 +136,16 @@ def validate(doc):
                 if method not in CLOSED or method == k:
                     raise ValueError("填法歷史不符")
                 check_params(method, settings)
+        elif k == "satin" or k in LINES:
+            for method, settings in o.get("saved_params", {}).items():
+                if method not in (*LINES, "satin") or method == k:
+                    raise ValueError("針法歷史不符")
+                if method == "satin":  # 平包針多記一個寬度，換回來時沿用
+                    settings = dict(settings)
+                    band = settings.pop("width", None)
+                    if type(band) not in (int, float) or not centerline.LOW <= band <= centerline.HIGH:
+                        raise ValueError("針法歷史不符")
+                check_params(method, settings)
         validate_thread(o.get("thread", {}))
         if k == "manual" and o.get("smooth"):
             raise ValueError("手動針點不能平滑")
@@ -166,6 +180,56 @@ def validate(doc):
     return doc if objects is None else {**doc, "objects": objects}
 
 
+def swap_line(obj, target, width=None, params=None):
+    """平針、三次繡、鋸齒、平包針互換；線的點、曲線、顏色、線材、剪線都不動。
+
+    共有的設定沿用最近一次的值，其他的換回來時恢復，第一次用預設。
+    平包針的方向線、起收針節點、固定針數只屬於那一條色帶，換成線就移除。
+    """
+    previous = obj["kind"]
+    settings = obj["params"]
+    if previous == "satin":
+        if "centerline" not in obj:
+            raise ValueError("這件平包針沒有中心線（不是用中心線畫的，或兩側改過），不能換成線")
+        center = obj.pop("centerline")
+        settings = dict(settings, width=center["width"])
+        obj["points"] = center["points"]
+        for key in ("rungs", "cycles"):
+            obj.pop(key, None)
+        if "commands" in obj:
+            obj["commands"] = {k: v for k, v in obj["commands"].items() if k == "trim"}
+            if not obj["commands"]:
+                del obj["commands"]
+    # 存的順序就是用過的先後，後面的蓋掉前面的。寬度各針法意思不同，只認自己的
+    saved = obj.setdefault("saved_params", {})
+    saved.pop(previous, None)
+    saved[previous] = settings
+    fresh = defaults(target)
+    for method, old in saved.items():
+        fresh.update({k: v for k, v in old.items() if k in fresh and (k != "width" or method == target)})
+    remembered = saved.pop(target, {})
+    fresh.update(params or {})
+    obj["params"], obj["kind"] = fresh, target
+    if target != "satin":
+        return
+    if width is None:
+        width = remembered.get("width")
+    if width is None:
+        raise ValueError("請先設定平包針寬度")
+    smooth = obj.get("smooth", False)
+    line = obj["points"]
+    dense = centerline.dense(line, smooth)[0]
+    length = sum(math.dist(a, b) for a, b in zip(dense, dense[1:]))
+    if length < SHORT:
+        raise ValueError(f"這條線只有 {length:.2f} mm，太短，至少要 {SHORT} mm 才能換成平包針")
+    obj["centerline"] = dict(points=line, width=width, left=0.5)
+    centerline.check(obj["centerline"])
+    try:
+        obj["points"] = centerline.rails(obj)
+    except ValueError as exc:
+        raise ValueError(str(exc).replace("請退回重點", "請先刪掉其中一點")) from None
+
+
 def execute(doc, op, **args):
     d = deepcopy(doc)
     a = d["objects"]
@@ -194,9 +258,13 @@ def execute(doc, op, **args):
         obj = a[i]
         previous = obj["kind"]
         target = args["kind"]
-        if previous not in CLOSED or target not in CLOSED:
-            raise ValueError("請選封閉物件")
-        if previous != target:
+        lines = (*LINES, "satin")
+        if previous in lines and target in lines:
+            if previous != target:
+                swap_line(obj, target, args.get("width"), args.get("params"))
+        elif previous not in CLOSED or target not in CLOSED:
+            raise ValueError("線只能換成平針、三次繡、鋸齒或平包針；面只能換成填針、輪廓、圓形或波紋")
+        elif previous != target:
             saved = obj.setdefault("saved_params", {})
             saved[previous] = obj["params"]
             initial = defaults(target)
@@ -254,6 +322,10 @@ def execute(doc, op, **args):
     elif op == "node":
         target = "hole" if args.get("hole") else "points"
         a[i][target][args["node"]] = args["point"]
+    elif op == "insert":
+        nodes.insert(a[i], args["pos"], args.get("hole", False))
+    elif op == "remove":
+        nodes.remove(a[i], args["node"], args.get("hole", False))
     elif op == "outline":
         a[i+1:i+1] = outline.build(a[i], args["kind"], args["step"], args["color"], args.get("hole", False))
     elif op == "delete":
@@ -454,11 +526,18 @@ def render(doc, folder, cli=None):
     colors = re.findall(
         r"#[0-9a-fA-F]{6}", (folder / "threads.txt").read_text(encoding="utf8")
     )
+    # 第幾次落針是長針的後半；預覽要接著上一針畫，不能斷開
+    raw = (folder / "design.dst").read_bytes()
+    long = long_stitches(raw)
+    joined = [n in long for n, kind, _, _ in records(raw) if kind == "stitch"]
     parts = []
-    index = 0
+    index = count = 0
     segment = None
     for x, y, cmd in dst.stitches:
         if cmd == pe.STITCH:
+            if segment is None and joined[count]:
+                segment = parts[-1][1]
+            count += 1
             if segment is None:
                 segment = []
                 parts.append((colors[index], segment))
