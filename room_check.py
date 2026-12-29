@@ -281,6 +281,7 @@ check("工程師、工程師二、工程師三與做 Studio 的 Codex 都是成�
 NEW = {f"claude:{n}": n for n in ("工程師三", "整理員", "體驗審查", "複驗")}
 snap = {c["key"]: c for c in room.snapshot(0)["claudes"]}
 check("四位新成員都在名單上，沒回報過就不寫成工作中", all(k in snap and snap[k]["state"] == "idle" and not snap[k].get("text") and not snap[k]["updated"] for k in NEW if k != E3))
+check("重啟時新加入的人，不會被說成讀過以前的訊息", 'm.id>(S.joined?.[k]||0)' in page_ and set(room.snapshot(0)["joined"]) == set(room.ROLES))
 check("四位都點得到名，只點到自己", all(send(B, f"@{n} 你好")["to"] == [k] for k, n in NEW.items()))
 check("三位工程師不會互相誤觸", [send(B, f"@{n} 你好")["to"] for n in ("工程師", "工程師二", "工程師三")] == [[E], [E2], [E3]] and set(send(B, "@工程師三 和 @工程師 看")["to"]) == {E, E3})
 check("四位都能發言，但不能派工，也不能改別人的目標", all(cli(k, "say", "我在")[0] == 0 and room.messages[-1]["from"] == k and hit(k, "/api/task", task)[0] == 400 and hit(k, "/api/goal/check", {"goal": gid, "done": [2]})[0] == 400 for k in NEW))

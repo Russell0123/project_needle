@@ -87,7 +87,7 @@ lock = threading.RLock()
 changed = threading.Event()
 slots = threading.Semaphore(3)
 messages, crew, tokens, usage, subs, priority = [], {}, {}, {}, [], []  # priority 由前到後就是第 1、2、3 順位
-claudes = {k: {"at": 0, "seen": 0, "full": 0, "acted": 0, "report": None} for k in ROLES}  # at 最後連線，acted 最後主動回報或發言，seen 收到第幾則，full 完整讀到第幾則
+claudes = {k: {"at": 0, "seen": 0, "full": 0, "since": 0, "acted": 0, "report": None} for k in ROLES}  # at 最後連線，acted 最後主動回報或發言，seen 收到第幾則，full 完整讀到第幾則，since 加入時已有幾則（之前的不算讀過）
 
 
 def now():
@@ -753,6 +753,7 @@ def snapshot(after, mine=None):
     rows = [{**g, "waits": waits(g) if g["state"] in ("待驗收", "等使用者") else []} for g in goals()]
     rooms = {k: {"name": v["name"], "members": v["members"], "doc": doc_read(k)["version"]} for k, v in ROOMS.items()}
     return {"rooms": rooms, "looks": LOOKS, "priority": ranked(), "messages": fresh, "last": last, "names": names(), "usage": usage, "board": BOARD.read_text("utf-8"), "goals": rows,
+            "joined": {k: c["since"] for k, c in claudes.items()},
             "seen": {**seen, **{k: c["seen"] for k, c in claudes.items()}}, "full": {**seen, **{k: c["full"] for k, c in claudes.items()}},
             "claude": time.time() - claudes[BOSS]["at"] < 40, "default": CONTACT, "subs": live_subs(),
             "claudes": [{**standing(k, rows), "key": k, "name": ROLES[k], "online": time.time() - c["at"] < 40, "quiet": int(time.time() - c["at"]) if c["at"] else None} for k, c in claudes.items()],
@@ -951,7 +952,8 @@ def serve():
     state = load_state()
     for key, c in claudes.items():
         start = state.get("claude", len(messages)) if key == BOSS else len(messages)
-        c.update({"seen": start, "full": start, **state.get("claudes", {}).get(key, {})})
+        old = state.get("claudes", {}).get(key)
+        c.update(old or {"seen": start, "full": start, "since": start})
     subs.extend(state.get("subs", []))
     priority.extend(state.get("priority", []))
     saved = state.get("crew") or {"gpt": {"name": "GPT"}}

@@ -394,7 +394,7 @@ function detail(p){
   const k=p.key,g=p.goal,seen=S.seen[k],full=S.full?.[k]??seen,left=S.last-seen,orders=[...all.values()].filter(m=>m.kind!=="progress"&&["user","claude"].includes(m.from)&&(m.to.includes(k)||m.to.includes("all"))),
     now=p.a&&(all.get(p.a.task)||orders.at(-1)),task=p.a&&orders.filter(m=>m.context).at(-1),c=task?.context||"",
     got=task?[/^目標 \d+（/m.test(c)&&"目標與檢查項",/^既定決策$/m.test(c)&&"既定決策",...[...c.matchAll(/^(\S[^\n]{0,30}) 現況（/gm)].map(m=>m[1]+" 現況"),...[...c.matchAll(/^引用 #(\d+)（/gm)].map(m=>`引用第 ${m[1]} 則`)].filter(Boolean):[];
-  const facts=[["讀到",seen===undefined?"還沒有紀錄":`第 ${seen} 則，${left>0?`還有 ${left} 則沒讀`:"沒有漏的"}${full<seen?"（只收給自己的）":""}`],
+  const facts=[["讀到",seen===undefined||S.joined?.[k]&&seen<=S.joined[k]?"還沒有紀錄":`第 ${seen} 則，${left>0?`還有 ${left} 則沒讀`:"沒有漏的"}${full<seen?"（只收給自己的）":""}`],
     ["派工附帶",p.claude?"目標與檢查項":task?`${esc(got.join("、")||"有附")} <button class="link" data-ctx="${task.id}">看內容</button>`:"還沒派過工"],
     ...(p.claude?[["資料夾與權限","由它自己的 Claude 視窗決定，這裡看不到"]]:[...(p.a.folder?[["工作資料夾",esc(p.a.folder)]]:[]),[p.a.busy?"這次可以":"上次可以",now?can[now.mode]||"只能讀，不能改檔":"還沒派過工"]])];
   const st={stale:`可能已停，${dur(p.upd||0)}沒有回報`,stuck:"卡住",review:`已交件，${waitText(p.waits)}`,wait:"在等你",work:p.time<60?"工作中，剛開始":`工作中，做了 ${dur(p.time)}`,stall:`${dur(p.quiet)}沒動靜`,idle:"待命",off:"離線，訊息會留著"}[p.state];
@@ -438,8 +438,10 @@ const seenObserver=new IntersectionObserver(entries=>{
   updateSeen(crewNow());
 },{root:$("#log")});
 function updateSeen(all_){
-  for(const head of visibleHeads){const m=all.get(Number(head.parentElement.id.slice(1)));const el=head.querySelector(".seen");if(m&&el&&m.from!=="system"){const r=all_.map(p=>p.key).filter(k=>{const to=m.to.includes(k)||m.to.includes("all");return k!==m.from&&(m.from==="user"||to)&&(to?S.seen:S.full||S.seen)[k]>=m.id});
+  const tall=pane.talk.scrollHeight;
+  for(const head of visibleHeads){const m=all.get(Number(head.parentElement.id.slice(1)));const el=head.querySelector(".seen");if(m&&el&&m.from!=="system"){const r=all_.map(p=>p.key).filter(k=>{const to=m.to.includes(k)||m.to.includes("all");return k!==m.from&&(m.from==="user"||to)&&(to?S.seen:S.full||S.seen)[k]>=m.id&&m.id>(S.joined?.[k]||0)});
     if(el.dataset.r===r.join()||(!r.length&&!el.dataset.r))continue;const html=r.length?`${r.map(k=>face(k,"",1)).join("")} 已讀`:"";if(el.dataset.r!==r.join()){el.dataset.r=r.join();el.innerHTML=html;el.title=r.map(name).join("、")+(r.length?" 已讀":"")}}}
+  if(pane.talk.scrollHeight!==tall)stick();
 }
 let timer=0;
 async function poll(){
@@ -455,9 +457,10 @@ const spot={board:0,people:0},spotOf=k=>k==="talk"?"talk/"+room:k,pane={talk:$("
 for(const k in pane)pane[k].addEventListener("scroll",()=>{if(pane[k].clientHeight)spot[spotOf(k)]=pane[k].scrollTop;if(k==="talk")fresh()},{passive:true});
 function go(tab){closeMenu();document.body.dataset.tab=tab;keep("tab",tab);$$("#tabs button").forEach(t=>{const on=t.dataset.go===tab;t.setAttribute("aria-selected",on);t.tabIndex=on?0:-1});if(S.board)draw();for(const k in pane)if(pane[k].clientHeight)pane[k].scrollTop=spot[spotOf(k)]??1e9;fresh()}
 function enterRoom(r){if(r===room)return;const at=spot[r?"talk/"+r:"talk/"]??1e9;quote(null);room=r;keep("room",r);box.value=keep("draft"+r);$$("#log .msg").forEach(sift);draw();pane.talk.scrollTop=at;spot[spotOf("talk")]=pane.talk.scrollTop;fresh()}
-// 上方變高把對話擠短時，原本停在最底的就繼續停在最底；有沒看的訊息就不動
+// 上方變高把對話擠短、字型或已讀讓內容變長時，原本停在最底的就繼續停在最底；有沒看的訊息就不動
 let bottom=true;pane.talk.addEventListener("scroll",()=>{if(pane.talk.clientHeight)bottom=atEnd()},{passive:true});
-new ResizeObserver(()=>{if(bottom&&pane.talk.clientHeight&&!unreadIn(room).length)pane.talk.scrollTop=1e9}).observe(pane.talk);
+function stick(){if(bottom&&pane.talk.clientHeight&&!unreadIn(room).length)pane.talk.scrollTop=1e9}
+new ResizeObserver(stick).observe(pane.talk);document.fonts?.ready.then(stick);
 $("#tabs").onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d)return;const l=$$("#tabs button").filter(b=>b.offsetParent),b=l[(l.indexOf(document.activeElement)+d+l.length)%l.length];go(b.dataset.go);b.focus()};
 $("#fresh").onclick=()=>{const id=unreadIn(room)[0],m=$(`#m${id}`);reveal(id);readHere();m?.scrollIntoView({block:"start"});fresh()};
 const say=$("#say"),box=$("textarea"),check=$("#edit input");let sticky=false;
