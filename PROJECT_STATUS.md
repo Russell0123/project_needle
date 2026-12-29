@@ -1,3 +1,7 @@
+# 2026-12-29 · 物件順序建議 DST 實測 · claude/route-order
+
+Windows 以 Ink/Stitch 3.3.0 量 11 份舊專案與 7 份自製圖形，改前改後各匯出一次。舊專案 8 份建議改，移動距離都縮短（最多 95.0→44.1 mm），跳針、剪線總數、換色不變；3 份維持原順序。自製圖形合併同色後換色減少，但同色中間要剪的線等量增加。沒有一份變差、上下翻轉或露底。起針點換位置時，自動起收點的填針與平包針會重排走法，不是逐針相同。關掉疊放限制的反例抓到翻轉。圓形、輪廓填法的估算偏樂觀（估 14.7，實測 37.6 mm）。重跑 `python -B -X utf8 route_order_check.py`、`python ../../control/quiet.py python -B -X utf8 route_order_dst.py`。介面未接，Linux、實繡未驗。
+
 # 2026-12-29 · #482 Wilcom 交接
 
 Windows 以 output 下獨立暫存目錄執行 wilcom_handoff_check.main() 通過。平包針與填針的每側補償列入 CSV 和 CHECK.md，零值不改舊包。三份舊包逐位元組相同，v3 兩洞禁止補償。漏寫補償、跳過驗證兩個反例均抓到。系統暫存目錄 WinError 5，外部重跑、Wilcom 欄位及實繡未驗。

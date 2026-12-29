@@ -148,4 +148,34 @@ for seed in (1, 5, 11, 12):
                for o in itertools.permutations(range(6)) if every.allowed(o))
     assert rank(plan["after"], plan["before"]) == best, f"隨機 {seed}：還有更好的順序"
 
+# 8 有洞：洞裡、洞外都有小件，移動不可多跨洞
+holed = design(
+    ("fill", RED, box(12, 12, 24, 24)), ("fill", BLUE, box(40, 20)), ("fill", BLUE, box(21, 21)),
+    ("fill", RED, box(3, 20)), ("fill", BLUE, box(40, 30)),
+)
+holed = execute(holed, "holes", index=0, holes=[box(17, 17, 14, 14)])
+plan = check("有洞", holed)
+assert plan["changed"] and plan["locked"] == []
+
+
+# 9 實測工具本身：蓋錯上下、露底都要認得出來（假針路，不產 DST）
+from route_order_dst import compare
+
+rows = {x: [p for y in range(lo, hi, 4) for p in ((lo, y), (hi, y))] for x, lo, hi in ((0, -100, 0), (1, -50, 50))}
+flat = [dict(kind="fill", points=box(15, 15, 10, 10)), dict(kind="fill", points=box(20, 20, 10, 10))]
+assert compare(rows, rows, flat)[1] == []
+turned = compare(rows, {1: rows[1], 0: rows[0]}, flat)[1]
+assert [f[:2] for f in turned] == [(1, 2)] and 20 < turned[0][2] < 30, turned
+half = compare(rows, {0: rows[0][:len(rows[0]) // 2], 1: rows[1]}, flat)[0]
+assert half[0]["bare"][0] < 1 and half[0]["bare"][1] > 30 and half[1]["bare"][1] < 1, half
+
+
+def frames():
+    """給 route_order_dst.py 真的匯出來量。"""
+    return [("分散小件", scattered), ("重疊疊色", stack), ("同色分兩群", groups), ("有洞", holed),
+            ("單件", design(("fill", RED, box(5, 5)))),
+            ("已經最好", design(*[("fill", RED, box(x, 20)) for x in (2, 11, 20, 29, 38)])),
+            ("使用者設過", pinned)]
+
+
 print("PASS route_order")
