@@ -195,6 +195,7 @@ def window_check():
 
     try:
         app.geometry("%dx%d" % app.minsize())
+        app.use("節點")
         app.update()
         assert app.buttons["加點"]["state"] == app.buttons["刪點"]["state"] == "disabled"
         two = execute(execute(BAR, "rungs", lines=[[[9, 10], [19, 10]], [[9, 30], [19, 30]]]),
@@ -235,7 +236,7 @@ def window_check():
                 assert app.doc == two and app.parts and "看針路時不能刪" in app.status["text"]
                 app.reset()
                 key()
-                assert app.doc == two and "請先點物件" in app.status["text"]
+                assert app.doc == two and "請先點那件物件" in app.status["text"]
                 click(app, 14, 20)
         click(app, 14, 30)
         key()

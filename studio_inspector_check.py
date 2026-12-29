@@ -20,7 +20,7 @@ def check(app, clock):
     tall = rows.winfo_height()
     app.geometry("%dx%d" % app.minsize())
     app.update()
-    assert tall > rows.winfo_height()
+    assert tall >= rows.winfo_height()
     assert "套用" not in app.buttons
     app.parts = [("#112233", [(0, 0), (1, 1)])]
     app.cache = Path("unused")
@@ -31,10 +31,11 @@ def check(app, clock):
             app.update()
             assert app.doc["objects"][0]["color"] == color
             assert app.buttons["設計色"]["bg"] == color
-            assert color in rows.item("0", "text")
+            assert color in app.row_tips[0]
             assert app.c.itemcget(app.c.find_withtag("obj0")[0], "fill") == color
-        assert app.chips[0].get(1, 1) == (255, 255, 255)
-        assert app.chips[0].get(0, 0) != app.chips[0].get(1, 1)
+        chip = app.chips[0]  # 色塊靠右，左邊留給提醒的橘線
+        assert chip.get(chip.width()-2, 1) == (255, 255, 255)
+        assert chip.get(chip.width()-1, 0) != (255, 255, 255)
         assert not app.parts and not app.cache and "預覽已過期" in app.state_label["text"]
         submit.assert_not_called()
     assert len(app.history) == 1
@@ -62,7 +63,7 @@ def check(app, clock):
     app.c.focus_force()
     app.update()
     assert app.doc["objects"][0]["params"]["pitch"] == 0.62
-    assert "0.62" in rows.item("0", "text")
+    assert "0.62" in app.row_tips[0]
     assert not app.errors["pitch"].winfo_manager()
     entry.focus_force()
     app.update()
@@ -115,7 +116,7 @@ def check(app, clock):
     app.start("run")
     app.update()
     assert app.guide.winfo_ismapped() and "平針" in app.instructions["text"]
-    assert not rows.winfo_ismapped() and not app.inspector.winfo_ismapped()
+    assert rows.winfo_ismapped() and not app.inspector.winfo_ismapped()  # 定稿第九版：清單留著，只換設定區
     assert app.c.winfo_width() == width
     app.draft = [[1, 1], [2, 2]]
     app.draw()

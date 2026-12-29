@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     def click(label):
         if label in ("打樣包", "工作單"):
-            app.exports.invoke(label)
+            app.buttons[label].invoke()
         else:
             app.buttons[label].invoke()
         app.update()
@@ -157,7 +157,7 @@ with tempfile.TemporaryDirectory() as tmp:
         app.pin_boxes["end"].current(b)
         if trim != app.doc["objects"][1].get("commands", {}).get("trim", False):
             app.trim_box.invoke()
-        click("套用命令")
+        click("套用")
 
     load("sample-badge.json")
     select(1)

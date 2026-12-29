@@ -3,11 +3,12 @@
 import centerline
 import machine
 import nodes
+import hole_ops
 import outline
 import shutil
 import json, math, os, re, tempfile
 from studio_geometry import (
-    holes, hole_fields, project_version,
+    holes, project_version,
     simple,
     check_rungs,
     spacing_mm,
@@ -312,16 +313,14 @@ def execute(doc, op, **args):
             centerline.reshape(a[i], args["enabled"])
         else:
             a[i]["smooth"] = args["enabled"]
-    elif op in ("hole", "holes"):
-        if op == "hole" and len(holes(a[i])) > 1:
-            raise ValueError("請指定要修改的洞，不能一次取代所有洞")
-        rings = args["holes"] if op == "holes" else ([args["points"]] if args["points"] else [])
-        a[i].pop("hole", None)
-        a[i].pop("holes", None)
-        a[i].update(hole_fields(deepcopy(rings)))
+    elif op in ("hole", "holes", "add_hole", "delete_hole"):
+        hole_ops.change(a[i], op, args)
     elif op == "node":
-        target = "hole" if args.get("hole") else "points"
-        a[i][target][args["node"]] = args["point"]
+        number = args.get("hole", False)
+        target = nodes.tracks(a[i], number)[0] if number else a[i]["points"]
+        if number and not 0 <= args["node"] < len(target):
+            raise ValueError("沒有這個孔洞節點")
+        target[args["node"]] = deepcopy(args["point"])
     elif op == "insert":
         nodes.insert(a[i], args["pos"], args.get("hole", False))
     elif op == "remove":

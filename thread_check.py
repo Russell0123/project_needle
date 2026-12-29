@@ -4,6 +4,7 @@ import csv, io, json, sys, subprocess, tempfile, time, zipfile, shutil
 from pathlib import Path
 from unittest.mock import patch
 from studio import Studio
+from studio import KINDS
 from studio_dst_check import decode
 from dst_audit import inspect_dst, records
 from thread_plan import assignments
@@ -24,7 +25,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     def click(label):
         if label in ("打樣包", "工作單"):
-            app.exports.invoke(label)
+            app.buttons[label].invoke()
         else:
             app.buttons[label].invoke()
         app.update()
@@ -51,7 +52,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not app.pending(), app.status["text"]
 
     def add(name, pts):
-        click("＋" + name)
+        app.start(next(k for k, v in KINDS.items() if v == name))
         for x, y in pts:
             for e in ("<Motion>", "<Button-1>", "<ButtonRelease-1>"):
                 px, py = app.screen(x, y)
