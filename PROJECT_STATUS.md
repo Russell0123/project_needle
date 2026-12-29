@@ -238,3 +238,11 @@ satin_point_check 的下拉選項由「第一側 03」「第二側 05」改為�
 | satin_center_check 通過，12 處改壞都失敗 | quiet.py 下另 30 支檢查通過（含 windows_cli_check）。37 份既有專案的存檔、SVG、DST、audit.json、threads.csv 與 e130da5 逐位元組相同；threads.txt 舊版連跑兩次本來就會不同，不列入 | 未驗 | 未驗 |
 
 studio_geometry.simple 改成只比對範圍重疊的邊，4 萬個隨機圖形結果與原本一致。打樣包說明與 Wilcom 交接檔名稱已統一（另一個提交），只有 README.txt、objects.csv、CHECK.md 的文字變。
+
+### 方向線操作與針的提醒（c90c391 → codex/satin-ux-2）
+
+右欄改同一件時不再跳回頂端；點線就能選中和刪除；取代與清空的按鈕寫清楚；平包針超過 10 mm 也提醒；點提醒會在預覽圈出那一針；「定位與移動」改叫「起收針與移動」。用法見 [RUNGS.md](RUNGS.md)。
+
+| 合成 | Windows | Linux | 實繡 |
+| --- | --- | --- | --- |
+| rung_ux_check 通過，15 處改壞都失敗。實測拉斜後最長 12.0 與 16.6 mm 會提醒，9.5 與剛好 10 mm 不提醒 | quiet.py 下另 31 支檢查通過（含 windows_cli_check）。37 份既有專案的存檔、SVG、DST、audit.json、threads.csv 與 c90c391 逐位元組相同 | 未驗 | 未驗 |

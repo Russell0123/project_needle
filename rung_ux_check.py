@@ -82,6 +82,12 @@ def pick_check(app):
         assert app.rung is None and app.status["text"].startswith("已刪第 2 條")
         app.undo()
         assert lines(app) == three
+    click(app, 14, 12)
+    app.buttons["刪除此條"].invoke()
+    click(app, 14, 32)
+    assert app.rung == 1
+    app.undo()
+    assert lines(app) == three and app.rung is None, "復原後編號重排，不能改成選到別條"
     app.rung_number.set("3")  # 改編號，畫布跟著變色
     assert app.rung == 2 and orange(2)
     app.rung_number.set("")
@@ -165,6 +171,8 @@ def long_check():
     with tempfile.TemporaryDirectory() as tmp:
         def found(name, doc):
             folder = Path(tmp) / name
+            for obj in doc["objects"]:
+                obj["color"] = "#223344"  # 同色相連，兩件之間的移動不能算成一針
             _, center = render_preview(doc, folder)
             assert "最長一針" not in (folder / "audit.json").read_text(encoding="utf8")
             return short_stitch.find(doc, folder, center).get("long", []), center
@@ -217,6 +225,8 @@ def spot_check(app):
     app.update()
     assert app.parts and app.index == 0 and app.c.find_withtag("spot") and app.c.find_withtag("stitches")
     assert app.status["text"].startswith("第 1 件最長一針 12 mm，請設長針分割 7，或把方向線拉平，位置 X 1"), app.status["text"]
+    assert len(app.c.find_withtag("spot")) == 2, "長針只圈最長那一針"
+    assert len(app.c.find_withtag("spot-line")) == app.shorts["long"][0]["count"] > 9
     app.magnify(6)
     app.dx, app.dy = 9000, 9000  # 放大後那一針在畫面外，也要找得到
     app.warning.invoke()

@@ -639,8 +639,10 @@ class Studio(Workspace, tk.Tk):
         ox, oy = self.stitch_center
         for n, ends in reversed(list(enumerate(self.spots))):
             (x, y), (u, v) = [self.screen(ox + a/10, oy + b/10) for a, b in ends]
-            self.c.create_line(x, y, u, v, fill="#e8590c", width=3, tags="spot-line")
-            r = 14 if n == 0 else 8  # 大圈是最短（最長）那一針
+            self.c.create_line(x, y, u, v, fill="#e8590c", width=1 if n else 3, tags="spot-line")
+            if n and abs(x-u) + abs(y-v) > 16:
+                continue  # 夠長的針塗色就看得到，圈太多會糊成一團
+            r = 8 if n else 14  # 大圈是最短（最長）那一針
             x, y = (x+u)/2, (y+v)/2
             for ink, width in (("white", 6), ("#e8590c", 3)):
                 self.c.create_oval(x-r, y-r, x+r, y+r, outline=ink, width=width, tags="spot")
