@@ -40,7 +40,7 @@ def check(app):
                     assert b["bg"] == b.master["bg"], (label, b["bg"])
             low, high = sorted(luminance(b.winfo_rgb(b[k])) for k in (fg, "bg"))
             assert (high + .05)/(low + .05) >= 4.5, (name, label)
-        expected_primary = ["匯出 DST"] if buttons["匯出 DST"]["state"] == "normal" else []
+        expected_primary = ["匯出 DST"] if buttons["匯出 DST"]["state"] == "normal" and not app.mode else []
         if buttons["完成"]["state"] == "normal":
             assert not expected_primary
             expected_primary = ["完成"]
@@ -70,10 +70,10 @@ def check(app):
     assert app.bind("<Alt-x>") and buttons["匯出 ▾"].bind("<Down>")
     assert [app.exports.entrycget(i, "label") for i in range(2)] == ["打樣包", "工作單"]
     buttons["＋平針"].invoke()
-    state("drawing", ["取消"], export + playback + ["完成", "刪除"])
+    state("drawing", ["取消"] + export, playback + ["完成", "刪除"])
     app.draft = [[2, 2], [3, 3]]
     app.draw()
-    state("drawing ready", ["完成", "取消"], export)
+    state("drawing ready", ["完成", "取消"] + export, playback)
     buttons["取消"].invoke()
     app.busy = True
     app.update_state()
