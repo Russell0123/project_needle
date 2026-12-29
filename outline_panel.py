@@ -3,6 +3,7 @@
 import tkinter as tk
 from tkinter import colorchooser
 
+import feedback
 import outline
 from machine_panel import place
 from studio_core import execute
@@ -54,6 +55,7 @@ def panel(app):
             hint.pack_forget()
         swatch.config(text=ink, bg=ink, fg="black" if 299*r + 587*g + 114*b > 140000 else "white",
                       state="disabled" if same.get() else "normal", disabledforeground="#888")
+        feedback.sync(swatch)
 
     def choose():
         picked = colorchooser.askcolor(color.get(), parent=w)[1]

@@ -9,6 +9,7 @@ from tkinter import filedialog, messagebox, colorchooser
 from PIL import Image, ImageOps
 from sample_pack import package
 import centerline
+import feedback
 import nodes
 import production
 from machine_panel import paint_marks
@@ -57,6 +58,7 @@ class Studio(Workspace, tk.Tk):
         super().__init__()
         family = "Microsoft JhengHei" if os.name == "nt" else "Noto Sans CJK TC"
         self.option_add("*Font", (family, 10))
+        feedback.install(self)
         self.configure(bg=BG)
         self.temp = tempfile.TemporaryDirectory()
         self.pool = ThreadPoolExecutor(1)
@@ -150,8 +152,6 @@ class Studio(Workspace, tk.Tk):
             relief="flat",
             bd=0,
             highlightthickness=0,
-            activebackground="#34566b",
-            activeforeground="white",
             cursor="hand2",
         )
         if parent is getattr(self, "rail", None):

@@ -115,6 +115,8 @@ def run():
         rf.PORT=port
         ed=rf.Editor(a,rf.capture(a),'未選物件')
         assert len(received)==1 and len(ed.pending)==1
+        import gc
+        gc.collect()  # Tk 物件要在主執行緒回收，不能留給伺服器執行緒
         ed.retry.invoke()
         assert not ed.pending and received[1]['note']=='離線重送'
         ed.destroy()

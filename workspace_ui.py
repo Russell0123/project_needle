@@ -6,6 +6,7 @@ from satin_input import SatinInput
 from tkinter import ttk
 from PIL import ImageTk
 
+import feedback
 import outline
 import production
 
@@ -242,7 +243,6 @@ class Workspace:
         self.welcome = tk.Frame(self.c, bg="white", padx=6, pady=6)
         for title, action in [("開啟檔案", self.open), ("匯入 SVG", self.import_svg)]:
             button = tk.Button(self.welcome, text=title, command=action, bg=RAIL, fg="white",
-                      activebackground=DARK, activeforeground="white",
                       padx=12, pady=8)
             button.pack(side="left", padx=3)
             self.hint(button, title)
@@ -266,6 +266,7 @@ class Workspace:
             fg=DARK if selected or base == "#dce8ec" else "white",
             relief="solid" if selected else "flat", bd=1,
         )
+        feedback.sync(b)
 
     def row_hint(self, event):
         item = self.rows.identify_row(event.y)
@@ -355,6 +356,7 @@ class Workspace:
         if self.mode == "satin":
             enough = not self.satin_input.error
         self.guide_finish.config(state="normal" if drawing and enough else "disabled")
+        feedback.sync(self.guide_finish)
         states = {
             "重做": bool(self.future) and not self.busy,
             "復原": count and not self.busy, "完成": drawing and enough, "取消": drawing,
@@ -381,6 +383,7 @@ class Workspace:
                      bg=b.base_bg if enabled else (muted if light else b.master["bg"]),
                      disabledforeground="#485562" if light else "#a4b5c3",
                      cursor="hand2" if enabled else "arrow")
+            feedback.sync(b)
         for label in ("完成", "取消"):
             b = self.buttons[label]
             if self.mode and not b.winfo_manager():
