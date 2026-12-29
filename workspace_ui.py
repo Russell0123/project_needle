@@ -6,6 +6,7 @@ from satin_input import SatinInput
 from tkinter import ttk
 from PIL import ImageTk
 
+import outline
 import production
 
 DARK = "#202932"
@@ -24,6 +25,7 @@ HINTS = {
     "＋": "放大畫布", "－": "縮小畫布", "匯入 SVG": "附加向量物件",
     "選取": "點選物件或拖曳節點", "平移": "拖曳移動畫布，也可按住滑鼠中鍵",
     "上移": "提前繡製選取物件", "下移": "延後繡製選取物件",
+    "產生外框": "沿選取的平包針或填針邊緣描一圈線",
     "單步": "前進一針", "回起點": "回到第一針前", "曲線／折線": "切換輪廓平滑方式",
     "針路檢查": "查看各色段與超長針步", "起收針與移動": "設定從哪裡起針、收針，兩件之間怎麼移動",
     "刪除此條": "刪除選中的方向線  Delete", "移除全部": "刪掉這一件的所有方向線",
@@ -209,6 +211,9 @@ class Workspace:
         self.button(rail, "曲線／折線", self.smooth, DARK)
         self.button(rail, "畫孔洞", self.hole, DARK)
         self.button(rail, "移除孔洞", lambda: self.hole(True), DARK)
+        from outline_panel import panel as outline_panel
+
+        self.button(rail, "產生外框", lambda: outline_panel(self), DARK)
         extras = tk.Frame(self, bg=RAIL, pady=4)
         extras.pack(side="bottom", fill="x")
         from machine_panel import panel
@@ -343,6 +348,7 @@ class Workspace:
             "上移": selected and self.index > 0, "下移": selected and self.index+1 < len(objects),
             "刪除": selected, "曲線／折線": selected and obj["kind"] != "manual",
             "畫孔洞": obj.get("kind") in ("fill", "contour", "circular"),
+            "產生外框": obj.get("kind") in outline.SOURCES,
             "移除孔洞": bool(obj.get("hole")), "起收針與移動": selected,
             "儲存預設": selected, "套用預設": selected,
             "重算預覽": ready, "匯出 DST": ready, "匯出 ▾": ready,

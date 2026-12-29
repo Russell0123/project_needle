@@ -246,3 +246,20 @@ studio_geometry.simple 改成只比對範圍重疊的邊，4 萬個隨機圖形�
 | 合成 | Windows | Linux | 實繡 |
 | --- | --- | --- | --- |
 | rung_ux_check 通過，15 處改壞都失敗。實測拉斜後最長 12.0 與 16.6 mm 會提醒，9.5 與剛好 10 mm 不提醒 | quiet.py 下另 31 支檢查通過（含 windows_cli_check）。37 份既有專案的存檔、SVG、DST、audit.json、threads.csv 與 c90c391 逐位元組相同 | 未驗 | 未驗 |
+
+### 產生貼邊外框（fa5bf9a → codex/outline）
+
+選一件就能描出外框，用法見 [STUDIO.md](STUDIO.md)。另修：刪掉方向線後連按 Delete 不會刪掉整件。
+
+真的匯出後回讀 DST，針長 1.7 mm，平針與三次繡結果相同：
+
+| 圖形 | 沿邊落針離輪廓最遠 | 頭尾差 | 線離轉角尖最遠 |
+| --- | --- | --- | --- |
+| 葉子 | 0.06 mm（葉尖收尾固定針 0.20） | 0.00 | 0.06 |
+| S 形帶 | 0.06 mm（固定針 0.08） | 0.00 | 0.13 |
+| 整圈 o（兩圈） | 0.07 mm | 0.00 | 0.09 |
+| 含孔填針（兩圈） | 0.06 mm | 0.00 | 0.24 |
+
+| 合成 | Windows | Linux | 實繡 |
+| --- | --- | --- | --- |
+| outline_check 通過，12 處改壞都失敗 | quiet.py 下另 32 支檢查通過（含 windows_cli_check）。37 份既有專案的存檔、SVG、DST、audit.json、threads.csv 與 fa5bf9a 逐位元組相同 | 未驗 | 未驗 |

@@ -2,6 +2,7 @@
 
 import centerline
 import machine
+import outline
 import shutil
 import json, os, re, tempfile
 from studio_geometry import (
@@ -245,6 +246,8 @@ def execute(doc, op, **args):
     elif op == "node":
         target = "hole" if args.get("hole") else "points"
         a[i][target][args["node"]] = args["point"]
+    elif op == "outline":
+        a[i+1:i+1] = outline.build(a[i], args["kind"], args["step"], args["color"], args.get("hole", False))
     elif op == "delete":
         a.pop(i)
     elif op == "order":
