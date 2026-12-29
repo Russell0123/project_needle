@@ -3,6 +3,7 @@
 從 repo 根目錄用 quiet.py 執行。
 """
 
+import theme
 import os
 import sys
 import tempfile
@@ -75,6 +76,8 @@ def check(app):
     count += sweep("填針", app)
 
     # 滑鼠停著時狀態更新：反應要留著；變灰立刻灰；恢復後立刻回到滑過
+    app.use("節點")
+    app.update()
     b = app.buttons["曲線／折線"]
     b.event_generate("<Enter>")
     lit = paint(b)
@@ -84,7 +87,7 @@ def check(app):
     assert b["state"] == "active" and paint(b) == lit
     app.busy = True
     app.update_state()
-    assert b["state"] == "disabled" and b["bg"] == b.master["bg"]
+    assert b["state"] == "disabled" and b["bg"] == b.rest
     app.busy = False
     app.update_state()
     assert b["state"] == "active" and paint(b) == lit
@@ -95,14 +98,14 @@ def check(app):
     tool.event_generate("<ButtonPress-1>")
     tool.event_generate("<ButtonRelease-1>", state=0x100)
     app.update()
-    assert app.panning and tool["bg"] == "#c5e8f6" and paint(tool)[0] == "#b1d1de", ("使用中又滑過", paint(tool))
+    assert app.panning and tool["bg"] == theme.SIDE and paint(tool)[0] == theme.TINT, ("使用中又滑過", paint(tool))
     tool.event_generate("<Leave>")
-    app.tool(False)
+    app.use("選取")
     tool.event_generate("<Enter>")
-    app.tool(True)  # 停在上面時由別處切換，也要跟著換
-    assert paint(tool)[0] == "#b1d1de"
+    app.use("平移")  # 停在上面時由別處切換，也要跟著換
+    assert paint(tool)[0] == theme.TINT
     tool.event_generate("<Leave>")
-    app.tool(False)
+    app.use("選取")
     app.start("run")
     count += sweep("畫圖", app)
     app.reset()

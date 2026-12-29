@@ -167,7 +167,7 @@ def window_check(root):
         assert panel.band.winfo_ismapped()
         for n, p in enumerate(BEND, 1):
             click(p)
-            assert panel.message["text"] == "" and f"已點 {n} 點" in app.info["text"]
+            assert panel.message["text"] == "" and f"已點 {n} 點" in app.step_label["text"]
             assert bool(app.c.find_withtag("satin-band")) == (n > 1), "邊畫邊看到色帶"
             assert (app.guide_finish["state"] == "normal") == (n > 1)
         app.undo()
@@ -214,6 +214,7 @@ def window_check(root):
         kept = app.doc
         assert "band" in app.vars and app.status["text"] == "已開啟"
         node = app.doc["objects"][0]["points"][10]
+        app.use("節點")
         drag(node, 1)
         assert app.doc == kept, "只點一下節點不能算移動"
         drag(node, 8)

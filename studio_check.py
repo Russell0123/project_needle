@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert app.photo
     demo = json.loads(Path("studio_demo.json").read_text())
     for i, o in enumerate(demo["objects"]):
-        click("＋" + KINDS[o["kind"]])
+        app.start(o["kind"])
         if o["kind"] == "satin":
             app.satin_input.order.set("rails")
             app.draw()
@@ -54,6 +54,7 @@ with tempfile.TemporaryDirectory() as tmp:
             event("<Button-1>", point)
             event("<ButtonRelease-1>", point)
         click("完成")
+        app.use("節點")
         assert app.doc["objects"][i] == o, (app.status["text"], app.doc)
         if i < 2:
             a = o["points"][0]

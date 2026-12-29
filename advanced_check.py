@@ -4,6 +4,7 @@ import json, sys, subprocess, tempfile, time, shutil
 from pathlib import Path
 from unittest.mock import patch
 from studio import Studio
+from studio import KINDS
 from studio_dst_check import decode
 
 
@@ -41,7 +42,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not app.pending(), app.status["text"]
 
     def add(name, pts):
-        click("＋" + name)
+        app.start(next(k for k, v in KINDS.items() if v == name))
         for x, y in pts:
             for e in ("<Motion>", "<Button-1>", "<ButtonRelease-1>"):
                 px, py = app.screen(x, y)
@@ -151,6 +152,7 @@ with tempfile.TemporaryDirectory() as tmp:
         click(label)
         assert app.doc["objects"][0]["params"] == settings[k]
     old = app.doc
+    app.use("節點")
     for ev, x in [
         ("<Motion>", 130),
         ("<Button-1>", 130),

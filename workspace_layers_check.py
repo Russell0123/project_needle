@@ -18,8 +18,8 @@ class Harness(Workspace):
     def ready(self):
         return self.allowed
 
-    def switch(self, verb="切換"):
-        return self.allowed
+    def switch(self):
+        return self.ready()
 
     def refresh(self):
         self.refresh_count += 1

@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     def click(label):
         if label in ("打樣包", "工作單"):
-            app.exports.invoke(label)
+            app.buttons[label].invoke()
         else:
             app.buttons[label].invoke()
         app.update()

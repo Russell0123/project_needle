@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as tmp:
     app.ref_toggle.invoke()
     assert not app.c.find_withtag("reference")
     app.ref_toggle.invoke()
-    click("＋填針")
+    click("鋼筆")
     pts = [[10, 10], [32, 10], [32, 32], [10, 32]]
     for i, p in enumerate(pts):
         if i == 1:
@@ -81,7 +81,7 @@ with tempfile.TemporaryDirectory() as tmp:
             )
             click("平移")
             drag((300, 300), (332, 320))
-            click("選取")
+            click("鋼筆")
             assert app.draft == pts[:1]
             box = app.c.bbox("reference")
             assert all(
@@ -90,7 +90,14 @@ with tempfile.TemporaryDirectory() as tmp:
             )
         event("<Button-1>", *app.screen(*p))
         event("<ButtonRelease-1>", *app.screen(*p))
-    click("完成")
+    p = tuple(map(round, app.screen(*pts[0])))
+    app.c.event_generate("<Motion>", x=p[0], y=p[1])
+    assert app.c.find_withtag("close")
+    event("<Button-1>", *p)  # 點回第一點就是色塊
+    click("節點")
+    event("<Button-1>", *app.screen(45, 45))  # 不和上一下連成點兩下
+    app.rows.selection_set("0")
+    app.update()
     assert app.doc["objects"][0]["points"] == pts
     drag(app.screen(10, 10), app.screen(12, 11))
     assert app.doc["objects"][0]["points"][0] == [12, 11]
@@ -131,7 +138,7 @@ with tempfile.TemporaryDirectory() as tmp:
     click("＋")
     click("平移")
     drag((200, 220), (255, 245))
-    click("選取")
+    click("節點")
     drag(app.screen(8, 26), app.screen(6, 26))
     expected = json.loads(Path("example/svg/after/project.json").read_text())
     assert app.doc == expected, app.doc

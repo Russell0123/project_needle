@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     def click(label):
         if label in ("打樣包", "工作單"):
-            app.exports.invoke(label)
+            app.buttons[label].invoke()
         else:
             app.buttons[label].invoke()
         app.update()
@@ -103,7 +103,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert app.doc["objects"][0]["points"][:3] == [[23, 5], [23, 26], [8, 26]]
     assert app.doc["objects"][0]["points"][6] == [16.75, 17.25]
     assert app.doc["objects"][1]["points"][8] == [23, 35]
-    assert "船身" in app.rows.item("1", "text")
+    assert "船身" in app.rows.item(app.rows.parent("1"), "text")
     snap("sail-edit")
     attach("sail.svg")
     assert len(app.doc["objects"]) == 4
@@ -119,6 +119,7 @@ with tempfile.TemporaryDirectory() as tmp:
     select(0)
     before, _ = check("before")
     click("重算預覽")
+    app.use("節點")
     for event, x in [
         ("<Motion>", 110),
         ("<Button-1>", 110),

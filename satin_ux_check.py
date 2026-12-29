@@ -47,7 +47,7 @@ def check(app):
     begin("rails")
     for n, p in enumerate(left + right, 1):
         click(p)
-        assert message() == "" and f"已點 {n} 點" in app.info["text"], (n, message())
+        assert message() == "" and f"已點 {n} 點" in app.step_label["text"], (n, message())
         assert not app.c.find_withtag("satin-band") and not app.c.find_withtag("satin-pair")
         assert len(app.c.find_withtag("satin-number")) == n
         assert can_finish() == (n >= 4)
@@ -84,7 +84,7 @@ def check(app):
     # 3 葉尖
     begin("pairs", [[20, 10], [20, 10]])
     assert message() == "第 1 對太窄（0.00 mm）。尖端左右請隔開至少 0.4 mm，Ctrl+Z 退一點。"
-    assert "請先退回" in app.info["text"] and "第 2 對" not in panel.next_step
+    assert "請先退回" in app.step_label["text"] and "第 2 對" not in panel.next_step
     assert app.draft == [[20, 10], [20, 10]], "不能自動撐開使用者的點"
     app.undo()
     click([20.4, 10])
@@ -118,7 +118,7 @@ def check(app):
     app.vars["split_mm"].set("0.2")
     assert not app.apply() and app.errors["split_mm"]["text"] == label + " 請填 0 或 0.5–10"
     app.refresh()
-    assert "長針分割 mm 7" in app.rows.item("0", "text")
+    assert "長針分割 mm 7" in app.row_tips[0]
     print("通過  6 名稱統一成長針分割；復原與重做帶著勾選")
 
     # 5 左右名稱與標亮；4 同一視窗改前一件的結束
@@ -159,7 +159,7 @@ def check(app):
     for a, b in centers:
         assert not (w.winfo_rootx() <= a+x <= w.winfo_rootx()+w.winfo_width()
                     and w.winfo_rooty() <= b+y <= w.winfo_rooty()+w.winfo_height()), "視窗蓋住標記"
-    app.buttons["套用命令"].invoke()
+    app.buttons["套用"].invoke()
     app.update()
     assert app.doc["objects"][0]["commands"] == {"start": 0, "trim": True, "end": 4}, app.doc["objects"][0]
     assert app.doc["objects"][1]["commands"] == {"start": 2, "end": 9}
@@ -170,11 +170,11 @@ def check(app):
     app.buttons["起收針與移動"].invoke()
     assert app.pin_boxes["previous"].get().startswith("右 2")
     app.pin_boxes["previous"].current(0)
-    app.buttons["套用命令"].invoke()
+    app.buttons["套用"].invoke()
     assert app.doc["objects"][0]["commands"] == {"start": 0, "trim": True}
     same = app.doc
     app.buttons["起收針與移動"].invoke()
-    app.buttons["套用命令"].invoke()
+    app.buttons["套用"].invoke()
     assert app.doc == same
     for objects, index in ((design(satin(i), satin(l)), 0), (design(run((5, 5), (9, 9)), satin(l)), 1)):
         app.update_doc(objects, index)
