@@ -13,7 +13,7 @@
 ## UI 集中期（使用者 #536，12-29 14:30 起；不要再問使用者）
 - 規則：14:30 起其他循環全停，由總控分配；工程師改、體驗審查看圖覆驗，來回到過為止；額度重置後兩邊自動接續。排程：14:31、17:04、17:41（都在總控視窗，不可關）。
 - 13:32：聯絡窗口轉使用者的話「榨乾額度 先不用管停工線」（#545，只限這次 17:00 前）。已提早開工：工程師＝批次 1；工程師三＝線的針法互換底層（claude/line-swap，work/line-swap）；工程師二＝群組補完；督導＝驗整合版 7f5010d。額度用完會中斷，17:04 排程接續，先看各分支最後提交。
-- 依據：總控筆記 ux/draw-tools-spec.md（v7 起，先還原 Inkscape 的操作與層級，配色字型不改）、layout-rules.md、user-complaints.md。甲、乙兩案作廢。
+- 依據：總控筆記 ux/draw-tools-spec.md v9（可動工；先還原 Inkscape 的操作與層級，視覺風格也照 ux/mockup-v8 改）、layout-rules.md、user-complaints.md。甲、乙兩案作廢。
 - 分支 claude/ui-restore（work/studio-satin），工程師獨占 studio.py、workspace_ui.py、satin_input.py、machine_panel.py。
 - 批次：1 所有按鈕滑過／按住有反應＋2A（變灰、說明、詢問）；2 選單列、第 2 列、左側四工具、選項列、完成取消；3 鋼筆畫法與線的針法互換；4 多個洞的按鈕；5 U1–U10 剩下的。每批各自提交、跑檢查、體驗審查覆驗，舊檔 DST 必須不變。
 - 圖示一律自己畫，不複製 Inkscape 圖檔（授權未查清）。電腦上已出現 desktop-ui-mastery、human-interface-guidelines、human-interface-guidelines-1992 三個 skill（不是總控裝的），體驗審查與工程師可用。
