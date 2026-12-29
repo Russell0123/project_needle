@@ -17,7 +17,7 @@
 
 [第一件布章與打樣包](SAMPLE.md) ｜ 請使用 sample-badge.json。舊版 badge.json 僅作孔角回歸測試。
 
-本批先打通手動描圖到 DST。[功能對照表](COVERAGE.md) ｜ [舊分類 JSON](coverage.json) ｜ [布章驗證](reports/badge.log) ｜ [前版實測](reports/studio.log)
+本批先打通手動描圖到 DST。[功能對照表](COVERAGE.md) ｜ [對照表來源 JSON](coverage.json) ｜ [布章驗證](reports/badge.log) ｜ [前版實測](reports/studio.log)
 
 ## 啟動
 
