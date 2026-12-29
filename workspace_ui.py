@@ -399,7 +399,7 @@ class Workspace:
         b = tk.Button(edge, text=text or label, command=fn, relief="flat", bd=0, cursor="hand2",
                       highlightthickness=0, font=theme.font(f), padx=round(10 * f), pady=0)
         b.pack(fill="both", expand=True)
-        b.look, b.on, b.rest = look, False, parent["bg"]
+        b.look, b.on, b.rest = look, bg == theme.GREEN, parent["bg"]  # 視窗裡指定綠色的，一直是綠的
         if look == "tool":
             b.config(image=self.icons[label, "normal"], compound="top", padx=0,
                      width=round(66 * f), height=round(62 * f))
