@@ -256,6 +256,14 @@ check("不是 PNG、壞圖、缺說明、亂寫編號都被拒絕", all(mark_(ke
 check("不是 JSON 或別的主機名稱被拒絕", hit("user", "/api/annotation", note, kind="text/plain")[0] == 415 and hit("user", "/api/annotation", note, host="evil.example")[0] == 403)
 check("像素太多被拒絕", mark_(key="d" * 32, png=png(size=(6000, 4001)))[0] == 400)
 check("被拒絕的都沒有留下檔案或訊息", len(list((DATA / "images").iterdir())) == 1 and len(room.messages) == last + 1)
+where = str(DATA / "images" / m["image"])
+seen_by = lambda who: cli(who, "read", "--after", str(m["id"] - 1))[1]
+check("總控與各 Claude 用 read 看得到圖檔路徑", all(where in seen_by(w) for w in ("", W, D, E2)) and Path(where).is_file())
+check("訪客看不到圖檔路徑", "標註圖" not in seen_by("guest") and note["selection"] in seen_by("guest"))
+os.environ["ROOM_TOKEN"] = "x"
+check("Codex 看不到圖檔路徑", "標註圖" not in room.show(m, room.names()))
+os.environ.pop("ROOM_TOKEN")
+check("即時收訊息也會印路徑，沒有圖的不印", where in room.show(m, room.names(), 500) and "標註圖" not in room.show(room.messages[0], room.names(), 500))
 check("標註圖不進 Git", "room/images/" in (room.HERE / ".gitignore").read_text("utf-8").split())
 
 print("\nsubagent")

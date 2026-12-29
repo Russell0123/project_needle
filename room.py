@@ -915,7 +915,14 @@ def show(m, table, width=None):
     to = "、".join(table.get(k, k) for k in m["to"]) or "全體"
     head = f"#{m['id']} {m['at'][5:16]} {table.get(m['from'], m['from'])} → {to}" + (f"【任務】{m['title']}" if m.get("title") else "")
     body = m["text"] if width is None else m["text"].replace("\n", " ")[:width]
-    return f"{head}\n{body}" if width is None else f"{head}：{body}"
+    return (f"{head}\n{body}" if width is None else f"{head}：{body}") + picture_path(m)
+
+
+def picture_path(m):
+    """標註圖在這台電腦的位置。只給各 Claude 看；訪客與 Codex 不印。"""
+    if not re.fullmatch(r"[a-f0-9]{32}\.png", str(m.get("image"))) or os.environ.get("ROOM_TOKEN") or whoami() not in ROLES:
+        return ""
+    return f"\n標註圖：{DATA / 'images' / m['image']}"
 
 
 def read(after=0, limit=20):
