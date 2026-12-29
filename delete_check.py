@@ -157,14 +157,42 @@ def after(app):
             go(app)
             key(app, "<Delete>")
             assert len(app.doc["objects"]) == 2 and "要刪整件" in app.status["text"], (pick, name, app.status["text"])
-    # 停在選取工具，看得出選的是整件，就照刪，並說刪了哪一件
-    setup(app, "點")
-    app.use("選取")
+    # 停在選取工具、點空白、連按很多次，都還是擋著；重新點物件或清單才放行，並說刪了哪一件
+    def click(app):
+        tap(app, [16, 16])
+
+    def row(app):
+        x, y, w, h = app.rows.bbox("0")
+        app.rows.event_generate("<ButtonPress-1>", x=x + w // 2, y=y + h // 2)
+        app.rows.event_generate("<ButtonRelease-1>", x=x + w // 2, y=y + h // 2)
+        app.update()
+
+    for again in (click, row):
+        for tool in ("選取", "節點"):
+            setup(app, "點")
+            app.use("選取")
+            app.use(tool)
+            for n in range(3):
+                key(app, "<Delete>")
+            tap(app, [48.5, 1])
+            key(app, "<Delete>")
+            assert state(app) == FULL and "請先點那件物件" in app.status["text"], (tool, app.status["text"])
+            again(app)
+            key(app, "<Delete>")
+            assert len(app.doc["objects"]) == 1 and app.status["text"] == "已刪物件 1，Ctrl+Z 可回來。", (
+                again.__name__, tool, app.status["text"])
+    # 刪了洞上一點後，改點那個洞，Delete 就刪洞
+    setup(app, "洞上的點")
+    key(app, "<Delete>")
+    tap(app, [23, 23])
+    key(app, "<Delete>")
+    assert state(app) == HOLE, state(app)
+    setup(app, "整件")
     key(app, "<Delete>")
     assert len(app.doc["objects"]) == 1 and app.status["text"] == "已刪物件 1，Ctrl+Z 可回來。", app.status["text"]
     # 只有一個洞，用按鈕刪掉後再按 Delete
     start(app, SPOTS[:1])
-    tap(app, [48.5, 1])  # 點空白，之前的保護就解除
+    app.select_layer_object(0)
     app.press_button("移除孔洞")
     assert not holes(app.doc["objects"][0])
     key(app, "<Delete>")

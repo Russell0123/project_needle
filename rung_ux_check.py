@@ -83,7 +83,7 @@ def pick_check(app):
         key()  # 連按或按住 Delete，都不能把整件一起刪掉
         key()
         assert app.index == 0 and len(app.doc["objects"]) == 2 and len(lines(app)) == 2, way
-        assert "先點物件或空白處" in app.status["text"]
+        assert "要刪整件，請先點那件物件" in app.status["text"]
         app.undo()
         assert lines(app) == three
     click(app, 14, 12)
@@ -114,9 +114,12 @@ def pick_check(app):
     click(app, 5, 48)
     assert app.rung is None
     key()
+    assert len(app.doc["objects"]) == 2, "點空白不算重新選物件"
+    click(app, 14, 17)
+    key()
     assert len(app.doc["objects"]) == 1 and not lines(app)
-    # 刪線後，點物件、空白處或清單，Delete 才刪整件
-    for where in ((14, 17), (5, 48), "清單", "換一件"):
+    # 刪線後，點物件或清單，Delete 才刪整件
+    for where in ((14, 17), "清單", "換一件"):
         app.update_doc(design(lines=[rung(22), rung(32)]), 0)
         app.update()
         click(app, 14, 22)

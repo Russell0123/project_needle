@@ -150,7 +150,67 @@ def typing(app):
     assert app.doc != before, "在畫布上照常復原設計"
 
 
-STEPS = dict(drawing=drawing, typing=typing, rows=rows, order=order, thread=thread, warn=warn)
+def boxes(app):
+    """方向線編號框和平包針寬度框：Ctrl+Z 只還原框裡的字。"""
+    def key(box, name):
+        box.event_generate(name)
+        app.update()
+
+    def focus(box):
+        app.c.focus_force()
+        app.update()
+        box.focus_force()
+        app.update()
+        return box
+
+    doc = execute(make(1), "rungs", index=0, lines=[[[4, y], [16, y]] for y in (10, 18, 26)])
+    app.update_doc(doc, 0)
+    app.change("add", kind="satin", points=deepcopy(BAND), color="#445566", select=0)
+    before = app.doc
+    app.pick_rung(0)
+    box = focus(app.rung_box)
+    for name in ("<Control-z>", "<Control-y>", "<Control-Shift-Z>"):
+        key(box, name)
+        assert app.doc == before and "先點一下畫布" in app.status["text"], name
+    app.rung_number.set("3")
+    key(box, "<Control-z>")
+    assert app.doc == before and app.rung_number.get() == "1" and app.rung == 0
+    key(box, "<Control-z>")
+    assert app.doc == before
+    key(box, "<Control-y>")
+    assert app.doc == before and app.rung_number.get() == "3" and app.rung == 2
+    app.c.focus_force()
+    app.update()
+    key(app.c, "<Control-z>")
+    assert app.doc != before, "在畫布上照常復原"
+
+    app.update_doc(make(1), 0)
+    app.start("satin")
+    panel = app.satin_input
+    panel.order.set("center")
+    points = [[20, 20], [30, 22], [40, 20]]
+    app.draft = deepcopy(points)
+    app.draw()
+    app.update()
+    box = focus(panel.width_box)
+    key(box, "<Control-z>")
+    assert app.draft == points and "先按 Enter" in app.status["text"], app.status["text"]
+    old = panel.width.get()
+    panel.width.set("5")
+    key(box, "<Control-z>")
+    assert app.draft == points and panel.width.get() == old
+    key(box, "<Control-Shift-Z>")
+    assert app.draft == points and panel.width.get() == "5"
+    panel.width.set(old)
+    key(box, "<Return>")
+    key(app.focus_get(), "<Control-z>")
+    assert app.draft == points[:2], "回到畫布後照常退一點"
+    app.draft = []
+    app.reset()
+    panel.order.set("pairs")
+
+
+STEPS = dict(drawing=drawing, typing=typing, boxes=boxes, rows=rows, order=order, thread=thread, warn=warn)
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")

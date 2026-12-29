@@ -209,6 +209,7 @@ class Editor(tk.Toplevel):
                      zip((e.x-self.dx,e.y-self.dy),self.original.size))
 
     def begin(self,e):
+        self.view.focus_set()  # 畫完按 Ctrl+Z 是退標註；游標在文字框時只退文字
         self.start = self.point(e)
 
     def move(self,e):

@@ -236,7 +236,7 @@ def window_check():
                 assert app.doc == two and app.parts and "看針路時不能刪" in app.status["text"]
                 app.reset()
                 key()
-                assert app.doc == two and "請先點物件" in app.status["text"]
+                assert app.doc == two and "請先點那件物件" in app.status["text"]
                 click(app, 14, 20)
         click(app, 14, 30)
         key()

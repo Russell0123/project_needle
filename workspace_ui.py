@@ -339,9 +339,11 @@ class Workspace:
 
         def pressed(event):
             self.tip.place_forget()
-            self.spare = False  # 在清單點物件，就是要選整件
-            if self.parts:
-                self.node = self.rung = None
+            if self.rows.identify_row(event.y) or self.parts:  # 在清單點物件，就是要選整件
+                self.node = self.rung = self.hole_at = self.last_pick = None
+                self.show_holes()
+                self.update_state()
+                self.draw()
 
         self.rows.bind("<ButtonPress>", pressed)
         detail = self.detail = tk.Frame(side, bg=theme.SIDE)  # 畫圖時整塊換成說明
@@ -631,7 +633,7 @@ class Workspace:
         if target is not None and self.switch():
             self.index = target
             self.parts = self.node = self.rung = self.hole_at = None  # 點物件就是選整件
-            self.spare = False
+            self.last_pick = None
             self.refresh()
         else:
             self.layers()
@@ -689,8 +691,6 @@ class Workspace:
             self.reset()
         if name == "選取":
             self.adding = False
-            if (self.node, self.rung, self.hole_at) != (None, None, None):
-                self.spare = True  # 回到節點工具時，下一個 Delete 先擋住
             self.node = self.rung = self.hole_at = None
             self.show_holes()
         self.editing = name

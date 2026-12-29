@@ -40,6 +40,7 @@ from studio_core import (
 PALETTE = ["#148678", "#172B43", "#E79924", "#BB4959", "#67509A"]
 
 
+import textbox
 import theme
 from theme import GREEN, INK as NAVY
 from workspace_ui import HINTS, Workspace
@@ -55,7 +56,19 @@ def enable_windows_dpi():
             user.SetProcessDPIAware()
 
 
+def picks(kind):
+    """選中的點、方向線或洞。一選到，就記住「最後選的是這一種」。"""
+    def store(self, value):
+        self.__dict__["picked_" + kind] = value
+        if value is not None:
+            self.last_pick = kind
+
+    return property(lambda self: self.__dict__["picked_" + kind], store)
+
+
 class Studio(Workspace, tk.Tk):
+    node, rung, hole_at = picks("node"), picks("rung"), picks("hole")
+
     adding = False  # 加點模式
     editing = "選取"  # 沒在畫圖時的工具：選取或節點
     last_pen = "pen"  # 上次的畫法：pen 一般、satin 平包針、manual 逐針
@@ -87,9 +100,10 @@ class Studio(Workspace, tk.Tk):
         self.stitch_center = (25, 25)  # DST 零點在畫布上的位置
         self.last_parts, self.spots, self.aligned = None, [], False  # 提醒要圈的針
         self.found = None, None
+        self.last_pick = None  # 使用者最後選的是點、線還是洞；None 是整件
         self.rung = self.rung_count = None  # 選中的方向線、共幾條
         self.node = self.node_count = None  # 選中的點、共幾點
-        self.spare = False  # 剛刪掉方向線，先擋住下一個 Delete，免得連整件一起刪
+        self.hole_at = None
         self.shown = None  # 右欄現在顯示哪一件
         self.shorts = None  # 太短的針，只留在畫面，不寫進匯出檔
         self.history = []
@@ -111,9 +125,10 @@ class Studio(Workspace, tk.Tk):
         self.c.bind("<ButtonRelease-1>", self.release)
         self.bind("<Escape>", self.escape)
         self.bind("<Return>", lambda e: self.finish() if self.mode else self.apply())
-        self.bind("<Control-z>", lambda e: self.step_key(self.undo))
-        self.bind("<Control-y>", lambda e: self.step_key(self.redo))
-        self.bind("<Control-Shift-Z>", lambda e: self.step_key(self.redo))
+        self.bind("<Control-z>", lambda e: self.undo())
+        self.bind("<Control-y>", lambda e: self.redo())
+        self.bind("<Control-Shift-Z>", lambda e: self.redo())
+        textbox.install(self)
         self.bind("<Control-o>", lambda e: self.press_button("開啟"))
         self.bind("<Delete>", self.shortcut)
         self.bind("<space>", self.shortcut)
@@ -159,10 +174,10 @@ class Studio(Workspace, tk.Tk):
             return ("hole", "") if self.picked_hole() else (None, "先點一個洞" if holes(obj) else "這一件沒有洞")
         if label in ("刪除此條", "移除全部"):
             return ("rung", "") if obj.get("rungs") else (None, "這一件沒有方向線")
-        part = ("node" if self.node is not None else "rung" if self.rung is not None else
-                "spare" if self.spare and self.editing != "選取" else "hole" if self.hole_at else "object")
-        if part == "spare":
-            return None, "沒有選中點或方向線。要刪整件，請先點物件或空白處，再按 Delete。"
+        part = self.last_pick or "object"
+        if part != "object" and dict(node=self.node, rung=self.rung, hole=self.hole_at)[part] is None:
+            # 選的點、線或洞已經不在了（刪掉、復原、換工具、換順序……），不能改成刪整件
+            return None, "沒有選中點、方向線或洞。要刪整件，請先點那件物件，再按 Delete。"
         if part != "object" and (self.panning or self.editing != "節點"):
             return None, "先按左側的「節點」，看清楚選了什麼再刪"
         return part, ""
@@ -184,6 +199,8 @@ class Studio(Workspace, tk.Tk):
             self.toggle_rungs()
         else:
             self.edit_rungs("delete")
+        if part and part != "object":
+            self.last_pick = part  # 用按鈕刪的也算，再按 Delete 不會變成刪整件
 
     def tell(self, msg):
         self.status.config(text=str(msg)[:105])
@@ -303,8 +320,6 @@ class Studio(Workspace, tk.Tk):
         if self.mode and self.draft:
             self.history.append(self.snapshot())
             self.future.clear()
-        if (self.node, self.rung, self.hole_at) != (None, None, None):
-            self.spare = True  # 本來選的是點、線或洞，取消後別讓 Delete 刪掉整件
         self.mode = self.parts = self.drag = self.node = self.rung = None
         self.draft = []
         self.add_points(False)
@@ -371,23 +386,17 @@ class Studio(Workspace, tk.Tk):
         finally:
             self.restoring = False
 
-    def step_key(self, action):
-        """游標在右欄輸入框時，快捷鍵只復原或重做這一格，不動設計的其他地方。"""
-        focus = self.focus_get()
-        key = next((k for k, entry in self.entries.items() if entry is focus), None)
-        if key and not self.draft:
-            back = action == self.undo
-            own = self.pending() or self.edit_group and key in self.edit_group[0][1] if back else (
-                self.future and len(self.future) == self.field_undone)
-            if not own:
-                self.tell(f"這一格沒有可{'復原' if back else '重做'}的字。要{'復原' if back else '重做'}設計，先點一下畫布。")
-                return "break"
-            action()
-            self.field_undone = len(self.future) if back else None
-            if key in self.entries:  # 右欄重畫後，游標留在同一格
-                self.entries[key].focus_set()
-            return "break"
-        action()
+    def step_field(self, key, back):
+        """游標在針法參數欄時，只復原或重做這一格，不動設計的其他地方。"""
+        own = self.pending() or self.edit_group and key in self.edit_group[0][1] if back else (
+            self.future and (key, len(self.future)) == self.field_undone)
+        if not own:
+            self.tell(textbox.nothing(self, back))
+            return
+        self.undo() if back else self.redo()
+        self.field_undone = (key, len(self.future)) if back else None
+        if key in self.entries:  # 右欄重畫後，游標留在同一格
+            self.entries[key].focus_set()
 
     def redo(self):
         if self.busy or not self.future:
@@ -657,7 +666,6 @@ class Studio(Workspace, tk.Tk):
             return
         number, count = self.picked_hole(), len(holes(self.doc["objects"][self.index]))
         if self.change("delete_hole", hole=number):
-            self.spare = True  # 再按一次 Delete 不能變成刪整件
             self.tell(f"已刪洞 {number}" + ("，其他洞不變。" if count > 1 else "。") + "Ctrl+Z 可回來。")
 
     def hole(self):
@@ -710,7 +718,6 @@ class Studio(Workspace, tk.Tk):
         def pick(number):
             self.edit_nodes()
             self.pick_node(None)
-            self.spare = False
             self.pick_hole(number)
             self.tell(f"已選洞 {number}。「刪除洞」只刪這一個。")
 
@@ -765,9 +772,7 @@ class Studio(Workspace, tk.Tk):
     def order(self, v):
         if self.index < 0 or not self.ready():
             return
-        keep = self.spare
-        if self.change("order", select=self.index + v, to=self.index + v):
-            self.spare = self.spare or keep  # 換順序不算重新選取
+        self.change("order", select=self.index + v, to=self.index + v)
 
     def pick(self, e):
         selection = self.rows.selection()
@@ -1071,7 +1076,6 @@ class Studio(Workspace, tk.Tk):
         ring, k = nodes.split(obj, node)
         if self.change("remove", node=k, hole=ring):
             self.pick_node(None)
-            self.spare = True
             self.after_nodes(obj, f"已刪{nodes.label(obj, node)}。")
 
     def edit_rungs(self, action):
@@ -1095,7 +1099,6 @@ class Studio(Workspace, tk.Tk):
             return
         self.rung = None
         if self.change("rungs", lines=lines):
-            self.spare = action == "delete"
             self.tell((f"已刪第 {number} 條，" if action == "delete" else "")
                       + f"共 {len(lines)} 條方向線，拖曳藍色端點可調整。")
 
@@ -1190,15 +1193,15 @@ class Studio(Workspace, tk.Tk):
                     row = tk.Frame(self.panel, bg="white")
                     row.pack(anchor="w", pady=2)
                     self.rung_number = tk.StringVar(self)
-                    tk.Spinbox(row, from_=1, to=len(obj["rungs"]), width=4,
-                               textvariable=self.rung_number).pack(side="left")
+                    box = self.rung_box = tk.Spinbox(row, from_=1, to=len(obj["rungs"]), width=4,
+                                                     textvariable=self.rung_number)
+                    box.pack(side="left")
                     self.button(row, "刪除此條", lambda: self.delete_selected("刪除此條"))
                     row = tk.Frame(self.panel, bg="white")
                     row.pack(anchor="w", pady=(8, 0))
                     self.button(row, "移除全部", lambda: self.delete_selected("移除全部"))
             self.thread_section(thread)
         shown = len(self.doc["objects"]), self.index  # 這兩個都沒變，就是同一件
-        had = (self.node, self.rung, self.hole_at) != (None, None, None)
         count = len(obj.get("rungs", [])) if self.index >= 0 else 0
         points = len(obj["points"]) + sum(map(len, holes(obj))) if self.index >= 0 else 0
         if shown != self.shown or points != self.node_count:
@@ -1210,12 +1213,8 @@ class Studio(Workspace, tk.Tk):
         self.node_count = points
         if shown != self.shown:  # 換物件才回頂端，改同一件時留在原地
             self.inspector.yview_moveto(0)
-        if shown != self.shown:
-            self.spare = had  # 原本選的是點、線或洞，下一個 Delete 先擋住
         if shown != self.shown or count != self.rung_count:
             self.rung = None
-        if had and (self.node, self.rung, self.hole_at) == (None, None, None) and shown == self.shown:
-            self.spare = True  # 選中的東西因復原等動作不見了，別讓下一個 Delete 刪整件
         if count:
             self.rung_number.set(str((self.rung or 0)+1))
             self.rung_number.trace_add("write", self.type_rung)
@@ -1394,7 +1393,6 @@ class Studio(Workspace, tk.Tk):
 
     def press(self, e):
         self.c.focus_set()
-        self.spare = False
         if self.panning:
             return self.grab_view(e)
         p = self.point(e)
@@ -1458,6 +1456,10 @@ class Studio(Workspace, tk.Tk):
             self.pick_rung(picked)
             if picked is not None:
                 self.tell(f"已選第 {picked+1} 條方向線。Delete 刪這一條，拖端點可調整。")
+        if self.hole_at is not None and self.node is None and self.rung is None:
+            self.last_pick = "hole"
+        elif any(tag.startswith("obj") for tag in tags):
+            self.last_pick = None  # 點到物件本身，才算改選整件
         for tag in tags:
             if tag.startswith("rung"):
                 self.drag = tuple(map(int, tag[4:].split("_")))
