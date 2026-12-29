@@ -605,6 +605,41 @@ def snapshot(after, mine=None):
                       "seconds": int(time.time() - a["since"]) if a["busy"] else 0, "waiting": a["jobs"].qsize()} for a in crew.values()]}
 
 
+def annotation(b):
+    import base64, io
+    from PIL import Image
+    if not isinstance(b, dict) or any(not isinstance(b.get(k), str) or not 0 < len(b[k].strip()) <= n
+            for k,n in (("note",500),("selection",128),("version",80),("key",32),("png",11200000))):
+        raise ValueError("標註資料不完整")
+    key = b["key"]
+    if not re.fullmatch("[a-f0-9]{32}", key):
+        raise ValueError("無效編號")
+    raw = base64.b64decode(b["png"], validate=True)
+    if len(raw) > 8388608:
+        raise ValueError("圖片過大")
+    try:
+        with Image.open(io.BytesIO(raw), formats=["PNG"]) as im:
+            if im.width * im.height > 24000000 or im.is_animated:
+                raise ValueError("只收單張 PNG，最多 2400 萬像素")
+            clean = im.convert("RGB")
+            clean.info.clear()
+    except (OSError, Image.DecompressionBombError, SyntaxError) as exc:
+        raise ValueError("PNG 無效") from exc
+    with lock:
+        msg = next((m for m in messages if m.get("annotation_key")==key), None)
+        if not msg:
+            folder = DATA / "images"
+            folder.mkdir(exist_ok=True)
+            name = secrets.token_hex(16) + ".png"
+            with (folder / name).open("xb") as f:
+                clean.save(f, "PNG")
+                f.flush()
+                os.fsync(f.fileno())
+            text = f"@總控 {b['note']}\nStudio {b['version']} · {b['selection']}"
+            msg = post("user", text, [BOSS], image=name, annotation_key=key)
+        return {"id":msg["id"], "key":key}
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, code, body, kind="application/json"):
         data = body.encode() if isinstance(body, str) else json.dumps(body, ensure_ascii=False).encode()
@@ -628,6 +663,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, GUIDE, "text/plain")
         if not (sender := self.who()):
             return self.reply(403, {"error": "身分不符，請重新整理頁面"})
+        pic = re.fullmatch(r"/api/images/([a-f0-9]{32}\.png)", self.path)
+        if pic:
+            if sender != "user" or self.client_address[0] != "127.0.0.1":
+                return self.reply(403, {"error":"限本機使用者"})
+            try:
+                data = (DATA / "images" / pic[1]).read_bytes()
+            except OSError:
+                return self.reply(404, {"error":"本機找不到標註圖"})
+            self.send_response(200)
+            self.send_header("Content-Type","image/png")
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.send_header("Cache-Control","no-store")
+            self.send_header("Content-Length",str(len(data)))
+            self.end_headers()
+            return self.wfile.write(data)
         if self.path == "/api/sessions":
             known = {a["thread"] for a in crew.values()}
             rows = app_server("thread/list", {"limit": 30})["data"]
@@ -647,12 +697,21 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") not in (f"127.0.0.1:{PORT}", f"localhost:{PORT}") or not sender:
             return self.reply(403, {"error": "身分不符，請重新整理頁面"})
         size = int(self.headers.get("Content-Length", 0))
-        if size > 200_000:
+        if self.path == "/api/annotation":
+            if sender != "user" or self.client_address[0] != "127.0.0.1":
+                return self.reply(403, {"error":"限本機使用者"})
+            if self.headers.get_content_type() != "application/json":
+                return self.reply(415, {"error":"請使用 JSON"})
+            if not 0 < size <= 12582912:
+                return self.reply(413, {"error":"標註過大"})
+        elif size > 200_000:
             return self.reply(400, {"error": "內容太長"})
         try:
             b = json.loads(self.rfile.read(size))
             touch(sender)
             boss = sender in ("user", BOSS)
+            if self.path == "/api/annotation":
+                return self.reply(200, annotation(b))
             if self.path == "/api/send":
                 if not str(b.get("text", "")).strip():
                     raise ValueError("訊息是空的")
@@ -775,7 +834,14 @@ def show(m, table, width=None):
     to = "、".join(table.get(k, k) for k in m["to"]) or "全體"
     head = f"#{m['id']} {m['at'][5:16]} {table.get(m['from'], m['from'])} → {to}" + (f"【任務】{m['title']}" if m.get("title") else "")
     body = m["text"] if width is None else m["text"].replace("\n", " ")[:width]
-    return f"{head}\n{body}" if width is None else f"{head}：{body}"
+    return (f"{head}\n{body}" if width is None else f"{head}：{body}") + picture_path(m)
+
+
+def picture_path(m):
+    """標註圖在這台電腦的位置。只給各 Claude 看；訪客與 Codex 不印。"""
+    if not re.fullmatch(r"[a-f0-9]{32}\.png", str(m.get("image"))) or os.environ.get("ROOM_TOKEN") or whoami() not in ROLES:
+        return ""
+    return f"\n標註圖：{DATA / 'images' / m['image']}"
 
 
 def read(after=0, limit=20):
