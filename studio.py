@@ -114,7 +114,7 @@ class Studio(Workspace, tk.Tk):
         self.button(bar, "匯出 ▾", self.show_exports, NAVY)
         self.exports = tk.Menu(self, tearoff=False)
         self.exports.add_command(label="打樣包", command=self.pack_sample)
-        self.exports.add_command(label="工作單", command=lambda: production.print_sheet(self))
+        self.exports.add_command(label="工作單", command=lambda: self.switch() and production.print_sheet(self))
         self.bind("<Alt-x>", self.show_exports)
         for key in ("<Return>", "<Down>"):
             self.buttons["匯出 ▾"].bind(key, self.show_exports)
@@ -127,7 +127,7 @@ class Studio(Workspace, tk.Tk):
         self.bind("<Control-z>", lambda e: self.undo())
         self.bind("<Control-y>", lambda e: self.redo())
         self.bind("<Control-Shift-Z>", lambda e: self.redo())
-        self.bind("<Control-o>", lambda e: self.buttons["開啟"].invoke())
+        self.bind("<Control-o>", lambda e: self.press_button("開啟"))
         self.bind("<Delete>", self.shortcut)
         self.bind("<space>", self.shortcut)
         self.protocol("WM_DELETE_WINDOW", self.close)
@@ -138,6 +138,8 @@ class Studio(Workspace, tk.Tk):
         if b["state"] != "disabled":
             self.exports.activate(0)
             self.exports.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height(), 0)
+        else:
+            self.tell(self.why("匯出 ▾"))
         return "break"
 
     def button(self, parent, label, fn, bg="#dce8ec"):
@@ -182,7 +184,7 @@ class Studio(Workspace, tk.Tk):
         if event.keysym == "Delete" and self.spare and not self.mode:
             self.tell("沒有選中點或方向線。要刪整件，請先點物件或空白處，再按 Delete。")
             return "break"
-        self.buttons["刪除" if event.keysym == "Delete" else "播放"].invoke()
+        self.press_button("刪除" if event.keysym == "Delete" else "播放")
         return "break"
 
     def tell(self, msg):
@@ -197,38 +199,43 @@ class Studio(Workspace, tk.Tk):
 
     def ask_save(self):
         """回傳按鈕文字；按 Esc 或關掉視窗等於取消。"""
+        name = self.path.name if self.path else "未命名"
+        return self.ask("尚未儲存", f"要儲存「{name}」的變更嗎？", ("儲存", "不儲存", "取消"), "儲存")
+
+    def ask(self, title, text, labels, focus, colors=None):
+        """在 Studio 正上方問一題，回傳按鈕文字；按 Esc 或關掉視窗等於最後一個。"""
         box = tk.Toplevel(self, bg="white", padx=24, pady=18)
-        box.title("尚未儲存")
+        box.title(title)
         box.resizable(False, False)
         box.transient(self)
-        answer = ["取消"]
+        answer = [labels[-1]]
 
         def choose(label):
             answer[0] = label
             box.destroy()
 
-        name = self.path.name if self.path else "未命名"
         tk.Label(
-            box, text=f"要儲存「{name}」的變更嗎？", bg="white", fg=NAVY, wraplength=420
+            box, text=text, bg="white", fg=NAVY, wraplength=420, justify="left"
         ).pack(anchor="w", pady=(0, 16))
         row = tk.Frame(box, bg="white")
         row.pack(anchor="e")
-        for label in ("儲存", "不儲存", "取消"):
+        for label in labels:
+            back = (colors or {"儲存": NAVY}).get(label, "#dce8ec")
             b = tk.Button(
                 row,
                 text=label,
                 command=lambda label=label: choose(label),
-                bg=NAVY if label == "儲存" else "#dce8ec",
-                fg="white" if label == "儲存" else NAVY,
+                bg=back,
+                fg=NAVY if back == "#dce8ec" else "white",
                 relief="flat",
                 padx=14,
                 pady=5,
             )
             b.bind("<Return>", lambda e, label=label: choose(label))
             b.pack(side="left", padx=(8, 0))
-            if label == "儲存":
+            if label == focus:
                 b.focus_set()
-        box.bind("<Escape>", lambda e: choose("取消"))
+        box.bind("<Escape>", lambda e: choose(labels[-1]))
         box.update_idletasks()
         box.geometry(
             f"+{self.winfo_rootx() + (self.winfo_width() - box.winfo_reqwidth()) // 2}"
@@ -239,8 +246,46 @@ class Studio(Workspace, tk.Tk):
         self.wait_window(box)
         return answer[0]
 
+    def tool_name(self):
+        return "孔洞" if self.mode == "hole" else KINDS.get(self.mode, "")
+
+    def shortfall(self):
+        """目前畫的為什麼還不能完成；可以完成就回空字串。"""
+        if self.mode == "satin":
+            return self.satin_input.error
+        need, n = 3 if self.mode in ("fill", "hole") else 2, len(self.draft)
+        return f"至少要 {need} 點，還差 {need-n} 點" if n < need else ""
+
+    def switch(self, verb="切換"):
+        """要離開畫圖的動作都先經過這裡；可以繼續才回 True。畫到一半會先問。"""
+        if not self.mode:
+            return self.apply()
+        if not self.draft:
+            self.reset()
+            return True
+        short = self.shortfall()
+        done, drop, stay = f"完成並{verb}", f"取消並{verb}", "繼續畫"
+        answer = self.ask(
+            "還沒畫完",
+            f"{self.tool_name()}還沒畫完，要怎麼做？" + (f"\n還不能完成：{short}" if short else ""),
+            (drop, stay) if short else (done, drop, stay),
+            stay if short else done,
+            {done: GREEN},
+        )
+        if answer == done:
+            self.finish()
+            return not self.mode  # 檢查沒過就留在畫圖，錯誤已經寫在左下角
+        if answer == drop:
+            self.reset()  # 草稿留在復原裡
+            return True
+        self.c.focus_set()
+        self.tell(f"繼續畫{self.tool_name()}，已點的點都還在。")
+        return False
+
     def close(self):
-        if not self.busy and self.apply() and self.discard():
+        if self.busy:
+            self.tell("正在計算，請稍等")
+        elif self.switch("關閉") and self.discard():
             self.stop()
             self.pool.shutdown()
             self.temp.cleanup()
@@ -311,6 +356,7 @@ class Studio(Workspace, tk.Tk):
 
     def redo(self):
         if self.busy or not self.future:
+            self.tell(self.why("重做"))
             return
         target, previous = self.future.pop()
         if previous is not None:
@@ -320,6 +366,7 @@ class Studio(Workspace, tk.Tk):
 
     def undo(self):
         if self.busy or not (self.draft or self.pending() or self.history):
+            self.tell(self.why("復原"))
             return
         previous = None if self.draft or self.pending() else self.history[-1]
         self.future.append((self.snapshot(), previous))
@@ -350,7 +397,7 @@ class Studio(Workspace, tk.Tk):
                 self.tell("底圖未載入 " + str(e))
 
     def reference(self):
-        if not self.ready():
+        if not self.switch():
             return
         path = filedialog.askopenfilename(
             filetypes=[("底圖", "*.png *.jpg *.jpeg *.bmp")]
@@ -367,8 +414,10 @@ class Studio(Workspace, tk.Tk):
     def import_svg(self):
         from svg_import import parse
 
-        if self.busy or self.mode or self.pending():
-            self.tell("請先完成編輯並確認變更")
+        if self.busy:
+            self.tell("正在計算，請稍等")
+            return
+        if not self.switch():
             return
         path = filedialog.askopenfilename(filetypes=[("SVG", "*.svg")])
         if not path:
@@ -391,7 +440,7 @@ class Studio(Workspace, tk.Tk):
             self.tell("未匯入 SVG：" + str(e))
 
     def open(self):
-        if not self.discard():
+        if not self.switch() or not self.discard():
             return
         path = filedialog.askopenfilename(filetypes=[("Studio", "*.json")])
         if not path:
@@ -417,12 +466,13 @@ class Studio(Workspace, tk.Tk):
         """存回目前檔案，還沒有檔案才問位置。存成才回 True。"""
         if not self.path:
             return self.save_as()
-        return self.ready() and self.write(self.path)
+        return self.apply() and self.write(self.path)
 
     def save_as(self):
-        if not self.ready():
+        if not self.apply():
             return False
         path = filedialog.asksaveasfilename(
+            title="另存新檔" + ("（目前畫的還沒完成，不會存進檔案）" if self.draft else ""),
             defaultextension=".json",
             filetypes=[("Studio", "*.json")],
             initialfile=self.path.name if self.path else "未命名.json",
@@ -455,7 +505,7 @@ class Studio(Workspace, tk.Tk):
         self.edit_group = None
         self.path, self.saved = path, self.doc
         self.update_state()
-        self.tell(f"已儲存 {path}")
+        self.tell(("目前畫的還沒完成，沒有存進檔案。" if self.draft else "") + f"已儲存 {path}")
         return True
 
     def ready(self):
@@ -465,7 +515,12 @@ class Studio(Workspace, tk.Tk):
         return self.apply()
 
     def start(self, k):
-        if not self.ready():
+        if k == self.mode:  # 按正在用的工具：不清掉已點的點，也從平移回來
+            self.panning = False
+            self.draw()
+            self.tell(f"繼續畫{self.tool_name()}，已點的點都還在。")
+            return
+        if not self.switch():
             return
         self.reset()
         self.panning = False
@@ -507,7 +562,10 @@ class Studio(Workspace, tk.Tk):
         )
 
     def hole(self, remove=False):
-        if not self.ready():
+        if self.mode == "hole" and not remove:
+            self.start("hole")
+            return
+        if not self.switch():
             return
         if (
             self.index < 0
@@ -522,10 +580,10 @@ class Studio(Workspace, tk.Tk):
             self.tell("在填針區內逐點繪製孔洞，至少三點。完成後會取代原孔洞。")
 
     def finish(self):
-        if self.mode == "hole":
-            if len(self.draft) < 3:
-                self.tell("孔洞至少三點")
-            elif self.change("hole", points=self.draft):
+        if self.mode and self.mode != "satin" and self.shortfall():
+            self.tell(self.shortfall())
+        elif self.mode == "hole":
+            if self.change("hole", points=self.draft):
                 self.reset()
         elif self.mode:
             points = self.draft
@@ -1453,7 +1511,13 @@ class Studio(Workspace, tk.Tk):
                     )
 
     def pack_sample(self):
-        if self.busy or not self.doc["objects"] or not self.ready():
+        if self.busy:
+            self.tell("正在計算，請稍等")
+            return
+        if not self.switch():
+            return
+        if not self.doc["objects"]:
+            self.tell("請先開啟檔案、匯入 SVG 或繪製物件。")
             return
         parent = filedialog.askdirectory(title="選擇打樣 ZIP 儲存位置")
         if not parent:
@@ -1486,10 +1550,13 @@ class Studio(Workspace, tk.Tk):
         return parts, center
 
     def preview(self, done=None):
+        if self.busy:
+            self.tell("正在計算，請稍等")
+            return
+        if not self.switch():
+            return
         if not self.doc["objects"]:
             self.tell("請先開啟檔案、匯入 SVG 或繪製物件。")
-            return
-        if self.busy or not self.ready():
             return
         self.add_points(False)
         if self.parts:
@@ -1545,7 +1612,7 @@ class Studio(Workspace, tk.Tk):
             self.tell(exc)
 
     def output(self):
-        if not self.ready():
+        if not self.switch():
             return
         if not self.cache and not self.busy:
             self.preview(self.output)

@@ -34,6 +34,7 @@ HINTS = {
     "刪除此條": "刪除選中的方向線  Delete", "移除全部": "刪掉這一件的所有方向線",
 }
 PAPER = "#dce5ec"
+HOLED = ("fill", "contour", "circular")
 
 
 def window_sizes(width, height, factor):
@@ -49,6 +50,8 @@ class Workspace:
     def hint(self, button, label):
         def show(event):
             text = HINTS.get(label, "繪製" + label[1:] if label.startswith("＋") else label)
+            if button["state"] == "disabled":
+                text = self.why(label)
             self.tip.config(text=text)
             x = button.winfo_rootx() - self.winfo_rootx()
             y = button.winfo_rooty() - self.winfo_rooty()
@@ -57,9 +60,55 @@ class Workspace:
             self.tip.place(x=max(0, min(x, self.winfo_width()-self.tip.winfo_reqwidth())), y=y)
             self.tip.lift()
 
+        def pressed(event):
+            if button["state"] == "disabled":
+                self.tell(self.why(label))  # 灰色的按下去也要說原因
+            else:
+                self.tip.place_forget()
+
         button.bind("<Enter>", show)
-        for event in ("<Leave>", "<ButtonPress>", "<Unmap>"):
+        button.bind("<ButtonPress>", pressed)
+        for event in ("<Leave>", "<Unmap>"):
             button.bind(event, lambda e: self.tip.place_forget())
+
+    def press_button(self, label):
+        """快捷鍵按下按鈕；按鈕是灰的就說原因。"""
+        if self.buttons[label]["state"] == "disabled":
+            self.tell(self.why(label))
+        self.buttons[label].invoke()  # 灰色時 Tk 自己不會執行
+
+    def why(self, label):
+        """灰色按鈕現在為什麼不能按。"""
+        objects = self.doc["objects"]
+        obj = objects[self.index] if 0 <= self.index < len(objects) else {}
+        play = label in ("播放", "單步", "回起點")
+        if self.busy:
+            return "正在計算，請稍等"
+        if label in ("復原", "重做"):
+            return f"沒有可以{label}的動作"
+        if self.mode:
+            if label == "完成":
+                return self.shortfall()
+            if play:
+                return "先完成目前畫的，再重算預覽"
+            if label == "針路檢查" and not self.cache:
+                return "先重算預覽"
+            return "先完成或取消目前畫的"
+        if label in ("完成", "取消"):
+            return "現在沒有在畫圖"
+        if not objects:
+            return "先畫一件物件，或匯入 SVG"
+        if play or label == "針路檢查":
+            return "先重算預覽"
+        if not obj:
+            return "先選一件物件"
+        if label == "刪點":
+            return "看針路時不能刪點，按 Esc 回去編輯" if self.parts else "先點一個白點，再刪點"
+        if label == "移除孔洞" and obj.get("holes"):
+            return "這一件有好幾個洞，還不能在這裡移除"
+        return {"上移": "已經是第一件", "下移": "已經是最後一件", "曲線／折線": "手動針點不能改成曲線",
+                "畫孔洞": "只有填針、輪廓、圓形可以畫孔洞", "移除孔洞": "這一件沒有孔洞",
+                "產生外框": "只有平包針和填針可以產生外框"}.get(label, "現在不能用")
 
     def layout(self, family, kinds, closed):
         self.dpi_factor = self.winfo_pixels("1i") / 96 if os.name == "nt" else 1
@@ -109,7 +158,7 @@ class Workspace:
         self.button(header, "適合視窗", self.fit, RAIL)
         from review_feedback import annotate
         self.button(header, "標註", lambda: annotate(self), RAIL)
-        self.bind("<F8>", lambda event: annotate(self))
+        self.bind("<F8>", lambda event: self.press_button("標註"))
         self.info = tk.Label(header, bg=RAIL, fg="#cde2ed", padx=10)
         self.info.pack(side="left")
         self.state_label = tk.Label(header, bg=RAIL, fg="#ffe0a4")
@@ -351,10 +400,7 @@ class Workspace:
         ready = idle and bool(objects)
         playing = ready and bool(self.parts)
         drawing = bool(self.mode) and not self.busy
-        n = len(self.draft)
-        enough = n >= (3 if self.mode in ("fill", "hole") else 2)
-        if self.mode == "satin":
-            enough = not self.satin_input.error
+        enough = drawing and not self.shortfall()
         self.guide_finish.config(state="normal" if drawing and enough else "disabled")
         feedback.sync(self.guide_finish)
         states = {
@@ -362,19 +408,25 @@ class Workspace:
             "復原": count and not self.busy, "完成": drawing and enough, "取消": drawing,
             "上移": selected and self.index > 0, "下移": selected and self.index+1 < len(objects),
             "刪除": selected, "曲線／折線": selected and obj["kind"] != "manual",
-            "畫孔洞": obj.get("kind") in ("fill", "contour", "circular"),
+            "畫孔洞": obj.get("kind") in HOLED or drawing and (
+                self.mode in ("hole", "fill") or 0 <= self.index < len(objects)
+                and objects[self.index]["kind"] in HOLED),
             "加點": selected, "刪點": selected and self.node is not None and not self.parts,
             "產生外框": obj.get("kind") in outline.SOURCES,
             "移除孔洞": bool(obj.get("hole")), "起收針與移動": selected,
             "儲存預設": selected, "套用預設": selected,
-            "重算預覽": ready, "匯出 DST": ready, "匯出 ▾": ready,
+            # 畫圖中也能按，會先問要完成還是取消
+            "重算預覽": ready or drawing, "匯出 DST": ready or drawing, "匯出 ▾": ready or drawing,
             "播放": playing, "單步": playing, "回起點": playing,
             "針路檢查": ready and bool(self.cache),
-            "開啟": idle, "匯入 SVG": idle, "底圖": idle,
+            "開啟": not self.busy, "匯入 SVG": not self.busy, "底圖": not self.busy, "標註": not self.busy,
         }
         for label in self.drawing_tools.values():
             if label != "畫孔洞":
-                states[label] = idle
+                states[label] = not self.busy
+        # 綠色主要按鈕只留一顆：畫圖時是「完成」
+        export = self.buttons["匯出 DST"]
+        export.base_bg = export.master["bg"] if self.mode else self.buttons["完成"].base_bg
         for label, enabled in states.items():
             b = self.buttons[label]
             light = b.master["bg"] == "white" or b.base_bg == SELECTED
@@ -465,6 +517,9 @@ class Workspace:
             self.inspector.yview_scroll(-2 if up else 2, "units")
 
     def tool(self, pan):
+        # 畫到一半平移後按「選取」，是回來接著畫；已經在畫才是要離開
+        if not pan and self.mode and not self.panning and not self.switch():
+            return
         self.panning = pan
         self.anchor = None
         if not pan and self.parts:
@@ -473,8 +528,6 @@ class Workspace:
         self.tell(
             "拖曳平移，也可按住中鍵。"
             if pan
-            else "繼續描圖，Esc 取消。"
-            if self.mode
             else "點選物件，拖動白色節點。滾輪縮放。"
         )
 
