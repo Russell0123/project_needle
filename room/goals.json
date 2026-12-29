@@ -1254,5 +1254,103 @@
   "at": "2026-12-29 08:55:24",
   "note": "4 份 JSON 隔離另存相同，26 SVG 基準一致，auto/fixed/tilted/wide 對照三批實際 Ink/Stitch 舊輸出 SVG 和 DST 均一致。最新外跑另計。",
   "done_at": "2026-12-29 08:55:24"
+ },
+ {
+  "id": 43,
+  "line": "01",
+  "goal": "看過的影片都變成教材，知道接下來補什麼",
+  "who": "gpt",
+  "state": "進行中",
+  "steps": [
+   {
+    "text": "每集有 course.md",
+    "done": false
+   },
+   {
+    "text": "已補上的功能標清楚",
+    "done": false
+   },
+   {
+    "text": "前 5 名缺口有理由",
+    "done": false
+   },
+   {
+    "text": "督導抽查沒有編造",
+    "done": false
+   }
+  ],
+  "tasks": [
+   443
+  ],
+  "since": "2026-12-29 12:37:37",
+  "at": "2026-12-29 12:37:37"
+ },
+ {
+  "id": 44,
+  "line": "02",
+  "goal": "繡出來不會比畫的窄",
+  "who": "codex1",
+  "state": "進行中",
+  "steps": [
+   {
+    "text": "查清參數意思",
+    "done": false
+   },
+   {
+    "text": "平包針可設定",
+    "done": false
+   },
+   {
+    "text": "填針可設定或說明不行",
+    "done": false
+   },
+   {
+    "text": "舊檔不變",
+    "done": false
+   },
+   {
+    "text": "總控外部重跑通過",
+    "done": false
+   }
+  ],
+  "tasks": [
+   444
+  ],
+  "since": "2026-12-29 12:37:38",
+  "at": "2026-12-29 12:37:38"
+ },
+ {
+  "id": 45,
+  "line": "02",
+  "goal": "一件填針可以留很多個洞",
+  "who": "codex2",
+  "state": "進行中",
+  "steps": [
+   {
+    "text": "舊檔不變",
+    "done": false
+   },
+   {
+    "text": "每個洞都沒有線壓過",
+    "done": false
+   },
+   {
+    "text": "SVG 可匯入多洞",
+    "done": false
+   },
+   {
+    "text": "介面待改清單",
+    "done": false
+   },
+   {
+    "text": "總控外部重跑通過",
+    "done": false
+   }
+  ],
+  "tasks": [
+   445
+  ],
+  "since": "2026-12-29 12:37:38",
+  "at": "2026-12-29 12:37:38"
  }
 ]
