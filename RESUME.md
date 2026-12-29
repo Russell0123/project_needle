@@ -16,7 +16,7 @@
 - 13:42：群組「Studio 開發」5395fde 套上正式檔（總控審過、202 項過；督導上線後補驗），舊檔在 scratchpad/console-v2-old。工程師二在 claude/studio-room 做第二版（共享頁移 room/、寫入權限、派工只附一頁）。
 - 群組已上線（伺服器在聯絡窗口）。17:04 叫醒各人時一併說：用自己的身分 ROOM_AS=claude:工程師三／claude:整理員／claude:體驗審查／claude:複驗，Studio 分工用 --room studio。請督導補驗群組。
 - 群組第二版順手修：滑鼠停在選中的聊天室按鈕上，白字淺灰底看不清（room.html 的 #rooms button hover）。
-- 工程師三線的針法互換第一步已存 0d6c6be，待交件。
+- 線的針法互換 0d6c6be 已併進整合版（待督導驗）。介面接法（批次 3，工程師）：execute(doc,"method",index=i,kind="run|bean|zigzag") 或 kind="satin",width=3（可帶 params={"split_mm":7}）；失敗丟 ValueError 可直接顯示；看有沒有 "centerline" 決定能否換回線；studio.py method() 的提示要從 CLOSED 改用 DISPLAY_KINDS；平包針換成線會移除方向線、起收針節點，介面要提示。封閉的線不能換平包針。工程師三 17:04 接 DST 前後實測（claude/route-order）。
 - 督導：加點刪點可收。使用者正開著 work/review，等他關掉再更新到整合版 7f5010d（git -C work/review checkout --detach 7f5010d，private/ 不動）。
 - 依據：總控筆記 ux/draw-tools-spec.md v9（可動工；先還原 Inkscape 的操作與層級，視覺風格也照 ux/mockup-v8 改）、layout-rules.md、user-complaints.md。甲、乙兩案作廢。
 - 分支 claude/ui-restore（work/studio-satin），工程師獨占 studio.py、workspace_ui.py、satin_input.py、machine_panel.py。
