@@ -1,5 +1,11 @@
 # 03 Ink/Stitch、針路與 DST
 
+## #499 排針（14e5fe6）
+
+hole_corners_check.py 量五種孔、兩種尺寸與三角度的原始 DST、尖角距離、重複落針與打樣結果。先比較底針和連接線，再決定是否需要調整 hole_detour.py。Studio 僅提示洞間距。
+
+Windows 由總控在 quiet.py 下分別執行 hole_corners_check.py 0 至 3，每批九案。回放用 `python -B -X utf8 hole_corners_check.py --measure`。原檔位於 output/corners499，各案僅改 replay 副本。前後三數依序為最大侵孔深度（每 0.01 mm 取樣，誤差約 0.005 mm）、左右尖端至最近落針的較大距離、整件同座標最多落針次數（含鎖針）。最後兩欄是涉孔攔截筆數及打樣結果。原始 30 案全部超過 4 mm 上限，方、凹角經既有繞行侵孔歸零；圓與三角有孔內端點，菱形跨角的繞行會超過既有增長限制。間隔 0.5、1、1.5、2 mm 均可輸出 SVG，前兩者有提示。
+
 ## #211 診斷入口與計時（基準 b444e98）
 
 排針負責 diagnostic/HOLE_ROUTE.md 與 hole_route_check.py。依文件從根目錄及異地回放、比對 CSV。三色自製針流重複十組，每組補 674 針並跳回原點，30 物件、10 孔、20,010 針、30 處切角。只計 repair() 五次，0.250–0.279 秒，中位 0.255 秒，60,842 bytes 均與基準相同，未改引擎。

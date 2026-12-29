@@ -145,6 +145,17 @@ def edge_distance(pt, a, b):
     return math.dist(pt, (a[0]+t*dx, a[1]+t*dy))
 
 
+def hole_spacing_tip(o):
+    rings = holes(o)
+    for i, ring in enumerate(rings):
+        for j, other in enumerate(rings[:i]):
+            if any(edge_distance(pt, a, b) < 1.5 - 1e-9
+                   for x, y in ((ring, other), (other, ring))
+                   for pt in x for a, b in edges(y)):
+                return f"第 {j+1}、{i+1} 洞較近，建議間隔 1.5 mm 以上，請試繡確認。"
+    return ""
+
+
 def check_geometry(o):
     k, p = o["kind"], o["points"]
     rings = holes(o)

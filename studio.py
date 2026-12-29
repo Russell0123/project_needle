@@ -12,7 +12,7 @@ import centerline
 import production
 from machine_panel import paint_marks
 from thread_plan import LABELS
-from studio_geometry import sample, initial_rungs, spacing_mm, center_length, add_rung, pair_rungs
+from studio_geometry import sample, initial_rungs, spacing_mm, center_length, add_rung, pair_rungs, hole_spacing_tip
 from route_audit import summary, limit_warning
 import short_stitch
 from copy import deepcopy
@@ -880,7 +880,7 @@ class Studio(Workspace, tk.Tk):
                 }.get(obj["kind"], "線號待實體核對，整體偏移先查定位。")
                 tk.Label(
                     self.panel,
-                    text=tip,
+                    text=hole_spacing_tip(obj) or tip,
                     bg="white",
                     fg=GREEN,
                     wraplength=242,
