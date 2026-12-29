@@ -1,0 +1,117 @@
+--- a/.gitignore
++++ b/.gitignore
+@@ -2,3 +2,4 @@
+ room/*.token
+ room/*.tmp
+ room/state.json
++room/images/
+--- a/room.py
++++ b/room.py
+@@ -605,6 +605,41 @@
+                       "seconds": int(time.time() - a["since"]) if a["busy"] else 0, "waiting": a["jobs"].qsize()} for a in crew.values()]}
+ 
+ 
++def annotation(b):
++    import base64, io
++    from PIL import Image
++    if not isinstance(b, dict) or any(not isinstance(b.get(k), str) or not 0 < len(b[k].strip()) <= n
++            for k,n in (("note",500),("selection",128),("version",80),("key",32),("png",11200000))):
++        raise ValueError("標註資料不完整")
++    key = b["key"]
++    if not re.fullmatch("[a-f0-9]{32}", key):
++        raise ValueError("無效編號")
++    raw = base64.b64decode(b["png"], validate=True)
++    if len(raw) > 8388608:
++        raise ValueError("圖片過大")
++    try:
++        with Image.open(io.BytesIO(raw), formats=["PNG"]) as im:
++            if im.width * im.height > 24000000 or im.is_animated:
++                raise ValueError("只收單張 PNG，最多 2400 萬像素")
++            clean = im.convert("RGB")
++            clean.info.clear()
++    except (OSError, Image.DecompressionBombError, SyntaxError) as exc:
++        raise ValueError("PNG 無效") from exc
++    with lock:
++        msg = next((m for m in messages if m.get("annotation_key")==key), None)
++        if not msg:
++            folder = DATA / "images"
++            folder.mkdir(exist_ok=True)
++            name = secrets.token_hex(16) + ".png"
++            with (folder / name).open("xb") as f:
++                clean.save(f, "PNG")
++                f.flush()
++                os.fsync(f.fileno())
++            text = f"@總控 {b['note']}\nStudio {b['version']} · {b['selection']}"
++            msg = post("user", text, [BOSS], image=name, annotation_key=key)
++        return {"id":msg["id"], "key":key}
++
++
+ class Handler(BaseHTTPRequestHandler):
+     def reply(self, code, body, kind="application/json"):
+         data = body.encode() if isinstance(body, str) else json.dumps(body, ensure_ascii=False).encode()
+@@ -628,6 +663,21 @@
+             return self.reply(200, GUIDE, "text/plain")
+         if not (sender := self.who()):
+             return self.reply(403, {"error": "身分不符，請重新整理頁面"})
++        pic = re.fullmatch(r"/api/images/([a-f0-9]{32}\.png)", self.path)
++        if pic:
++            if sender != "user" or self.client_address[0] != "127.0.0.1":
++                return self.reply(403, {"error":"限本機使用者"})
++            try:
++                data = (DATA / "images" / pic[1]).read_bytes()
++            except OSError:
++                return self.reply(404, {"error":"本機找不到標註圖"})
++            self.send_response(200)
++            self.send_header("Content-Type","image/png")
++            self.send_header("X-Content-Type-Options","nosniff")
++            self.send_header("Cache-Control","no-store")
++            self.send_header("Content-Length",str(len(data)))
++            self.end_headers()
++            return self.wfile.write(data)
+         if self.path == "/api/sessions":
+             known = {a["thread"] for a in crew.values()}
+             rows = app_server("thread/list", {"limit": 30})["data"]
+@@ -647,12 +697,21 @@
+         if self.headers.get("Host") not in (f"127.0.0.1:{PORT}", f"localhost:{PORT}") or not sender:
+             return self.reply(403, {"error": "身分不符，請重新整理頁面"})
+         size = int(self.headers.get("Content-Length", 0))
+-        if size > 200_000:
++        if self.path == "/api/annotation":
++            if sender != "user" or self.client_address[0] != "127.0.0.1":
++                return self.reply(403, {"error":"限本機使用者"})
++            if self.headers.get_content_type() != "application/json":
++                return self.reply(415, {"error":"請使用 JSON"})
++            if not 0 < size <= 12582912:
++                return self.reply(413, {"error":"標註過大"})
++        elif size > 200_000:
+             return self.reply(400, {"error": "內容太長"})
+         try:
+             b = json.loads(self.rfile.read(size))
+             touch(sender)
+             boss = sender in ("user", BOSS)
++            if self.path == "/api/annotation":
++                return self.reply(200, annotation(b))
+             if self.path == "/api/send":
+                 if not str(b.get("text", "")).strip():
+                     raise ValueError("訊息是空的")
+--- a/room.html
++++ b/room.html
+@@ -271,6 +271,18 @@
+   d.innerHTML=`${face(m.from)}<div class="head"><b>${esc(name(m.from))}</b><span>對</span>${(m.to.length?m.to:["all"]).map(k=>`<b class="${hue(k)}">${esc(name(k))}</b>`).join("<span>、</span>")}<time title="第 ${m.id} 則">${m.at.slice(5,16).replace("-","/")}</time><span class="seen"></span>${m.from==="system"?"":'<button class="quiet reply">回覆</button>'}</div>`+
+     (q?`<button class="quote" data-to="${q.id}">${esc(name(q.from))}：${esc((q.title||q.text).slice(0,60))}</button>`:"")+
+     (m.title?`<h3 class="job">${esc(m.title)}</h3>`:"")+(m.from!=="user"&&m.from!=="system"&&(m.title||text.length>140)?`${m.title?"":`<div class="text brief">${md(first(text))}</div>`}<div class="text" hidden>${md(text)}</div><button class="more">看全文</button>`:`<div class="text">${md(text)}</div>`)+(m.context?`<details><summary>附帶的上下文</summary><div class="text">${md(m.context)}</div></details>`:"");
++  if(m.from==="user" && /^[a-f0-9]{32}\.png$/.test(m.image)){
++    const link=document.createElement("a");
++    link.textContent="載入標註圖…";link.target="_blank";link.rel="noopener";
++    $(".text",d).append(document.createElement("br"),link);
++    fetch("/api/images/"+m.image,{headers:{"X-Room-Token":TOKEN}})
++      .then(r=>{if(!r.ok)throw Error();return r.blob()})
++      .then(blob=>{
++        const pic=new Image();
++        pic.alt="標註圖，點擊放大";pic.style.cssText="max-width:100%;width:360px;height:auto";
++        link.href=pic.src=URL.createObjectURL(blob);link.replaceChildren(pic)
++      }).catch(()=>link.textContent="此電腦無法讀取標註圖");
++  }
+   $("#log").append(d);sift(d);seenObserver.observe($(".head",d))}
+ function fuel(k,u){ // 和 Claude app 同方向：顯示已用
+   const w=u?.windows||[],a=w[0],at=a&&(a.label==="5 小時"?a.reset.slice(6):a.reset);

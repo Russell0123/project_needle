@@ -389,7 +389,7 @@ class Studio(Workspace, tk.Tk):
             loose = [str(i) for i, (a, b) in enumerate(zip(raw["objects"], doc["objects"]), 1)
                      if "centerline" in a and "centerline" not in b]
             self.saved = doc
-            self.path = Path(path)
+            self.path = Path(path) if self.can_save_here(Path(path)) else None
             self.history = []
             self.future.clear()
             self.tell(f"已開啟。第 {'、'.join(loose)} 件的兩側和中心線對不上，已當一般平包針。"
@@ -412,11 +412,17 @@ class Studio(Workspace, tk.Tk):
             defaultextension=".json",
             filetypes=[("Studio", "*.json")],
             initialfile=self.path.name if self.path else "未命名.json",
-            initialdir=str(self.path.parent) if self.path else None,
+            initialdir=str(self.path.parent) if self.path else getattr(self, "review_dir", None),
         )
         return bool(path) and self.write(Path(path))
 
+    def can_save_here(self, path):
+        return not hasattr(self, "review_dir") or path.resolve().is_relative_to(self.review_dir)
+
     def write(self, path):
+        if not self.can_save_here(path):
+            self.tell(f"體驗版請另存到 {self.review_dir}")
+            return False
         # 先寫同資料夾的暫存檔再替換，中途失敗時原檔完好。
         temp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
         try:
@@ -949,7 +955,8 @@ class Studio(Workspace, tk.Tk):
         self.entries[key] = entry
         self.errors[key] = tk.Label(self.panel, fg="#932222", bg="white",
                                     anchor="w", justify="left", wraplength=260)
-        entry.bind("<FocusOut>", lambda e: self.apply() if entry.winfo_exists() else None)
+        entry.bind("<FocusOut>", lambda e: self.apply() if entry.winfo_exists()
+                   and not getattr(self, "annotating", False) else None)
 
     def paint_color(self):
         color = self.doc["objects"][self.index]["color"]

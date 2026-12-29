@@ -18,6 +18,7 @@ HINTS = {
     "復原": "撤回上一步  Ctrl+Z", "重做": "重做上一步  Ctrl+Y / Ctrl+Shift+Z",
     "重算預覽": "切換針路預覽  Ctrl+Enter", "匯出 DST": "輸出機器檔與色表  Ctrl+E",
     "匯出 ▾": "打樣包、工作單  Alt+X", "適合視窗": "重設縮放與位置  Ctrl+0",
+    "標註": "圈出問題並寫給總控  F8",
     "播放": "播放或暫停針路  空白鍵", "刪除": "刪除選取物件  Delete",
     "＋平包針": "先選點法，至少點兩對。Ctrl+Z 退一點，Enter 完成",
     "完成": "完成繪製  Enter", "取消": "取消繪製，可復原  Esc",
@@ -64,6 +65,8 @@ class Workspace:
             self.winfo_screenwidth(), self.winfo_screenheight(), self.dpi_factor
         )
         self.geometry("%dx%d" % initial)
+        if hasattr(self, "review_dir"):
+            self.geometry("+12+12")
         self.minsize(*minimum)
         self.family = family
         self.zoom = 1
@@ -102,6 +105,9 @@ class Workspace:
         self.percent.pack(side="left")
         self.button(header, "＋", lambda: self.magnify(1.25), RAIL)
         self.button(header, "適合視窗", self.fit, RAIL)
+        from review_feedback import annotate
+        self.button(header, "標註", lambda: annotate(self), RAIL)
+        self.bind("<F8>", lambda event: annotate(self))
         self.info = tk.Label(header, bg=RAIL, fg="#cde2ed", padx=10)
         self.info.pack(side="left")
         self.state_label = tk.Label(header, bg=RAIL, fg="#ffe0a4")
@@ -323,6 +329,8 @@ class Workspace:
         dirty = self.doc != self.saved or self.pending() or bool(self.draft)
         name = self.path.name if self.path else "未命名"
         title = f"{name}{' ●' if dirty else ''} - Project Needle Studio {production.VERSION}"
+        if hasattr(self, "review_dir"):
+            title = "體驗版 · " + title
         if title != self.title():
             self.title(title)
         count = len(self.history) + len(self.draft) + int(self.pending())
