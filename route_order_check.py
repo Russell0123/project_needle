@@ -7,6 +7,7 @@
 
 import itertools
 import json
+import math
 import random
 from copy import deepcopy
 
@@ -193,6 +194,33 @@ for width, gap in ((3, 1.5), (2, 1.1), (6, 2.8)):
     plan = check(f"鋸齒寬 {width} 相距 {gap}", validate(tail))
     assert not plan["changed"] and plan["exposed"] == 1, plan
     assert Plan(tail).exposed([0, 1, 3, 2]) == [(1, 3)]
+# 鋸齒的針在兩側，不在中線：中線算起來超過 3 mm 會跳針，側邊其實只有 1.8 mm
+aside = design(("fill", BLUE, box(3, 3, 44, 44)), ("zigzag", RED, [[14, 8], [14, 18]]), ("fill", RED, box(18, 19.5, 6, 8)))
+aside["objects"][1]["params"]["width"] = 6
+assert Plan(aside).link(1, False, 2, False)[0][1] == 1 and Plan(aside).exposed([0, 1, 2]) == [(1, 2)]
+# 自動收針不一定停在最近的地方：最近處有紅色墊著，別處沒有，還是可能露出來
+for kind in ("contour", "circular", "fill", "satin"):
+    points = [[7, 8], [7, 28], [12, 8], [12, 28]] if kind == "satin" else [[7, 8], [12, 8], [12, 28], [7, 28]]
+    part = design(("fill", BLUE, box(3, 3, 44, 44)), ("fill", RED, box(11, 7, 4, 14)),
+                  (kind, RED, points), ("fill", RED, box(14, 8, 5, 20)))
+    assert (2, 3) in Plan(part).exposed([0, 1, 2, 3]), kind
+# 起針：填針固定從離上一針最近的邊開始，平包針不一定
+for kind, points, want in (("fill", [[16, 8], [21, 8], [21, 28], [16, 28]], []),
+                           ("satin", [[16, 8], [16, 28], [21, 8], [21, 28]], [(2, 3)])):
+    begin = design(("fill", BLUE, box(3, 3, 44, 44)), ("fill", RED, box(12, 16.5, 5, 3)),
+                   ("run", RED, [[14, 17], [14, 18]]), (kind, RED, points))
+    assert Plan(begin).exposed([0, 1, 2, 3])[-1:] == want, kind
+# 差一點點才 3 mm 也要算到，不受每 0.5 mm 取一點影響
+close = design(("fill", BLUE, box(3, 3, 44, 44)), ("fill", RED, box(7, 8, 5, 20)), ("run", RED, [[14.995, 18.25], [20, 18.25]]))
+assert Plan(close).exposed([0, 1, 2]) == [(1, 2)]
+# 收縮補償往外繡，實際更近
+pulled = design(("fill", BLUE, box(3, 3, 44, 44)), ("satin", RED, [[7, 8], [7, 28], [12, 8], [12, 28]]), ("run", RED, [[15.3, 8], [15.3, 28]]))
+assert Plan(pulled).exposed([0, 1, 2]) == []
+pulled["objects"][1]["params"]["pull_mm"] = 0.5
+assert Plan(pulled).exposed([0, 1, 2]) == [(1, 2)]
+# 波紋停在最裡面那一圈，離中心有一點距離
+spiral = Plan(design(("ripple", RED, [[12, 14], [28, 14], [28, 20], [18, 20], [18, 30], [12, 30]]))).shapes[0]
+assert max(math.dist(spiral.end[0][0], p) for p in spiral.last) > 0.61, "真 DST 量到差 0.61 mm"
 # 只是圍成一圈、中間空的，蓋不住裡面的連接線
 RINGS = {
     "平針圈": ("run", box(8, 8, 20, 20) + [[8, 8]]),
