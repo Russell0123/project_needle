@@ -195,6 +195,7 @@ def window_check():
 
     try:
         app.geometry("%dx%d" % app.minsize())
+        app.use("節點")
         app.update()
         assert app.buttons["加點"]["state"] == app.buttons["刪點"]["state"] == "disabled"
         two = execute(execute(BAR, "rungs", lines=[[[9, 10], [19, 10]], [[9, 30], [19, 30]]]),

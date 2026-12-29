@@ -239,7 +239,7 @@ def window_check(root):
         app.update()
         assert app.parts, app.status["text"]
         with patch("studio.filedialog.askdirectory", return_value=str(root)):
-            app.exports.invoke("打樣包")
+            app.buttons["打樣包"].invoke()
         import zipfile
 
         with zipfile.ZipFile(next(root.glob("*.zip"))) as z:

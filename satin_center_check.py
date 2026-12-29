@@ -167,7 +167,7 @@ def window_check(root):
         assert panel.band.winfo_ismapped()
         for n, p in enumerate(BEND, 1):
             click(p)
-            assert panel.message["text"] == "" and f"已點 {n} 點" in app.info["text"]
+            assert panel.message["text"] == "" and f"已點 {n} 點" in app.step_label["text"]
             assert bool(app.c.find_withtag("satin-band")) == (n > 1), "邊畫邊看到色帶"
             assert (app.guide_finish["state"] == "normal") == (n > 1)
         app.undo()

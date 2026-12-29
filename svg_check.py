@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     def click(label):
         if label in ("打樣包", "工作單"):
-            app.exports.invoke(label)
+            app.buttons[label].invoke()
         else:
             app.buttons[label].invoke()
         app.update()
@@ -119,6 +119,7 @@ with tempfile.TemporaryDirectory() as tmp:
     select(0)
     before, _ = check("before")
     click("重算預覽")
+    app.use("節點")
     for event, x in [
         ("<Motion>", 110),
         ("<Button-1>", 110),

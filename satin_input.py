@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 import tkinter as tk
 
+import theme
+
 import centerline
 from studio_geometry import check_geometry, intersects, simple, closed_band
 
@@ -70,13 +72,13 @@ class SatinInput(tk.Frame):
         for value, label in (("pairs", "左右成對點"), ("rails", "先點完整左側，再點右側"),
                              ("center", "畫中心線，設定寬度")):
             button = tk.Radiobutton(self, text=label, variable=self.order, value=value,
-                                    command=self.choose, bg="white", fg="#142f46")
+                                    command=self.choose, bg="white", fg="#1c2b2a")
             button.pack(anchor="w")
             self.options[value] = button
         self.band = tk.Frame(self, bg="white")  # 只有畫中心線時出現
         self.width = tk.StringVar(self, "3")
         self.smooth = tk.BooleanVar(self, True)
-        tk.Label(self.band, text="寬度 mm", bg="white", fg="#142f46").pack(side="left")
+        tk.Label(self.band, text="寬度 mm", bg="white", fg="#1c2b2a").pack(side="left")
         self.width_box = tk.Entry(self.band, textvariable=self.width, width=6)
         self.width_box.pack(side="left", padx=6)
         self.width_box.bind("<Return>", self.width_done)
@@ -119,7 +121,7 @@ class SatinInput(tk.Frame):
         split = bool(split and split.get())
         if center:
             message = self.check_center(points, split)
-            self.next_step = f"中心線 · 已點 {len(points)} 點"
+            self.next_step = f"中心線，已點 {len(points)} 點"
             guide = "沿著中間點一條線，色帶會照寬度往兩邊各長一半。"
         elif self.order.get() == "pairs":
             self.error = problem(self.left, self.right, split)
@@ -135,11 +137,14 @@ class SatinInput(tk.Frame):
             # 還不知道左側點到哪裡為止，所以按完成才檢查，也不先畫色帶。
             self.error = "左右至少各兩點。" if len(points) < 4 else ""
             message = self.check_rails(split) if points and points == self.failed else ""
-            self.next_step = f"分側輸入 · 已點 {len(points)} 點"
+            self.next_step = f"分側，已點 {len(points)} 點"
             guide = "先點完整左側，再同方向點右側，兩側點數要一樣。按完成時檢查。"
+        # 還沒點完一對、還不到兩對，是正常進度，不用錯誤的顏色
+        waiting = "還缺右點" in message or "請補第" in message
+        self.message.config(fg=theme.MUTE if waiting else theme.RED)
         self.message.config(text=message)
         self.app.instructions.config(
-            text=f"{self.next_step}\n{guide}\n{'至少兩點' if center else '至少兩對'}。Enter 完成，Ctrl+Z 退一點，Esc 取消。"
+            text=f"{guide}{'至少兩點' if center else '至少兩對'}。\n點錯按 Ctrl+Z。"
         )
 
     def check_center(self, points, split):

@@ -115,7 +115,7 @@ def check(app, clock):
     app.start("run")
     app.update()
     assert app.guide.winfo_ismapped() and "平針" in app.instructions["text"]
-    assert not rows.winfo_ismapped() and not app.inspector.winfo_ismapped()
+    assert rows.winfo_ismapped() and not app.inspector.winfo_ismapped()  # 定稿第九版：清單留著，只換設定區
     assert app.c.winfo_width() == width
     app.draft = [[1, 1], [2, 2]]
     app.draw()

@@ -5,6 +5,7 @@ from unittest.mock import patch
 from uuid import uuid4
 import tkinter as tk
 
+import ruler
 from route_audit import summary
 from studio import Studio
 from windows_dpi_check import clipped_controls
@@ -24,7 +25,7 @@ def footer_check(out, dpi):
         app.update()
         c = app.c
         rulers = [(c.coords(i), c.itemcget(i, "text")) for i in c.find_withtag("ruler")]
-        assert len(rulers) == 22
+        assert len(rulers) == 2 * (50 // ruler.step(app.scale, app.dpi_factor) + 1)
         return (app.status.master.winfo_height(), c.winfo_width(), c.winfo_height(), rulers)
 
     failures = []
@@ -138,7 +139,10 @@ def check(app, out):
     key("<space>", app.buttons["回起點"])
     assert calls == ["播放", "回起點"], calls
     checked = app.ref_visible.get()
-    key("<space>", app.ref_toggle)
+    box = tk.Checkbutton(app, variable=app.ref_visible)  # 焦點在勾選框時，空白鍵是勾選，不是播放
+    box.place(x=0, y=0)
+    key("<space>", box)
+    box.destroy()
     assert app.ref_visible.get() != checked and calls == ["播放", "回起點"]
     app.reset()
     print("PASS shortcuts and focus")

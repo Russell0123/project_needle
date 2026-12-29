@@ -47,7 +47,7 @@ def check(app):
     begin("rails")
     for n, p in enumerate(left + right, 1):
         click(p)
-        assert message() == "" and f"已點 {n} 點" in app.info["text"], (n, message())
+        assert message() == "" and f"已點 {n} 點" in app.step_label["text"], (n, message())
         assert not app.c.find_withtag("satin-band") and not app.c.find_withtag("satin-pair")
         assert len(app.c.find_withtag("satin-number")) == n
         assert can_finish() == (n >= 4)
@@ -84,7 +84,7 @@ def check(app):
     # 3 葉尖
     begin("pairs", [[20, 10], [20, 10]])
     assert message() == "第 1 對太窄（0.00 mm）。尖端左右請隔開至少 0.4 mm，Ctrl+Z 退一點。"
-    assert "請先退回" in app.info["text"] and "第 2 對" not in panel.next_step
+    assert "請先退回" in app.step_label["text"] and "第 2 對" not in panel.next_step
     assert app.draft == [[20, 10], [20, 10]], "不能自動撐開使用者的點"
     app.undo()
     click([20.4, 10])

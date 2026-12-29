@@ -18,6 +18,9 @@ class Harness(Workspace):
     def ready(self):
         return self.allowed
 
+    def switch(self):
+        return self.ready()
+
     def refresh(self):
         self.refresh_count += 1
         self.layers()

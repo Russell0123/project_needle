@@ -81,7 +81,7 @@ with tempfile.TemporaryDirectory() as tmp:
             )
             click("平移")
             drag((300, 300), (332, 320))
-            click("選取")
+            click("鋼筆")
             assert app.draft == pts[:1]
             box = app.c.bbox("reference")
             assert all(
@@ -131,7 +131,7 @@ with tempfile.TemporaryDirectory() as tmp:
     click("＋")
     click("平移")
     drag((200, 220), (255, 245))
-    click("選取")
+    click("節點")
     drag(app.screen(8, 26), app.screen(6, 26))
     expected = json.loads(Path("example/svg/after/project.json").read_text())
     assert app.doc == expected, app.doc

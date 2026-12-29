@@ -48,7 +48,7 @@ def check(app):
                 click(point)
                 if order == "pairs":
                     ready(n >= 4 and n % 2 == 0)
-                    assert ("右側" if n % 2 else "左側") in app.info["text"]
+                    assert ("右側" if n % 2 else "左側") in app.step_label["text"]
                     lines = app.c.find_withtag("satin-pair")
                     assert len(lines) == n // 2
                     for line, a, b in zip(lines, left, right):

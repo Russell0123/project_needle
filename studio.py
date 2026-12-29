@@ -11,6 +11,7 @@ from sample_pack import package
 import centerline
 import feedback
 import nodes
+import ruler
 import production
 from machine_panel import paint_marks
 from thread_plan import LABELS
@@ -30,13 +31,12 @@ from studio_core import (
     validate,
 )
 
-NAVY = "#142f46"
-GREEN = "#087b72"
 PALETTE = ["#148678", "#172B43", "#E79924", "#BB4959", "#67509A"]
-BG = "#eaf1f4"
 
 
-from workspace_ui import DARK, Workspace
+import theme
+from theme import GREEN, INK as NAVY
+from workspace_ui import Workspace
 
 
 def enable_windows_dpi():
@@ -51,15 +51,20 @@ def enable_windows_dpi():
 
 class Studio(Workspace, tk.Tk):
     adding = False  # 加點模式
+    editing = "選取"  # 沒在畫圖時的工具：選取或節點
+    last_pen = "run"  # 上次的畫法
     drag_from = None  # 按下的位置
 
     def __init__(self):
         enable_windows_dpi()
         super().__init__()
-        family = "Microsoft JhengHei" if os.name == "nt" else "Noto Sans CJK TC"
-        self.option_add("*Font", (family, 10))
+        self.dpi_factor = self.winfo_pixels("1i") / 96 if os.name == "nt" else 1
+        self.option_add("*Font", theme.font(self.dpi_factor))
+        for name, value in (("relief", "flat"), ("highlightThickness", max(1, round(self.dpi_factor))),
+                            ("highlightBackground", theme.EDGE), ("highlightColor", GREEN)):
+            self.option_add(f"*Entry.{name}", value)
         feedback.install(self)
-        self.configure(bg=BG)
+        self.configure(bg=theme.MAT)
         self.temp = tempfile.TemporaryDirectory()
         self.pool = ThreadPoolExecutor(1)
         self.buttons = {}
@@ -85,41 +90,9 @@ class Studio(Workspace, tk.Tk):
         self.busy = False
         self.timer = None
         self.position = None
-        bar = tk.Frame(self, bg=NAVY, pady=6, padx=12)
-        bar.pack(fill="x")
-        tk.Label(
-            bar,
-            text="NEEDLE   /   製版",
-            font=(family, 14, "bold"),
-            bg=NAVY,
-            fg="white",
-        ).pack(side="left", padx=10)
-        for label, fn in [
-            ("底圖", self.reference),
-            ("匯入 SVG", self.import_svg),
-            ("開啟", self.open),
-            ("儲存", self.save),
-            ("另存", self.save_as),
-            ("復原", self.undo),
-            ("重做", self.redo),
-            ("重算預覽", self.preview),
-            ("匯出 DST", self.output),
-        ]:
-            self.button(
-                bar,
-                label,
-                fn,
-                GREEN if label == "匯出 DST" else NAVY,
-            )
-        self.button(bar, "匯出 ▾", self.show_exports, NAVY)
-        self.exports = tk.Menu(self, tearoff=False)
-        self.exports.add_command(label="打樣包", command=self.pack_sample)
-        self.exports.add_command(label="工作單", command=lambda: self.switch() and production.print_sheet(self))
-        self.bind("<Alt-x>", self.show_exports)
-        for key in ("<Return>", "<Down>"):
-            self.buttons["匯出 ▾"].bind(key, self.show_exports)
-        self.layout(family, KINDS, CLOSED)
+        self.layout(KINDS, CLOSED)
         self.c.bind("<Button-1>", self.press)
+        self.c.bind("<Double-Button-1>", self.double)
         self.c.bind("<B1-Motion>", self.motion)
         self.c.bind("<ButtonRelease-1>", self.release)
         self.bind("<Escape>", lambda e: self.reset())
@@ -132,38 +105,6 @@ class Studio(Workspace, tk.Tk):
         self.bind("<space>", self.shortcut)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.refresh()
-
-    def show_exports(self, event=None):
-        b = self.buttons["匯出 ▾"]
-        if b["state"] != "disabled":
-            self.exports.activate(0)
-            self.exports.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height(), 0)
-        else:
-            self.tell(self.why("匯出 ▾"))
-        return "break"
-
-    def button(self, parent, label, fn, bg="#dce8ec"):
-        b = tk.Button(
-            parent,
-            text=label,
-            bg=bg,
-            fg=NAVY if bg == "#dce8ec" else "white",
-            command=fn,
-            padx=10,
-            pady=4,
-            relief="flat",
-            bd=0,
-            highlightthickness=0,
-            cursor="hand2",
-        )
-        if parent is getattr(self, "rail", None):
-            b.config(anchor="w", padx=7, pady=5)
-            b.pack(fill="x", pady=1)
-        else:
-            b.pack(side="left", padx=2)
-        b.base_bg = bg
-        self.buttons[label] = b
-        self.hint(b, label)
 
     def shortcut(self, event):
         # Native controls handle Space through their own Tk class bindings.
@@ -220,13 +161,13 @@ class Studio(Workspace, tk.Tk):
         row = tk.Frame(box, bg="white")
         row.pack(anchor="e")
         for label in labels:
-            back = (colors or {"儲存": NAVY}).get(label, "#dce8ec")
+            back = (colors or {"儲存": GREEN}).get(label, theme.OPT)
             b = tk.Button(
                 row,
                 text=label,
                 command=lambda label=label: choose(label),
                 bg=back,
-                fg=NAVY if back == "#dce8ec" else "white",
+                fg=NAVY if back == theme.OPT else "white",
                 relief="flat",
                 padx=14,
                 pady=5,
@@ -248,7 +189,7 @@ class Studio(Workspace, tk.Tk):
         return answer[0]
 
     def tool_name(self):
-        return "孔洞" if self.mode == "hole" else KINDS.get(self.mode, "")
+        return {"hole": "洞", "manual": "逐針"}.get(self.mode) or KINDS.get(self.mode, "")
 
     def shortfall(self):
         """目前畫的為什麼還不能完成；可以完成就回空字串。"""
@@ -303,7 +244,7 @@ class Studio(Workspace, tk.Tk):
         self.draft = []
         self.add_points(False)
         self.draw()
-        self.tell("選物件後可拖曳白色節點，參數按 Enter 或離開欄位確認。")
+        self.tell("點物件來選取，點兩下改節點。")
 
     def update_doc(self, doc, i):
         self.warning.pack_forget()
@@ -527,6 +468,8 @@ class Studio(Workspace, tk.Tk):
         self.reset()
         self.panning = False
         self.mode = k
+        if k != "hole":
+            self.last_pen = k
         if k == "satin":
             self.satin_input.order.set(self.satin_input.preferred)
         self.edit_group = None
@@ -610,6 +553,9 @@ class Studio(Workspace, tk.Tk):
                 params={"split_mm": 7} if self.mode == "satin" and self.split_draft.get() else {},
                 **extra,
             )
+        if not self.mode:
+            self.edit_nodes()  # 畫完直接可以調整點
+            self.draw()
 
     def order(self, v):
         if self.index < 0 or not self.ready():
@@ -830,8 +776,9 @@ class Studio(Workspace, tk.Tk):
             self.reset()  # 針路預覽裡看不到邊線
         if want == self.adding:
             return
+        if want:
+            self.edit_nodes()
         self.adding = want
-        self.mark("加點", want, DARK)
         self.draw()
         if want:
             self.tell("在邊線上點一下就加一點，加完可直接拖。Esc 結束。")
@@ -899,6 +846,7 @@ class Studio(Workspace, tk.Tk):
             return
         obj = self.doc["objects"][self.index]
         lines = list(obj.get("rungs", []))
+        self.edit_nodes()
         try:
             if action == "add":
                 lines = add_rung(obj)
@@ -939,6 +887,7 @@ class Studio(Workspace, tk.Tk):
 
     def type_rung(self, *args):
         text, count = self.rung_number.get(), len(self.doc["objects"][self.index].get("rungs", []))
+        self.edit_nodes()
         self.pick_rung(int(text)-1 if text.isdecimal() and 1 <= int(text) <= count else None)
 
     def refresh(self):
@@ -954,17 +903,16 @@ class Studio(Workspace, tk.Tk):
             thread = {name: obj.get("thread", {}).get(name, "") for name in LABELS}
             self.toggles = {}
             if obj["kind"] in CLOSED:
-                methods = tk.Frame(self.panel, bg="white")
+                methods = tk.Frame(self.panel, bg=theme.OPT)
                 methods.pack(fill="x", pady=3)
                 for key, label in CLOSED.items():
                     self.button(
                         methods,
                         label,
                         lambda target=key: self.method(target),
-                        "#dce8ec",
-                    )
-                    self.mark(label, obj["kind"] == key, "#dce8ec")
-                    self.buttons[label].config(padx=6)
+                        look="choice",
+                    ).config(padx=round(8 * self.dpi_factor))
+                    self.mark(label, obj["kind"] == key)
             for key, value in {
                 "color": obj["color"],
                 **thread,
@@ -992,7 +940,7 @@ class Studio(Workspace, tk.Tk):
                             bg="white",
                             fg=NAVY,
                         ).pack(side="left")
-                    entry = tk.Entry(row, textvariable=v, width=14)
+                    entry = tk.Entry(row, textvariable=v, width=11)
                     entry.pack(side="right")
                     self.watch_field(key, entry)
                     if key == "spacing":
@@ -1042,7 +990,7 @@ class Studio(Workspace, tk.Tk):
                     text=tip,
                     bg="white",
                     fg=GREEN,
-                    wraplength=242,
+                    wraplength=round(230 * self.dpi_factor),
                     justify="left",
                 ).pack(anchor="w", pady=4)
             actions = tk.Frame(self.panel, bg="white")
@@ -1082,8 +1030,7 @@ class Studio(Workspace, tk.Tk):
             self.rung_number.trace_add("write", self.type_rung)
         self.shown, self.rung_count = shown, count
         self.params_title.config(
-            text="針法參數"
-            + ("    /    " + KINDS[obj["kind"]] if self.index >= 0 else "")
+            text="針法" + ("　" + KINDS[obj["kind"]] if self.index >= 0 else "")
         )
         self.initial = self.values()
         if self.index >= 0:
@@ -1232,7 +1179,11 @@ class Studio(Workspace, tk.Tk):
             self.draw()
             return
         tags = self.c.gettags("current")
-        if not any(tag.startswith(("rung", "node")) for tag in tags):
+        if self.editing == "選取":  # 只選物件；點和方向線要切到節點工具才動得到
+            found = [t for item in self.c.find_overlapping(e.x-3, e.y-3, e.x+3, e.y+3)
+                     for t in self.c.gettags(item) if t.startswith("obj")]
+            tags = found[-1:]
+        elif not any(tag.startswith(("rung", "node")) for tag in tags):
             near = [t for item in self.c.find_overlapping(e.x-4, e.y-4, e.x+4, e.y+4)
                     for t in self.c.gettags(item)]
             for kind in ("node", "line"):  # 方向線常壓在白點上，先認白點
@@ -1266,6 +1217,20 @@ class Studio(Workspace, tk.Tk):
             if tag.startswith("obj"):
                 self.index = int(tag[3:])
                 self.refresh()
+
+    def double(self, e):
+        """點兩下：選取工具切到節點，節點工具在邊線上加點；其他時候當成再點一下。"""
+        if self.mode or self.panning or self.parts or self.adding or self.busy or self.index < 0:
+            return self.press(e)
+        if self.editing == "選取":
+            obj = f"obj{self.index}"
+            if any(obj in self.c.gettags(i) for i in self.c.find_overlapping(e.x-3, e.y-3, e.x+3, e.y+3)):
+                return self.use("節點")
+        elif self.node is None and self.rung is None:
+            x, y = 25 + (e.x-self.cx)/self.scale, 25 + (e.y-self.cy)/self.scale
+            if nodes.locate(self.doc["objects"][self.index], (x, y))[0] * self.scale <= 8 and self.ready():
+                return self.insert_node(e)
+        self.press(e)
 
     def motion(self, e):
         if self.panning:
@@ -1347,6 +1312,8 @@ class Studio(Workspace, tk.Tk):
 
     def draw(self, ghost=None):
         self.draw_canvas(ghost)
+        if self.winfo_exists():
+            ruler.draw(self.c, self.scale, *self.screen(0, 0), self.dpi_factor)
         paint_marks(self)
 
     def draw_canvas(self, ghost=None):
@@ -1358,25 +1325,21 @@ class Studio(Workspace, tk.Tk):
             c.create_window(c.winfo_width()/2, c.winfo_height()/2, window=self.welcome)
         x0, y0 = self.screen(0, 0)
         x1, y1 = self.screen(50, 50)
-        c.create_rectangle(x0 + 4, y0 + 5, x1 + 4, y1 + 5, fill="#c0cdd7", outline="")
-        c.create_rectangle(x0, y0, x1, y1, fill="white", outline="#acbcc9")
+        c.create_rectangle(x0, y0, x1, y1, fill="white", outline="")
         self.background()
         for j in range(51):
             if j % 5 and self.scale < 10:
                 continue
             x, y = self.screen(j, j)
-            ink = "#d0dbea" if j % 5 == 0 else "#f0f4fa"
+            ink = "#d5dfdc" if j % 5 == 0 else "#eef3f1"
             c.create_line(x, y0, x, y1, fill=ink)
             c.create_line(x0, y, x1, y, fill=ink)
-            if j % 5 == 0:
-                c.create_text(x, y0 - 15, text=j, fill=NAVY, tags="ruler")
-                c.create_text(x0 - 16, y, text=j, fill=NAVY, tags="ruler")
         if self.parts:
             ox, oy = self.stitch_center
             count = sum(len(p) for _, p in self.parts)
             left = count if self.position is None else self.position
             self.info.config(
-                text=f"DST    {left} / {count} 點    ·    實物尺寸與機台跳剪未驗"
+                text=f"{count} 針" if self.position is None else f"{left} / {count} 針"
             )
             last = None
             for col, points in self.parts:
@@ -1410,11 +1373,7 @@ class Studio(Workspace, tk.Tk):
         if not self.busy:
             self.buttons["重算預覽"].config(text="重算預覽")
         self.info.config(
-            text=(
-                (self.satin_input.next_step if self.mode == "satin" else
-                 "畫孔洞" if self.mode == "hole" else KINDS.get(self.mode, "設計"))
-                + "    /    50 × 50 mm    ·    主格 5 mm"
-            )
+            text="還沒算針路" if self.doc["objects"] else ""
         )
         self.draw_objects(c, ghost)
 
@@ -1436,7 +1395,8 @@ class Studio(Workspace, tk.Tk):
                 return [self.screen(x, y) for x, y in points]
 
             if chosen:
-                handles = screen(pts + hole)
+                if self.mode or self.editing == "節點":  # 選取工具不顯示可拖的點
+                    handles = screen(pts + hole)
                 if self.mode == "satin":
                     self.satin_input.paint(c, self.screen)
                     continue
@@ -1473,13 +1433,13 @@ class Studio(Workspace, tk.Tk):
                 half = len(obj["points"]) // 2
                 lit.add((self.node + half) % (2*half))
         for j, (x, y) in enumerate(handles):
-            c.create_oval(
+            c.create_rectangle(
                 x - 5,
                 y - 5,
                 x + 5,
                 y + 5,
                 fill="#ff7a00" if j in lit else "white",
-                outline=NAVY,
+                outline=GREEN,
                 width=2,
                 tags=f"node{j}",
             )
@@ -1501,7 +1461,7 @@ class Studio(Workspace, tk.Tk):
                 c.create_line(*ends, fill=ink, width=4 if chosen else 2, tags=f"line{j}")
                 c.create_text(ends[0][0]+8, ends[0][1]-8, text=str(j+1),
                               fill="#b34700" if chosen else "#124989", tags=f"line{j}")
-                for k, (x, y) in enumerate(ends):
+                for k, (x, y) in enumerate(ends if self.editing == "節點" else ()):
                     c.create_rectangle(
                         x - 4,
                         y - 4,
