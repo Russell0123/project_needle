@@ -2,6 +2,7 @@
 
 import math, re
 from xml.etree import ElementTree as ET
+from studio_geometry import hole_fields, project_version, area2
 from studio_core import blank, defaults, validate
 
 SVG = "{http://www.w3.org/2000/svg}"
@@ -205,27 +206,31 @@ def parse(raw):
         kind = "run" if fill == "none" else "fill"
         fill_rule = style.get("fill-rule", "nonzero")
         require(fill_rule in ("nonzero", "evenodd"), "不支援填色規則")
-        hole = []
+        inner = []
         d = node.get("d", "")
         if tag == "path" and len(re.findall(r"[Mm]", d)) > 1:
             require(
                 kind == "fill" and fill_rule == "evenodd",
-                "多子路徑只接受 evenodd 實色單孔",
+                "多子路徑只接受 evenodd 實色填針",
             )
             rings = re.findall(r"M[^MmZz]*[Zz]", d)
             require(
-                len(rings) == 2 and re.sub(r"M[^MmZz]*[Zz]", "", d).strip() == "",
-                "只接受兩個各自封閉的外框與單孔",
+                len(rings) >= 2 and re.sub(r"M[^MmZz]*[Zz]", "", d).strip() == "",
+                "只接受各自封閉的外框與孔洞",
             )
             require(
                 not re.search(r"[CQ]", "".join(rings)),
-                "單孔匯入目前僅接受折線",
+                "孔洞匯入目前僅接受折線",
             )
-            pts, closed = shape(tag, {"d": rings[0]}, point)
-            hole, _ = shape(tag, {"d": rings[1]}, point)
-            if hole[-1] == hole[0]:
-                hole.pop()
-            require(len(hole) >= 3, "孔洞至少要有三個節點")
+            require(len(rings) <= 21, "每件最多 20 個洞")
+            for data in rings:
+                loop, closed = shape(tag, {"d": data}, point)
+                if loop[-1] == loop[0]:
+                    loop.pop()
+                require(len(loop) >= 3, "每圈至少要有三個節點")
+                inner.append(loop)
+            pts = max(inner, key=lambda loop: abs(area2(loop)))
+            inner.remove(pts)
         else:
             pts, closed = shape(tag, node.attrib, point)
         if kind == "fill":
@@ -234,7 +239,7 @@ def parse(raw):
                 pts.pop()
         elif closed and pts[-1] != pts[0]:
             pts.append(pts[0][:])
-        total += len(pts) + len(hole)
+        total += len(pts) + sum(map(len, inner))
         require(total <= 2048 and len(doc["objects"]) < 64, "匯入上限 64 件、2048 節點")
         doc["objects"].append(
             dict(
@@ -244,10 +249,11 @@ def parse(raw):
                 params=defaults(kind),
                 svg_layer=" / ".join(layer),
                 svg_id=node.get("id", ""),
-                **({"hole": hole} if hole else {}),
+                **hole_fields(inner),
             )
         )
 
     visit(root, dict(fill="#000000", stroke="none"), [], 0)
     require(total, "沒有可匯入物件")
+    doc["version"] = project_version(doc["objects"])
     return validate(doc), w, h

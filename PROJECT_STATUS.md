@@ -267,3 +267,8 @@ studio_geometry.simple 改成只比對範圍重疊的邊，4 萬個隨機圖形�
 | 合成 | Windows | Linux | 實繡 |
 | --- | --- | --- | --- |
 | outline_check 通過，12 處改壞都失敗 | quiet.py 下另 32 支檢查通過（含 windows_cli_check）。37 份既有專案的存檔、SVG、DST、audit.json、threads.csv 與 fa5bf9a 逐位元組相同 | 未驗 | 未驗 |
+
+### #445 多洞底層（9235397）
+- 自製 2、3、7 洞與田字共 16 洞。Windows Ink/Stitch 實跑及獨立 DST 回讀，孔內落針、針步橫越皆零。七洞與田字修正 6、7 處，田字指令 1、2 是首針前定位，共涉孔 3 次。
+- 37 份既有專案 JSON 序列化、SVG、DST 逐位元組相同。25 項回歸通過，故意忽略孔洞時新測試失敗。版本與介面交接見 02 README。
+- 未驗總控外跑、介面、Linux、Wilcom 實機與實繡。

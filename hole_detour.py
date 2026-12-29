@@ -7,7 +7,7 @@ from math import ceil, dist, floor
 from dst_audit import records
 from pn03.needle import record
 from route_audit import interior, penetrates
-from studio_geometry import edges, intersects
+from studio_geometry import holes, edges, intersects
 
 
 def ring(points):
@@ -15,7 +15,7 @@ def ring(points):
 
 
 def corner(obj, a, b, bounds):
-    hole, outer = ring(obj["hole"]), ring(obj["points"])
+    hole, outer = ring(holes(obj)[obj.get("repair_index", 0)]), ring(obj["points"])
     if interior(a, hole) or interior(b, hole):
         raise ValueError("原端點在孔內")
     limit = obj["params"].get("max")
@@ -50,7 +50,7 @@ def local_path(obj, events, n, blocked, bounds):
     """Replace one crossing, optionally absorbing one stitch on either side."""
     _, _, a, b = events[n-1]
     tip = corner(obj, a, b, bounds)
-    hole, outer = ring(obj["hole"]), ring(obj["points"])
+    hole, outer = ring(holes(obj)[obj.get("repair_index", 0)]), ring(obj["points"])
     short = dist(a, b) < 6
     options = []
 
@@ -103,14 +103,16 @@ def repair(doc, raw, report):
             raise ValueError(f"#{hit['record']} 非單一主人切角，保留原檔")
     if raw[20:23] != b"ST:" or not raw[23:30].strip().isdigit():
         raise ValueError("DST 缺少可更新的 ST 欄位")
-    targets = {h["record"]: h["object"] for h in blockers}
+    targets = {h["record"]: h for h in blockers}
     events = list(records(raw))
     plans = {}
     protected = set(targets)
-    for n, owner in sorted(targets.items()):
+    for n, hit in sorted(targets.items()):
+        owner = hit["object"]
+        obj = doc["objects"][owner-1]
         try:
             left, right, c, minimum = local_path(
-                doc["objects"][owner-1], events, n, protected, report["bounds_tenths_mm"]
+                dict(obj, repair_index=hit.get("hole_index", 1)-1), events, n, protected, report["bounds_tenths_mm"]
             )
         except ValueError as exc:
             raise ValueError(f"#{n} {exc}") from exc

@@ -5,7 +5,7 @@
 
 import math
 
-from studio_geometry import closed_band, rails_for
+from studio_geometry import holes, closed_band, rails_for
 
 KINDS = ("run", "bean")
 SOURCES = ("satin", "fill", "contour", "circular")
@@ -46,7 +46,7 @@ def rings(obj, hole=False):
             return [tidy(r) for r in loop]
         return [tidy(a + b[::-1] + a[:1])]  # 左側、尾端、右側反向、頭端
     found = []
-    for line in [obj["points"]] + ([obj["hole"]] if hole and obj.get("hole") else []):
+    for line in [obj["points"]] + (holes(obj) if hole else []):
         line = line[:-1] if line[0] == line[-1] else line
         found.append(tidy(line + line[:1]))
     return found

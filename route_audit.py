@@ -3,7 +3,7 @@
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from fractions import Fraction as F
 from dst_audit import records, inspect_dst
-from studio_geometry import edges, inside, intersects
+from studio_geometry import holes, fill_ratio, edges, inside, intersects
 from thread_plan import assignments
 
 
@@ -126,13 +126,13 @@ def audit(doc, folder):
                 )
     info["holes"] = []
     keys = ("interior_points", "stitch_segments", "jump_segments")
-    events = list(records(raw)) if any(o.get("hole") for o in doc["objects"]) else []
+    events = list(records(raw)) if any(holes(o) for o in doc["objects"]) else []
     states = jump_states(events, groups, doc["objects"])
     info["hole_blockers"] = []
-    for i, obj in enumerate(doc["objects"]):
-        if not obj.get("hole"):
-            continue
-        ring = [tuple(F(str(round(v, 6))) * 10 - 250 for v in pt) for pt in obj["hole"]]
+    polygons = ((i, j, polygon) for i, obj in enumerate(doc["objects"])
+                for j, polygon in enumerate(holes(obj), 1))
+    for i, j, polygon in polygons:
+        ring = [tuple(F(str(round(v, 6))) * 10 - 250 for v in pt) for pt in polygon]
         hits = {k: [] for k in keys}
         details = {k: [] for k in keys}
         categories = {k: [] for k in ("owner", "overlay", "unknown", "jump")}
@@ -163,14 +163,15 @@ def audit(doc, folder):
             d["source_objects"] = [j + 1 for j in group]
             categories[category].append(n)
             if category in ("owner", "unknown") or d.get("jump_status") == "unresolved":
-                info["hole_blockers"].append(dict(object=i+1, **d))
+                info["hole_blockers"].append(dict(object=i+1, hole_index=j, **d))
             if point_hit:
                 hits["interior_points"].append(n)
                 details["interior_points"].append(d)
             if segment_hit:
                 hits[k + "_segments"].append(n)
                 details[k + "_segments"].append(d)
-        info["holes"].append(dict(object=i + 1, polygon_mm=obj["hole"],
+        info["holes"].append(dict(object=i + 1, polygon_mm=polygon, hole_index=j,
+                                  fill_ratio=fill_ratio(doc["objects"][i]),
                                   details=details, categories=categories, **hits))
     if info["holes"]:
         info["origin_mm"] = [25, 25]

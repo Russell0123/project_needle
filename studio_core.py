@@ -6,6 +6,7 @@ import outline
 import shutil
 import json, os, re, tempfile
 from studio_geometry import (
+    holes, hole_fields, project_version,
     simple,
     check_rungs,
     spacing_mm,
@@ -99,12 +100,14 @@ def check_params(k, params):
 
 def validate(doc):
     if (
-        doc["version"] != 2
+        doc["version"] not in (2, 3)
         or doc["units"] != "mm"
         or not isinstance(doc["reference"], str)
         or not isinstance(doc["objects"], list)
     ):
-        raise ValueError("需要 Studio v2 mm 專案")
+        raise ValueError("需要 Studio v2 或 v3 mm 專案")
+    if doc["version"] != project_version(doc["objects"]):
+        raise ValueError("多洞專案需用 v3，無洞或單洞請用 v2")
     for o in doc["objects"]:
         machine.validate_commands(o)
         k, p = o["kind"], o["points"]
@@ -123,7 +126,7 @@ def validate(doc):
         if k in CLOSED:
             if not simple(p[:-1] if p[0] == p[-1] else p):
                 raise ValueError("封閉輪廓不可自交、重複節點或退化")
-            if k == "ripple" and o.get("hole"):
+            if k == "ripple" and holes(o):
                 raise ValueError("波紋 使用單條封閉線，無法保留孔洞。請改用填針。")
             for method, settings in o.get("saved_params", {}).items():
                 if method not in CLOSED or method == k:
@@ -241,11 +244,13 @@ def execute(doc, op, **args):
             centerline.reshape(a[i], args["enabled"])
         else:
             a[i]["smooth"] = args["enabled"]
-    elif op == "hole":
-        if args["points"]:
-            a[i]["hole"] = args["points"]
-        else:
-            a[i].pop("hole", None)
+    elif op in ("hole", "holes"):
+        if op == "hole" and len(holes(a[i])) > 1:
+            raise ValueError("請指定要修改的洞，不能一次取代所有洞")
+        rings = args["holes"] if op == "holes" else ([args["points"]] if args["points"] else [])
+        a[i].pop("hole", None)
+        a[i].pop("holes", None)
+        a[i].update(hole_fields(deepcopy(rings)))
     elif op == "node":
         target = "hole" if args.get("hole") else "points"
         a[i][target][args["node"]] = args["point"]
@@ -259,6 +264,7 @@ def execute(doc, op, **args):
         a.insert(args["to"], a.pop(i))
     else:
         raise ValueError(op)
+    d["version"] = project_version(a)
     return validate(d)
 
 
@@ -280,7 +286,7 @@ def svg(doc, origin=False):
     ET.SubElement(
         ET.SubElement(root, "metadata"), "inkstitch:inkstitch_svg_version"
     ).text = "4"
-    if origin or any(o.get("hole") for o in doc["objects"]):
+    if origin or any(holes(o) for o in doc["objects"]):
         root.set("xmlns:xlink", "http://www.w3.org/1999/xlink")
         ET.SubElement(ET.SubElement(root, "defs"), "symbol", id="inkstitch_origin")
         ET.SubElement(
@@ -306,11 +312,11 @@ def svg(doc, origin=False):
             style = f"fill:{c};stroke:none"
             attr["fill_method"] = FILL_METHODS[k]
             path += " Z"
-            if o.get("hole"):
-                h = o["hole"]
+            for h in holes(o):
                 if area2(h) * area2(p) > 0:
                     h = h[::-1]
                 path += " " + make_path(h) + " Z"
+            if holes(o):
                 style += ";fill-rule:evenodd"
         elif k == "satin":
             attr["satin_column"] = "true"
@@ -405,7 +411,7 @@ def render_preview(doc, folder, cli=None):
     因此同時另算一份原點固定在 (25, 25) 的對照，兩份落針相減就是中心。
     """
     cli = cli or find_cli()
-    if any(o.get("hole") for o in doc["objects"]):
+    if any(holes(o) for o in doc["objects"]):
         return render(doc, folder, cli), (25, 25)
 
     def fixed():

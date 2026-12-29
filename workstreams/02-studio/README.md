@@ -45,3 +45,12 @@ Windows DST 回讀（落針筆數含鎖針，忽略跳針）。原始 160 針，
 Windows 隔離桌面實測 satin_input_check.py 通過。獨立程序強制把成對點按分側順序拆軌，連線座標斷言第 55 行如預期失敗。另跑 studio_actions_check、studio_states_check、studio_inspector_check、studio_pending_check、workspace_check、studio_check 均 exit 0。沙盒回歸以 output/inspector-265/run.py 代管暫存目錄、設定與快取，命令為 `python ../../control/quiet.py .\.studio\Scripts\python.exe -B -X utf8 output/inspector-265/run.py <檢查.py>`，TMP、APPDATA、LOCALAPPDATA、HOME、USERPROFILE、TEMP、XDG_CONFIG_HOME、XDG_CACHE_HOME 均指向該 run.py 所在的絕對目錄。待總控外部重跑，Linux、實繡未驗。
 ### #330（8a264bf）Windows 負責 studio_inspector_check.py 假時鐘及 satin_input.py 共用幾何驗證。沿用上述 quiet.py 分別跑 studio_inspector_check.py、satin_input_check.py，驗一秒內外復原步數及分割寬度。
 Windows 隔離實測兩支 exit 0，0.99 秒一步、1.01 秒兩步。草稿逐對呼叫 studio_geometry.check_geometry。本機 output/test330.py 唯讀載入 03 版並模擬勾選，0.38、0.4、10、15、20、20.1 mm 各測開關均通過。整合後重跑 satin_input_check.py 應另見 PASS integrated wide draft。
+### #445 Windows 多洞底層（9235397）負責幾何、格式、匯入、產針、稽核、交接。用 quiet.py 跑 multi_hole_check.py，逐洞回讀及比對舊檔。
+
+#### #445 格式及介面交接
+零洞不寫欄位，單洞仍用 hole。只要有物件含 2–20 洞，該物件用 holes 陣列，整份專案用 v3，舊版 validate 會拒開，避免漏掉洞。移除最後一組多洞後回 v2。SVG 支援 evenodd 實色封閉折線，取面積最大的圈為外框，拒絕分離外框、相交及巢狀。孔間至少一格 DST（0.1 mm），這是幾何門檻，實繡未驗。fill_ratio 是扣除所有孔的淨面積除以外框面積。
+- studio.py:499–508 新增、取代、刪除請用 studio_geometry.holes(obj) 讀取，複製後改指定孔，再呼叫 execute(doc, "holes", index=i, holes=rings)，勿直接改原陣列。舊單孔命令拒絕覆寫多孔。
+- studio.py:1120、1250–1273 逐洞畫空白、命中與拖曳，記錄孔索引與孔內節點索引。多洞變更整組送回上述命令，避免使用舊 node 路徑。
+- workspace_ui.py:286、352 更新提示、選孔和移除可用性。outline_panel.py:64–65 用 holes(obj) 決定是否可連孔描邊。
+- studio.py:697 依 object 和 hole_index（均從 1 起算）列檢查與定位。讀檔、匯入、預覽、復原及另存重開需整合複驗。
+Windows 重跑 `python ../../control/quiet.py .\.studio\Scripts\python.exe -B -X utf8 multi_hole_check.py`。本機沿用 #307 暫存包裝器，依序跑 output/legacy445.py old（9235397 根目錄模組副本）、output/legacy445.py、multi_hole_check.py、output/reg445.py，全部 exit 0。追加獨立矩形線段核對後用 --replay output/multi-3388470b608a4590aee941e35bea3bf7 通過。

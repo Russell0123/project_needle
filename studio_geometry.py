@@ -112,10 +112,49 @@ def closed_band(a, b):
             and not any(intersects(*s, *t) for s in edges(x) for t in edges(y)))
 
 
+def holes(obj):
+    if "holes" in obj:
+        rings = obj["holes"]
+        if "hole" in obj or not isinstance(rings, list) or len(rings) < 2:
+            raise ValueError("單孔請用 hole，多孔只用 holes，兩者不能混用")
+        if len(rings) > 20:
+            raise ValueError("每件最多 20 個洞")
+        return rings
+    return [obj["hole"]] if obj.get("hole") else []
+
+
+def hole_fields(rings):
+    if len(rings) == 1:
+        return {"hole": rings[0]}
+    return {"holes": rings} if rings else {}
+
+
+def project_version(objects):
+    return 3 if any("holes" in o for o in objects) else 2
+
+
+def fill_ratio(obj):
+    outer = abs(area2(obj["points"]))
+    return (outer - sum(abs(area2(h)) for h in holes(obj))) / outer
+
+
+def edge_distance(pt, a, b):
+    dx, dy = b[0]-a[0], b[1]-a[1]
+    t = ((pt[0]-a[0])*dx + (pt[1]-a[1])*dy) / (dx*dx + dy*dy)
+    t = max(0, min(1, t))
+    return math.dist(pt, (a[0]+t*dx, a[1]+t*dy))
+
+
 def check_geometry(o):
     k, p = o["kind"], o["points"]
-    hole = o.get("hole", [])
-    if hole:
+    rings = holes(o)
+    for i, hole in enumerate(rings, 1):
+        if not isinstance(hole, list) or any(
+            not isinstance(pt, (list, tuple)) or len(pt) != 2 or
+            not all(type(v) in (int, float) and 0 <= v <= 50 for v in pt)
+            for pt in hole
+        ):
+            raise ValueError(f"第 {i} 個洞的座標無效")
         if (
             k not in ("fill", "contour", "circular")
             or not simple(p)
@@ -123,7 +162,15 @@ def check_geometry(o):
             or not inside(hole[0], p)
             or any(intersects(*a, *b) for a in edges(p) for b in edges(hole))
         ):
-            raise ValueError("孔洞需完整位於簡單填針區內，不可相交或碰邊")
+            raise ValueError(f"第 {i} 個洞須完整放在填針外框內，不能自交或碰邊")
+        for j, other in enumerate(rings[:i-1], 1):
+            pair = f"第 {j} 和第 {i} 個洞"
+            if (inside(hole[0], other) or inside(other[0], hole)
+                    or any(intersects(*a, *b) for a in edges(hole) for b in edges(other))):
+                raise ValueError(pair + "不能相交、碰邊、重疊或互相包含")
+            if any(edge_distance(pt, a, b) < 0.1 - 1e-9
+                   for x, y in ((hole, other), (other, hole)) for pt in x for a, b in edges(y)):
+                raise ValueError(pair + "太近，請至少隔開 0.1 mm")
     smooth = o.get("smooth", False)
     if type(smooth) != bool or (
         smooth
