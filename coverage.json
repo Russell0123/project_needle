@@ -7,7 +7,15 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/studio.log"
+    "evidence": "reports/studio.log",
+    "files": [
+      "studio_core.py",
+      "studio.py"
+    ],
+    "checks": [
+      "studio_check.py",
+      "pen_tool_check.py"
+    ]
   },
   {
     "id": "ripple-stitch",
@@ -17,7 +25,14 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/advanced.log"
+    "evidence": "reports/advanced.log",
+    "files": [
+      "studio_core.py",
+      "studio.py"
+    ],
+    "checks": [
+      "advanced_check.py"
+    ]
   },
   {
     "id": "zigzag-stitch",
@@ -27,7 +42,14 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/threads.log"
+    "evidence": "reports/threads.log",
+    "files": [
+      "studio_core.py",
+      "studio.py"
+    ],
+    "checks": [
+      "advanced_check.py"
+    ]
   },
   {
     "id": "manual-stitch",
@@ -37,17 +59,36 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/threads.log"
+    "evidence": "reports/threads.log",
+    "files": [
+      "studio_core.py",
+      "studio.py"
+    ],
+    "checks": [
+      "studio_check.py",
+      "pen_tool_check.py"
+    ]
   },
   {
     "id": "satin-column",
-    "name": "平包針（雙軌、三條方向線、固定或目標週期換算）",
+    "name": "平包針（雙軌、中心線、方向線增刪、固定間距或目標週期）",
     "url": "https://inkstitch.org/docs/stitches/satin-column/",
     "ui": true,
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/rungs.log"
+    "evidence": "reports/rungs.log",
+    "files": [
+      "satin_input.py",
+      "centerline.py",
+      "studio_core.py"
+    ],
+    "checks": [
+      "satin_input_check.py",
+      "satin_center_check.py",
+      "satin_rungs_check.py",
+      "satin_params_check.py"
+    ]
   },
   {
     "id": "e-stitch",
@@ -57,7 +98,13 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "studio_core.py"
+    ],
+    "checks": [
+      "studio_check.py"
+    ]
   },
   {
     "id": "s-stitch",
@@ -67,7 +114,13 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "studio_core.py"
+    ],
+    "checks": [
+      "studio_check.py"
+    ]
   },
   {
     "id": "zigzag-satin-stitch",
@@ -77,17 +130,33 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "studio_core.py"
+    ],
+    "checks": [
+      "studio_check.py"
+    ]
   },
   {
     "id": "fill-stitch",
-    "name": "Tatami 填針（簡單多邊形，可有一個孔洞）",
+    "name": "填針（榻榻米，最多 20 個洞）",
     "url": "https://inkstitch.org/docs/stitches/fill-stitch/",
     "ui": true,
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/badge.log"
+    "evidence": "reports/badge.log",
+    "files": [
+      "studio_geometry.py",
+      "hole_ops.py",
+      "studio.py"
+    ],
+    "checks": [
+      "multi_hole_check.py",
+      "hole_tool_check.py",
+      "hole_ops_check.py"
+    ]
   },
   {
     "id": "circular-fill",
@@ -97,7 +166,14 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/advanced.log"
+    "evidence": "reports/advanced.log",
+    "files": [
+      "studio_core.py",
+      "studio.py"
+    ],
+    "checks": [
+      "advanced_check.py"
+    ]
   },
   {
     "id": "contour-fill",
@@ -107,7 +183,14 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/advanced.log"
+    "evidence": "reports/advanced.log",
+    "files": [
+      "studio_core.py",
+      "studio.py"
+    ],
+    "checks": [
+      "advanced_check.py"
+    ]
   },
   {
     "id": "cross-stitch",
@@ -117,7 +200,13 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "studio_core.py"
+    ],
+    "checks": [
+      "studio_check.py"
+    ]
   },
   {
     "id": "guided-fill",
@@ -127,7 +216,13 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "studio_core.py"
+    ],
+    "checks": [
+      "studio_check.py"
+    ]
   },
   {
     "id": "linear-gradient-fill",
@@ -137,7 +232,13 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "studio_core.py"
+    ],
+    "checks": [
+      "studio_check.py"
+    ]
   },
   {
     "id": "meander-fill",
@@ -147,7 +248,13 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "studio_core.py"
+    ],
+    "checks": [
+      "studio_check.py"
+    ]
   },
   {
     "id": "tartan-fill",
@@ -157,7 +264,13 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "studio_core.py"
+    ],
+    "checks": [
+      "studio_check.py"
+    ]
   },
   {
     "id": "lock-stitches",
@@ -167,7 +280,14 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/threads.log"
+    "evidence": "reports/threads.log",
+    "files": [
+      "studio_core.py",
+      "thread_plan.py"
+    ],
+    "checks": [
+      "thread_check.py"
+    ]
   },
   {
     "id": "patterns",
@@ -177,7 +297,13 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "studio_core.py"
+    ],
+    "checks": [
+      "studio_check.py"
+    ]
   },
   {
     "id": "clone",
@@ -187,17 +313,32 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "studio_core.py"
+    ],
+    "checks": [
+      "studio_check.py"
+    ]
   },
   {
     "id": "commands",
-    "name": "命令（榻榻米起終點、物件後剪線意圖）",
+    "name": "命令（填針與平包針起收針、剪線要求）",
     "url": "https://inkstitch.org/docs/commands/",
     "ui": true,
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/commands.log"
+    "evidence": "reports/commands.log",
+    "files": [
+      "machine.py",
+      "machine_panel.py"
+    ],
+    "checks": [
+      "commands_check.py",
+      "machine_panel_check.py",
+      "satin_point_check.py"
+    ]
   },
   {
     "id": "cutwork",
@@ -207,17 +348,34 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "menus.py",
+      "workspace_ui.py"
+    ],
+    "checks": [
+      "layout_check.py"
+    ]
   },
   {
     "id": "edit",
     "name": "其他編輯工具",
     "url": "https://inkstitch.org/docs/edit/",
-    "ui": false,
-    "backend": false,
+    "ui": true,
+    "backend": true,
     "tested": false,
-    "unsupported": true,
-    "evidence": null
+    "unsupported": false,
+    "evidence": null,
+    "scope": "部分，節點增刪、復原與重做",
+    "files": [
+      "nodes.py",
+      "studio.py"
+    ],
+    "checks": [
+      "nodes_check.py",
+      "delete_check.py"
+    ],
+    "remaining": "其餘編輯工具（如切開物件）"
   },
   {
     "id": "font-tools",
@@ -227,7 +385,14 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "menus.py",
+      "workspace_ui.py"
+    ],
+    "checks": [
+      "layout_check.py"
+    ]
   },
   {
     "id": "lettering",
@@ -237,7 +402,14 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "menus.py",
+      "workspace_ui.py"
+    ],
+    "checks": [
+      "layout_check.py"
+    ]
   },
   {
     "id": "install-addons",
@@ -247,17 +419,32 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "menus.py",
+      "workspace_ui.py"
+    ],
+    "checks": [
+      "layout_check.py"
+    ]
   },
   {
     "id": "params",
-    "name": "參數（九種針法指定欄位，榻榻米預設存取實測）",
+    "name": "九種針法的指定參數與同針法預設",
     "url": "https://inkstitch.org/docs/params/",
     "ui": true,
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/production.log"
+    "evidence": "reports/production.log",
+    "files": [
+      "production.py",
+      "studio_core.py"
+    ],
+    "checks": [
+      "production_check.py",
+      "panel_check.py"
+    ]
   },
   {
     "id": "preferences",
@@ -267,37 +454,77 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "menus.py",
+      "workspace_ui.py"
+    ],
+    "checks": [
+      "layout_check.py"
+    ]
   },
   {
     "id": "fill-tools",
     "name": "Tools: Fill",
     "url": "https://inkstitch.org/docs/fill-tools/",
-    "ui": false,
-    "backend": false,
+    "ui": true,
+    "backend": true,
     "tested": false,
-    "unsupported": true,
-    "evidence": null
+    "unsupported": false,
+    "evidence": null,
+    "scope": "部分，填針換法、多洞及外框",
+    "files": [
+      "studio.py",
+      "studio_core.py",
+      "hole_ops.py"
+    ],
+    "checks": [
+      "advanced_check.py",
+      "hole_tool_check.py"
+    ],
+    "remaining": "其餘填針工具（如自動分區）"
   },
   {
     "id": "satin-tools",
     "name": "Tools: Satin",
     "url": "https://inkstitch.org/docs/satin-tools/",
-    "ui": false,
-    "backend": false,
+    "ui": true,
+    "backend": true,
     "tested": false,
-    "unsupported": true,
-    "evidence": null
+    "unsupported": false,
+    "evidence": null,
+    "scope": "部分，中心線轉平包針、方向線與外框",
+    "files": [
+      "centerline.py",
+      "outline.py",
+      "studio_core.py"
+    ],
+    "checks": [
+      "satin_center_check.py",
+      "outline_check.py",
+      "line_swap_check.py"
+    ],
+    "remaining": "其餘平包針工具（如自動排路）"
   },
   {
     "id": "stroke-tools",
     "name": "Tools: Stroke",
     "url": "https://inkstitch.org/docs/stroke-tools/",
-    "ui": false,
-    "backend": false,
+    "ui": true,
+    "backend": true,
     "tested": false,
-    "unsupported": true,
-    "evidence": null
+    "unsupported": false,
+    "evidence": null,
+    "scope": "部分，平針、三次繡、鋸齒與中心線平包針互換",
+    "files": [
+      "studio.py",
+      "studio_core.py"
+    ],
+    "checks": [
+      "line_swap_check.py",
+      "pen_tool_check.py"
+    ],
+    "remaining": "其餘線條工具（如自動接線）"
   },
   {
     "id": "thread-color",
@@ -307,7 +534,14 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/threads.log"
+    "evidence": "reports/threads.log",
+    "files": [
+      "studio_core.py",
+      "thread_plan.py"
+    ],
+    "checks": [
+      "thread_check.py"
+    ]
   },
   {
     "id": "troubleshoot",
@@ -317,7 +551,15 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/rungs.log"
+    "evidence": "reports/rungs.log",
+    "files": [
+      "route_audit.py",
+      "studio.py"
+    ],
+    "checks": [
+      "route_check.py",
+      "hole_route_regression_check.py"
+    ]
   },
   {
     "id": "visualize",
@@ -327,7 +569,15 @@
     "backend": false,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/badge.log"
+    "evidence": "reports/badge.log",
+    "files": [
+      "studio.py",
+      "workspace_ui.py"
+    ],
+    "checks": [
+      "badge_check.py",
+      "workspace_check.py"
+    ]
   },
   {
     "id": "file-formats",
@@ -337,7 +587,13 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "ink/export.py"
+    ],
+    "checks": [
+      "studio_dst_check.py"
+    ]
   },
   {
     "id": "import-export",
@@ -347,7 +603,15 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/svg.log"
+    "evidence": "reports/svg.log",
+    "files": [
+      "svg_import.py"
+    ],
+    "checks": [
+      "svg_check.py",
+      "svg_limits_check.py",
+      "multi_hole_check.py"
+    ]
   },
   {
     "id": "print-pdf",
@@ -357,7 +621,13 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/production.log"
+    "evidence": "reports/production.log",
+    "files": [
+      "production.py"
+    ],
+    "checks": [
+      "production_check.py"
+    ]
   },
   {
     "id": "threadlist",
@@ -367,7 +637,15 @@
     "backend": true,
     "tested": false,
     "unsupported": false,
-    "evidence": "reports/studio.log"
+    "evidence": "reports/studio.log",
+    "files": [
+      "ink/export.py",
+      "studio_core.py"
+    ],
+    "checks": [
+      "thread_check.py",
+      "studio_check.py"
+    ]
   },
   {
     "id": "fonts",
@@ -377,7 +655,14 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "menus.py",
+      "workspace_ui.py"
+    ],
+    "checks": [
+      "layout_check.py"
+    ]
   },
   {
     "id": "machine-database",
@@ -387,7 +672,14 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "menus.py",
+      "workspace_ui.py"
+    ],
+    "checks": [
+      "layout_check.py"
+    ]
   },
   {
     "id": "command-line",
@@ -397,7 +689,15 @@
     "backend": true,
     "tested": false,
     "unsupported": false,
-    "evidence": "reports/studio.log"
+    "evidence": "reports/studio.log",
+    "files": [
+      "ink/export.py",
+      "studio_core.py"
+    ],
+    "checks": [
+      "thread_check.py",
+      "studio_check.py"
+    ]
   },
   {
     "id": "bean",
@@ -407,7 +707,15 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/badge.log"
+    "evidence": "reports/badge.log",
+    "files": [
+      "studio_core.py",
+      "studio.py"
+    ],
+    "checks": [
+      "studio_check.py",
+      "pen_tool_check.py"
+    ]
   },
   {
     "id": "legacy",
@@ -417,7 +725,13 @@
     "backend": false,
     "tested": false,
     "unsupported": true,
-    "evidence": null
+    "evidence": null,
+    "files": [
+      "studio_core.py"
+    ],
+    "checks": [
+      "studio_check.py"
+    ]
   },
   {
     "id": "reference",
@@ -427,27 +741,53 @@
     "backend": false,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/studio.log"
+    "evidence": "reports/studio.log",
+    "files": [
+      "studio.py",
+      "workspace_ui.py"
+    ],
+    "checks": [
+      "badge_check.py",
+      "workspace_check.py"
+    ]
   },
   {
     "id": "path",
-    "name": "建立折線、平滑曲線與節點拖曳",
+    "name": "折線、平滑曲線、節點加刪與拖曳",
     "url": "https://inkstitch.org/docs/basic-usage/",
     "ui": true,
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/badge.log"
+    "evidence": "reports/badge.log",
+    "files": [
+      "nodes.py",
+      "studio.py"
+    ],
+    "checks": [
+      "nodes_check.py",
+      "delete_check.py"
+    ]
   },
   {
     "id": "polygon",
-    "name": "封閉多邊形與單孔的繪製、節點拖曳",
+    "name": "多洞逐洞新增、選取、刪除與編點",
     "url": "https://inkstitch.org/docs/basic-usage/",
     "ui": true,
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/badge.log"
+    "evidence": "reports/badge.log",
+    "files": [
+      "studio_geometry.py",
+      "hole_ops.py",
+      "studio.py"
+    ],
+    "checks": [
+      "multi_hole_check.py",
+      "hole_tool_check.py",
+      "hole_ops_check.py"
+    ]
   },
   {
     "id": "order",
@@ -457,7 +797,15 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/studio.log"
+    "evidence": "reports/studio.log",
+    "files": [
+      "studio_core.py",
+      "studio.py"
+    ],
+    "checks": [
+      "studio_check.py",
+      "workspace_layers_check.py"
+    ]
   },
   {
     "id": "underlay",
@@ -467,7 +815,15 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/studio.log"
+    "evidence": "reports/studio.log",
+    "files": [
+      "studio_core.py",
+      "studio.py"
+    ],
+    "checks": [
+      "badge_check.py",
+      "studio_check.py"
+    ]
   },
   {
     "id": "spacing",
@@ -477,7 +833,15 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/studio.log"
+    "evidence": "reports/studio.log",
+    "files": [
+      "studio_core.py",
+      "studio.py"
+    ],
+    "checks": [
+      "badge_check.py",
+      "studio_check.py"
+    ]
   },
   {
     "id": "angle",
@@ -487,17 +851,33 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/studio.log"
+    "evidence": "reports/studio.log",
+    "files": [
+      "studio_core.py",
+      "studio.py"
+    ],
+    "checks": [
+      "badge_check.py",
+      "studio_check.py"
+    ]
   },
   {
     "id": "preview",
-    "name": "DST 靜態針路",
+    "name": "DST 預覽補畫拆段長針，跳針仍斷開",
     "url": "https://inkstitch.org/docs/visualize/",
     "ui": true,
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/studio.log"
+    "evidence": "reports/studio.log",
+    "files": [
+      "studio_core.py",
+      "studio.py"
+    ],
+    "checks": [
+      "long_preview_check.py",
+      "workspace_check.py"
+    ]
   },
   {
     "id": "dst",
@@ -507,7 +887,15 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/studio.log"
+    "evidence": "reports/studio.log",
+    "files": [
+      "studio_core.py",
+      "studio.py"
+    ],
+    "checks": [
+      "long_preview_check.py",
+      "workspace_check.py"
+    ]
   },
   {
     "id": "color",
@@ -517,16 +905,187 @@
     "backend": true,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/studio.log"
+    "evidence": "reports/studio.log",
+    "files": [
+      "studio.py"
+    ],
+    "checks": [
+      "studio_inspector_check.py"
+    ]
   },
   {
     "id": "save",
-    "name": "專案存取",
+    "name": "專案 JSON 存取（零或單洞 v2，多洞 v3）",
     "url": "https://inkstitch.org/docs/workflow/",
     "ui": true,
     "backend": false,
     "tested": true,
     "unsupported": false,
-    "evidence": "reports/studio.log"
+    "evidence": "reports/studio.log",
+    "files": [
+      "studio.py",
+      "studio_core.py"
+    ],
+    "checks": [
+      "studio_ux_check.py",
+      "multi_hole_check.py"
+    ]
+  },
+  {
+    "id": "workspace-tools",
+    "ui": true,
+    "backend": false,
+    "tested": false,
+    "unsupported": false,
+    "name": "八個選單與四個大工具",
+    "url": "",
+    "scope": "選取、節點、鋼筆、平移",
+    "files": [
+      "menus.py",
+      "workspace_ui.py"
+    ],
+    "checks": [
+      "layout_check.py",
+      "icons_check.py"
+    ]
+  },
+  {
+    "id": "pen-input",
+    "ui": true,
+    "backend": true,
+    "tested": false,
+    "unsupported": false,
+    "name": "鋼筆",
+    "url": "",
+    "scope": "一般開線或封面、平包針左右配對／分側／中心線、逐針",
+    "files": [
+      "studio.py",
+      "satin_input.py"
+    ],
+    "checks": [
+      "pen_tool_check.py",
+      "satin_input_check.py",
+      "satin_center_check.py"
+    ]
+  },
+  {
+    "id": "change-method",
+    "ui": true,
+    "backend": true,
+    "tested": false,
+    "unsupported": false,
+    "name": "畫完換針法",
+    "url": "",
+    "scope": "線與面分組切換，逐針固定，雙軌無中心線不能轉線",
+    "files": [
+      "studio.py",
+      "studio_core.py"
+    ],
+    "checks": [
+      "pen_tool_check.py",
+      "line_swap_check.py"
+    ]
+  },
+  {
+    "id": "overlap-warning",
+    "ui": true,
+    "backend": true,
+    "tested": false,
+    "unsupported": false,
+    "name": "疊底針長提醒",
+    "url": "",
+    "scope": "同色疊底可辨識時提示長短針，無法歸屬時不推定",
+    "files": [
+      "short_stitch.py",
+      "route_audit.py"
+    ],
+    "checks": [
+      "overlap_check.py",
+      "short_stitch_check.py"
+    ]
+  },
+  {
+    "id": "annotation",
+    "ui": true,
+    "backend": false,
+    "tested": false,
+    "unsupported": false,
+    "name": "標註回報",
+    "url": "",
+    "scope": "F8 手動送出、離線待送、離開確認，需配套中控台",
+    "files": [
+      "review_feedback.py"
+    ],
+    "checks": [
+      "annotate_check.py",
+      "annotate_console_check.py"
+    ]
+  },
+  {
+    "id": "outline",
+    "ui": true,
+    "backend": true,
+    "tested": false,
+    "unsupported": false,
+    "name": "貼邊外框",
+    "url": "",
+    "scope": "填針或平包針產生獨立平針或三次繡",
+    "files": [
+      "outline.py",
+      "outline_panel.py"
+    ],
+    "checks": [
+      "outline_check.py"
+    ]
+  },
+  {
+    "id": "pull-compensation",
+    "ui": true,
+    "backend": true,
+    "tested": false,
+    "unsupported": false,
+    "name": "收縮補償",
+    "url": "",
+    "scope": "平包針與無洞填針，含洞填針禁止非零值",
+    "files": [
+      "studio_core.py",
+      "studio_geometry.py"
+    ],
+    "checks": [
+      "pull_check.py"
+    ]
+  },
+  {
+    "id": "satin-controls",
+    "ui": true,
+    "backend": true,
+    "tested": false,
+    "unsupported": false,
+    "name": "平包針控制",
+    "url": "",
+    "scope": "中心、沿邊、鋸齒底針與長針分割",
+    "files": [
+      "studio_core.py"
+    ],
+    "checks": [
+      "satin_params_check.py"
+    ]
+  },
+  {
+    "id": "sample-pack",
+    "ui": true,
+    "backend": true,
+    "tested": false,
+    "unsupported": false,
+    "name": "輸出打樣包",
+    "url": "",
+    "scope": "依稽核決定是否打包，實繡另驗",
+    "files": [
+      "sample_pack.py",
+      "route_audit.py"
+    ],
+    "checks": [
+      "sample_check.py"
+    ]
   }
 ]

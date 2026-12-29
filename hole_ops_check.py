@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 from hole_ops import pick
-from outline import rings
+from outline import near, rings
 from studio_core import blank, execute, render, svg, validate
 from studio_geometry import holes
 
