@@ -69,7 +69,7 @@ def panel(app):
     obj = app.doc["objects"][app.index]
     c = obj.get("commands", {})
     w = app.machine_window = tk.Toplevel(app)
-    w.title("起收針與移動")
+    w.title("起針與收針")
     w.transient(app)
     w.grab_set()
     w.configure(padx=16, pady=14, bg="white")
@@ -77,7 +77,7 @@ def panel(app):
     def label(t):
         tk.Label(w, text=t, bg="white", fg="#142f46", justify="left").pack(anchor="w", pady=4)
 
-    label(f"物件 {app.index + 1:02}   {obj['color']}    ｜    設計座標 mm，左上為原點")
+    label(f"物件 {app.index + 1:02}   {obj['color']}")
     row = tk.Frame(w, bg="white")
     row.pack(anchor="w")
     combos = app.pin_boxes = {}
@@ -113,7 +113,9 @@ def panel(app):
                 "若只改這裡的開始，跳針可能變長，\n請把前一件的結束也選在旁邊。"
                 if previous else "只改這裡，跳針可能變長。"))
     else:
-        label("節點定位限填針與平包針。平針、三次繡可反轉行進方向。")
+        label("這種針法從第一點繡到最後一點。\n要從另一頭開始繡，請按「套用並反轉走線」。"
+              if obj["kind"] in ("run", "bean") else
+              "這種針法的起針和收針由程式決定。\n要自己選位置，請改用填針或平包針。")
     trim = tk.BooleanVar(w, c.get("trim", False))
     app.trim_box = tk.Checkbutton(
         w, text="物件後請求剪線（實機結果未知）", variable=trim, bg="white"
@@ -160,17 +162,33 @@ def panel(app):
 
     actions = tk.Frame(w, bg="white")
     actions.pack(anchor="w", pady=6)
-    app.button(actions, "套用命令", save, "#087b72")
+    app.button(actions, "套用", save, "#087b72")
     if obj["kind"] in ("run", "bean"):
         app.button(actions, "套用並反轉走線", lambda: save(True))
     app.button(actions, "關閉視窗", w.destroy)
     if app.cache is None:
-        label("套用後請重算預覽，再開此處核對移動。")
+        label("重算預覽後再打開，這裡可以看詳細跳針資料。")
         place(app, w, [o for o in (obj, previous) if o])
         return
-    label("上次重算的 DST   ｜   全圖跳針、換色與每色段首末落針")
-    label("機器座標 mm，Y 向下。色段內可能含多件。橘色為跨孔跳針，剪線未知。")
-    frame = tk.Frame(w)
+    report = json.loads((app.cache / "audit.json").read_text())
+    hits = (report["hole"] or {}).get("jump_segments", [])
+    title = "詳細跳針資料" + (f"（{len(hits)} 筆跨過孔洞）" if hits else "")
+    details = tk.Frame(w, bg="white")
+
+    def toggle():
+        shown = bool(details.winfo_manager())
+        details.pack_forget() if shown else details.pack(fill="both", expand=True)
+        fold.config(text=("▸ " if shown else "▾ ") + title)
+        place(app, w, [o for o in (obj, previous) if o])
+
+    fold = app.travel_toggle = tk.Button(
+        w, text="▸ " + title, command=toggle, anchor="w", relief="flat", bd=0, padx=0, pady=4,
+        bg="white", fg="#142f46", activebackground="#cfdcd8", activeforeground="#142f46", cursor="hand2")
+    fold.pack(fill="x")
+    for text in ("上次重算的 DST：全圖的跳針、換色，和每個色段的第一針、最後一針",
+                 "機器座標 mm，Y 向下。一個色段可能有好幾件。橘色是跨過孔洞的跳針，有沒有剪線不確定。"):
+        tk.Label(details, text=text, bg="white", fg="#142f46", justify="left").pack(anchor="w", pady=4)
+    frame = tk.Frame(details)
     frame.pack(fill="both", expand=True)
     table = app.travel = ttk.Treeview(
         frame,
@@ -186,8 +204,6 @@ def panel(app):
     table.configure(yscrollcommand=bar.set)
     bar.pack(side="right", fill="y")
     table.pack(fill="both", expand=True)
-    report = json.loads((app.cache / "audit.json").read_text())
-    hits = (report["hole"] or {}).get("jump_segments", [])
 
     def xy(p):
         return f"{p[0] / 10:g}, {p[1] / 10:g}"

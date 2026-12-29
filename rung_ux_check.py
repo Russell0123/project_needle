@@ -172,7 +172,7 @@ def names_check(app):
     assert "起收針與移動" in app.buttons and "定位與移動" not in app.buttons
     app.buttons["起收針與移動"].invoke()
     app.update()
-    titles = [w for w in app.winfo_children() if w.winfo_class() == "Toplevel" and w.title() == "起收針與移動"]
+    titles = [w for w in app.winfo_children() if w.winfo_class() == "Toplevel" and w.title() == "起針與收針"]
     assert len(titles) == 1
     titles[0].destroy()
     print("通過  取代、移除全部都寫清楚，移除全部排最後；下排改叫「起收針與移動」")
