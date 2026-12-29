@@ -45,6 +45,7 @@ HINTS = {
     "加點": "在選取物件的邊線上加點", "刪點": "刪除選中的白點  Delete",
     "產生外框": "沿選取的平包針或填針邊緣描一圈線",
     "單步": "前進一針", "回起點": "回到第一針前", "曲線／折線": "切換輪廓平滑方式",
+    "建議順序": "找移動比較少的繡製順序，先說明再決定要不要套用",
     "針路檢查": "查看各色段與超長針步", "起收針與移動": "設定從哪裡起針、收針，兩件之間怎麼移動",
     "刪除此條": "刪除選中的方向線  Delete", "移除全部": "刪掉這一件的所有方向線",
 }
@@ -193,7 +194,7 @@ class Workspace:
             ("打樣包", self.pack_sample), ("結束", self.close),
             ("工作單", lambda: self.switch() and production.print_sheet(self)),
             ("顯示參考底圖", toggle), ("起收針與移動", lambda: panel(self)),
-            ("標註", lambda: annotate(self)),
+            ("標註", lambda: annotate(self)), ("建議順序", self.suggest_order),
         ]:
             self.buttons[label] = menus.Item(self, label, fn)
         self.ref_toggle = self.buttons["顯示參考底圖"]
@@ -579,6 +580,7 @@ class Workspace:
             "打樣包": ready or drawing, "工作單": ready and bool(self.cache) or drawing,
             "播放": playing, "單步": playing, "回起點": playing,
             "針路檢查": ready and bool(self.cache),
+            "建議順序": ready or drawing,
             "開啟": not self.busy, "匯入 SVG": not self.busy, "底圖": not self.busy, "標註": not self.busy,
         }
         for label in ("刪除", "刪點", "移除孔洞"):

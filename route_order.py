@@ -9,6 +9,7 @@
 import math
 from copy import deepcopy
 
+from labels import object_label
 from outline import SOURCES, rings, tidy
 from route_audit import penetrates
 from studio_core import validate
@@ -17,6 +18,7 @@ from thread_plan import assignments
 
 JUMP = 3.0  # mm；同色接點相距這麼多就會跳針（Ink/Stitch 3.3.0 實測，見 COMMANDS.md）
 MARGIN = 0.5  # mm；邊緣相距這麼近就當作重疊，上下順序不動
+THREAD = 0.4  # mm；線的粗細，細線旁邊這麼近就算壓到
 CLOSED_GAP = 1.0  # mm；線條首尾相距這麼近就當作圍起來的一圈
 MIN_GAIN = 1.0  # mm；次數都沒少時，總長至少要省這麼多才值得改
 BUDGET = 400_000  # 搜尋量上限（檢查過的接點數）。不用時間，結果才會每次相同
@@ -110,6 +112,18 @@ class Shape:
         )
 
 
+    def under(self, p):
+        """p 這裡有沒有這件的線：在面裡，或壓在線條上。"""
+        if self.covers(p):
+            return True
+        if self.auto:  # 面以邊緣為界，只是貼著不算
+            return False
+        reach = self.reach + THREAD / 2
+        left, top, right, bottom = self.box
+        return (left - reach <= p[0] <= right + reach and top - reach <= p[1] <= bottom + reach
+                and any(math.dist(p, closest(p, a, b)) <= reach for a, b in self.lines))
+
+
 def overlap(a, b):
     """兩件的先後會影響成品就算重疊；邊緣很近、一件圍住另一件也算。"""
     margin = MARGIN + a.reach + b.reach
@@ -182,6 +196,25 @@ class Plan:
             ways = new
         cost, path = min(ways.values())
         return cost, {x for x, back in zip(order, path) if back}
+
+    def exposed(self, order, back=()):
+        """同色兩件之間短到不會跳針的連接線，有哪幾條看得到、又壓在別的顏色上。"""
+        found = []
+        for k, (a, b) in enumerate(zip(order, order[1:]), 1):
+            if self.threads[a] != self.threads[b]:
+                continue
+            (_, jump, _), p, q = self.link(a, a in back, b, b in back)
+            if jump or p == q:
+                continue
+            steps = max(2, math.ceil(math.dist(p, q) / 0.1))
+            for n in range(steps + 1):
+                spot = tuple(u + (v - u) * n / steps for u, v in zip(p, q))
+                below = next((x for x in reversed(order[:k]) if self.shapes[x].under(spot)), None)
+                if (below is not None and self.threads[below] != self.threads[a]
+                        and not any(self.shapes[x].covers(spot) for x in order[k:])):  # 後來蓋住就看不到
+                    found.append((a, b))
+                    break
+        return found
 
     def report(self, order, turn=True):
         cost, back = self.walk(order, turn)
@@ -292,22 +325,24 @@ def search(plan, before):
 def suggest(doc):
     """回傳建議，不改傳入的專案。索引都從 0 起算，座標是設計 mm。
 
-    changed 為 False 時，order 就是原順序。
+    changed 為 False 時，order 就是原順序。exposed 是放棄的順序會多露出幾條連接線，0 是沒有這回事。
     """
     doc = validate(deepcopy(doc))
     keep = list(range(len(doc["objects"])))
     if not keep:
         empty = dict.fromkeys(NUMBERS, 0)
-        return dict(changed=False, order=[], objects=[], before=empty, after=dict(empty), locked=[])
+        return dict(changed=False, order=[], objects=[], before=empty, after=dict(empty), locked=[], exposed=0)
     plan = Plan(doc)
     before, _ = plan.report(keep, turn=False)
     order, back = keep, set()
-    after = before
+    after, exposed = before, 0
     if len(keep) > 1:
         trial = search(plan, before)
         numbers, turned = plan.report(trial)
         if plan.allowed(trial) and better(numbers, before):
-            order, back, after = trial, turned, numbers
+            exposed = max(0, len(plan.exposed(trial, turned)) - len(plan.exposed(keep)))
+            if not exposed:  # 會多露出連接線，就維持原順序
+                order, back, after = trial, turned, numbers
     steps = []
     for k, x in enumerate(order):
         shape = plan.shapes[x]
@@ -335,6 +370,7 @@ def suggest(doc):
         before=before,
         after=after,
         locked=[[i, j] for i in keep for j in plan.above[i]],
+        exposed=exposed,
     )
 
 
@@ -348,6 +384,37 @@ def apply(doc, plan):
             obj["points"].reverse()
         new["objects"].append(obj)
     return validate(new)
+
+
+def moved(plan):
+    """真的換了位置的物件；其他件只是跟著往前或往後讓。"""
+    best = []
+    for x in plan["order"]:  # 最長的一串維持原本先後，剩下的就是被搬動的
+        best.append(max((b for b in best if b[-1] < x), key=len, default=[]) + [x])
+    stay = set(max(best, key=len, default=[]))
+    return [x for x in plan["order"] if x not in stay]
+
+
+def explain(doc, plan, most=8):
+    """給使用者看的說明：會省多少、改哪幾件。"""
+    if not plan["changed"]:
+        if plan["exposed"]:
+            return (f"維持現在的順序。\n\n有一種順序移動比較短，但會多出 {plan['exposed']} 條連接線，"
+                    "露在別的顏色上面，所以不建議。")
+        return "沒有更好的順序，現在的就可以。"
+    old, new = plan["before"], plan["after"]
+    lines = []
+    if new["jump_mm"] < old["jump_mm"]:
+        lines.append(f"移動距離 {old['jump_mm']:.1f} → {new['jump_mm']:.1f} mm，少 {old['jump_mm']-new['jump_mm']:.1f} mm")
+    lines += [f"{name} {old[key]} → {new[key]} 次" for key, name in (
+        ("jumps", "跳針"), ("color_changes", "換色"), ("hole_crossings", "跨過洞")) if new[key] < old[key]]
+    place = {x: k for k, x in enumerate(plan["order"], 1)}
+    name = lambda x: object_label(doc["objects"][x], x + 1, 20)
+    steps = [f"{name(x)}：第 {x+1} 件改成第 {place[x]} 件" for x in moved(plan)]
+    steps += [f"{name(s['object'])}：從另一頭開始繡" for s in plan["objects"] if s["reverse"]]
+    if len(steps) > most:
+        steps[most-1:] = [f"…還有 {len(steps)-most+1} 項"]
+    return "\n".join(["會省下（估算）：", *lines, "", "要改的：", *steps, "", "套用後按一次 Ctrl+Z 可以全部復原。"])
 
 
 def text(plan):

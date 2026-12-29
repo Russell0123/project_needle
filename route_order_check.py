@@ -10,7 +10,7 @@ import json
 import random
 from copy import deepcopy
 
-from route_order import NUMBERS, Plan, apply, rank, suggest
+from route_order import NUMBERS, Plan, apply, explain, moved, rank, suggest
 from studio_core import blank, execute, validate
 
 RED, BLUE = "#cc3344", "#2244aa"
@@ -157,6 +157,50 @@ holed = execute(holed, "holes", index=0, holes=[box(17, 17, 14, 14)])
 plan = check("有洞", holed)
 assert plan["changed"] and plan["locked"] == []
 
+
+# 8b 兩件紅色疊在藍色上、相距 2 mm，中間不會跳針，直接接著繡就會露出一條紅線
+def pair(gap=2, base=BLUE, *more):
+    return design(("fill", base, box(5, 5, 20, 12)), ("fill", RED, box(7, 8)),
+                  ("fill", RED, box(40, 40)), ("fill", RED, box(12 + gap, 8)), *more)
+
+
+plan = check("會露出連接線", pair())
+assert not plan["changed"] and plan["exposed"] == 1 and plan["after"] == plan["before"], plan
+assert "多出 1 條連接線" in explain(pair(), plan)
+assert Plan(pair()).exposed([0, 1, 3, 2]) == [(1, 3)] and Plan(pair()).exposed([0, 1, 2, 3]) == []
+for name, doc in (
+    ("相距 3 mm 會跳針", pair(3)),
+    ("底下是布", design(*[("fill", RED, box(*at)) for at in ((7, 8), (40, 40), (14, 8))])),
+    ("底下同色", pair(base=RED)),
+    ("後來被蓋住", pair(2, BLUE, ("fill", BLUE, box(11, 7, 4, 7)))),
+):
+    plan = check(name, doc)
+    assert plan["changed"] and plan["exposed"] == 0, (name, plan)
+    one, two = (plan["order"].index(next(i for i, o in enumerate(doc["objects"])
+                                         if o["color"] == RED and o["points"][0] == [x, 8])) for x in (7, 15 if "3 mm" in name else 14))
+    assert abs(one - two) == 1, name
+# 壓過一條藍色細線也算
+thin = design(("run", BLUE, [[13, 2], [13, 20]]), ("fill", RED, box(7, 8)), ("fill", RED, box(40, 40)), ("fill", RED, box(14, 8)))
+assert Plan(thin).exposed([0, 1, 3, 2]) == [(1, 3)] and Plan(thin).exposed([1, 3, 2, 0]) == []
+# 藍底上先墊一塊紅的，紅線壓在紅上看不到：要看最上面那一件
+padded = design(("fill", BLUE, box(5, 5, 20, 12)), ("fill", RED, box(11, 7, 4, 7)), ("fill", RED, box(7, 8)), ("fill", RED, box(14, 8)))
+assert Plan(padded).exposed([0, 1, 2, 3]) == []
+# 原本就露出一條，新順序沒有更多，就可以建議
+already = pair(2, BLUE, ("fill", RED, box(2, 40)), ("fill", RED, box(30, 40)))
+already = execute(already, "order", index=3, to=2)
+plan = check("原本就露出", already)
+assert len(Plan(already).exposed(list(range(6)))) == 1 and plan["changed"] and plan["exposed"] == 0, plan
+
+# 8c 給使用者看的說明
+plan = suggest(scattered)
+words = explain(scattered, plan)
+assert f"少 {plan['before']['jump_mm'] - plan['after']['jump_mm']:.1f} mm" in words and "Ctrl+Z" in words, words
+place = {x: k for k, x in enumerate(plan["order"])}
+stay = [x for x in plan["order"] if x not in moved(plan)]
+assert stay == sorted(stay) and moved(plan)
+assert all(f"第 {x+1} 件改成第 {place[x]+1} 件" in words for x in moved(plan)), words
+assert "從另一頭開始繡" in explain(line, suggest(line))
+assert explain(blank(), suggest(blank())).startswith("沒有更好的順序")
 
 # 9 實測工具本身：蓋錯上下、露底都要認得出來（假針路，不產 DST）
 from route_order_dst import compare

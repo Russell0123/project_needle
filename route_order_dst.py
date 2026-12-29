@@ -91,6 +91,30 @@ def separate(doc, order):
     return parts
 
 
+def bridges():
+    """短連接線真的會繡出來：兩件紅色疊在藍色上，量空隙裡有沒有紅線。"""
+    from route_order_check import pair
+
+    def sewn(doc, order, gap):
+        doc = dict(deepcopy(doc), objects=[doc["objects"][x] for x in order])
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "design.svg"
+            source.write_bytes(svg(validate(doc), origin=True))
+            export(source, Path(tmp) / "out", find_cli())
+            events = list(records((Path(tmp) / "out/design.dst").read_bytes()))
+        block, found = 0, False
+        for _, kind, (x, y), (u, v) in events:
+            block += kind == "change"
+            middle = 12 + gap / 2
+            found |= (block == 1 and kind == "stitch" and min(x, u) / 10 + 25 < middle < max(x, u) / 10 + 25
+                      and 7 < (y + v) / 20 + 25 < 14)
+        return found
+
+    result = [sewn(pair(), (0, 1, 2, 3), 2), sewn(pair(), (0, 1, 3, 2), 2), sewn(pair(3.5), (0, 1, 3, 2), 3.5)]
+    print(f"空隙裡的紅線：中間隔著別件 {result[0]}、相距 2 mm 接著繡 {result[1]}、相距 3.5 mm 接著繡 {result[2]}")
+    return result == [False, True, False]
+
+
 def cover(needles, width=THREAD):
     """這件的線蓋到哪些格。"""
     image = Image.new("1", (50*SCALE, 50*SCALE))
@@ -193,6 +217,8 @@ def main():
             show(r)
             if r["worse"] or r["flips"]:
                 bad.append(r["name"])
+    if not opt.projects and not bridges():
+        bad.append("短連接線")
     print(f"{len(jobs)} 份，變差或翻轉 {len(bad)} 份：{'、'.join(bad) or '無'}")
     return bool(bad)
 

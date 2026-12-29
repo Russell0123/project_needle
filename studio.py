@@ -16,6 +16,7 @@ import feedback
 import nodes
 import ruler
 import production
+import route_order
 from machine_panel import paint_marks
 from thread_plan import LABELS
 from tkinter import ttk
@@ -773,6 +774,47 @@ class Studio(Workspace, tk.Tk):
         if self.index < 0 or not self.ready():
             return
         self.change("order", select=self.index + v, to=self.index + v)
+
+    def suggest_order(self):
+        """算出比較省的順序，說明清楚後由使用者決定；沒按套用就什麼都不改。"""
+        if self.busy:
+            self.tell(self.why("建議順序"))
+            return
+        if not self.switch() or not self.doc["objects"]:
+            return
+        self.busy = True
+        self.update_state()
+        doc = self.doc
+        self.tell("正在找比較省的順序…")
+        job = self.pool.submit(route_order.suggest, doc)
+
+        def poll():
+            if not job.done():
+                self.after(60, poll)
+                return
+            self.busy = False
+            self.update_state()
+            try:
+                plan = job.result()
+            except Exception as e:
+                self.tell("算不出建議順序，設計沒有改。" + str(e))
+                return
+            if self.doc is not doc or self.mode or self.pending():
+                self.tell("設計已變更，請重新按一次")
+                return
+            message = route_order.explain(doc, plan)
+            if not plan["changed"]:
+                self.tell(message.split("\n")[0])
+                self.ask("建議繡的順序", message, ("知道了",), "知道了")
+                return
+            if self.ask("建議繡的順序", message, ("套用", "不改"), "套用", {"套用": GREEN}) != "套用":
+                self.tell("沒有改，順序維持原樣。")
+                return
+            select = plan["order"].index(self.index) if self.index >= 0 else None
+            self.commit(route_order.apply(doc, plan), select)
+            self.tell("已換成建議的順序，按一次 Ctrl+Z 可以全部復原。")
+
+        poll()
 
     def pick(self, e):
         selection = self.rows.selection()
