@@ -1,4 +1,4 @@
-"""太短的針：只看匯出後的 DST，只提醒，不改針路，也不寫進 audit.json。
+"""太短的針、平包針太長的針：只看匯出後的 DST，只提醒，不改針路，也不寫進 audit.json。
 
 分三類：固定針（段首段尾來回的鎖針）、填針換行、其他。只有「其他」一有就提醒；
 填針換行幾乎每件都有，占該件落針超過 FILL_SHARE 才提醒。統計依據見 PRODUCTION.md。
@@ -11,6 +11,7 @@ from dst_audit import records
 from studio_geometry import inside, rails_for, sample
 
 LIMIT_MM = 0.3
+LONG_MM = 10  # 平包針寬度的上限，和畫圖時擋下的標準一樣
 FILL_SHARE = 0.1  # 既有範例最多 4.6%
 FILLS = ("fill", "contour", "circular", "ripple")
 SLACK = 0.15  # DST 只有 0.1 mm 一格，再留一點誤差
@@ -87,6 +88,12 @@ def owners(points, objects):
     return [tuple(j for j in range(k) if head[i][j] + tail[i][j] - cost[i][j] <= best + 1e-6) for i in range(n)]
 
 
+def place(item, center):
+    """最短（或最長）那一針的中點，畫布上的 mm。"""
+    (x, y), (u, v) = item["spots"][0]
+    return (x + u) / 20 + center[0], (y + v) / 20 + center[1]
+
+
 def find(doc, folder, center=None):
     """center 是 DST 零點在畫布上的位置；不知道時，同色相連的幾件不硬分。"""
     objects = doc["objects"]
@@ -104,6 +111,19 @@ def find(doc, folder, center=None):
             who = [tuple(group[j] for j in s) for s in owners(points, [objects[i] for i in group])]
         else:
             who = [tuple(group)] * len(mine)
+        long = {}
+        for a, r, was, key in zip(mine, mine[1:], who, who[1:]):
+            # 超過 12.1 mm 的一針在 DST 會拆成跳針加落針，所以量落針到落針；
+            # 但只有確定都在同一件裡才跨過跳針量，不然會把兩件之間的移動算進來。
+            if was == key and all(objects[i]["kind"] == "satin" for i in key) and (r[3] is not None or len(key) == 1):
+                mm = math.dist(a[2], r[2]) / 10
+                if mm > LONG_MM + 0.1:  # 剛好 10 mm 寬時，DST 取整會多出不到一格
+                    long.setdefault(key, []).append((mm, r[1], a[2], r[2]))
+        for key, rows_ in sorted(long.items()):
+            result.setdefault("long", []).append(dict(
+                objects=[i + 1 for i in key], count=len(rows_), longest_mm=round(max(rows_)[0], 1),
+                records=[r[1] for r in rows_], spots=[r[2:] for r in sorted(rows_, reverse=True)]))
+        spot = {r[1]: (a[2], r[2]) for a, r in zip(mine, mine[1:])}
         for key in sorted(set(who)):
             own = [r for r, w in zip(mine, who) if w == key]
             short = [r for r in own if r[3] is not None and r[3] < LIMIT_MM - 1e-9]
@@ -114,10 +134,13 @@ def find(doc, folder, center=None):
             elif short:
                 result["warnings"].append(dict(
                     objects=[i + 1 for i in key], count=len(short),
-                    shortest_mm=round(min(r[3] for r in short), 2), records=[r[1] for r in short]))
+                    shortest_mm=round(min(r[3] for r in short), 2), records=[r[1] for r in short],
+                    spots=[spot[r[1]] for r in sorted(short, key=lambda r: r[3])]))
     return result
 
 
 def text(item):
     who = " 或 ".join(map(str, item["objects"]))
+    if "longest_mm" in item:
+        return f"第 {who} 件最長一針 {item['longest_mm']:g} mm，請設長針分割 7，或把方向線拉平"
     return f"第 {who} 件有 {item['count']} 針太短，最短 {item['shortest_mm']:g} mm"

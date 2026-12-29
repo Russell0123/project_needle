@@ -1,13 +1,16 @@
 """方向線操作與針路提醒的畫面檢查。從 repo 根目錄用 quiet.py 執行。"""
 
 import os
+import math
 import sys
 import tempfile
+import time
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
-from studio_core import blank, execute
+import short_stitch
+from short_stitch_check import column, fake, satin
+from studio_core import blank, execute, render_preview
 
 LADDER = [[10, y] for y in (5, 15, 25, 35, 45)] + [[18, y] for y in (5, 15, 25, 35, 45)]
 
@@ -149,12 +152,111 @@ def names_check(app):
     print("通過  取代、移除全部都寫清楚，移除全部排最後；下排改叫「起收針與移動」")
 
 
-CHECKS = [scroll_check, pick_check, names_check]
+WIDE = [[10, y] for y in (5, 15, 25, 35, 45)] + [[18.2, y] for y in (5, 15, 25, 35, 45)]
+
+
+def tilted(rise, count=1, **params):
+    return design(count, [[[9, 25-rise/2], [19.2, 25+rise/2]]] if rise else (), WIDE, **params)
+
+
+def long_check():
+    """真的 Ink/Stitch 匯出。10 mm 以內不叫，拉斜超過就叫，設分割 7 就好了。"""
+    ten = [[10, y] for y in (5, 25, 45)] + [[20, y] for y in (5, 25, 45)]
+    with tempfile.TemporaryDirectory() as tmp:
+        def found(name, doc):
+            folder = Path(tmp) / name
+            _, center = render_preview(doc, folder)
+            assert "最長一針" not in (folder / "audit.json").read_text(encoding="utf8")
+            return short_stitch.find(doc, folder, center).get("long", []), center
+
+        for name, doc in (("平", tilted(0)), ("微斜", tilted(6)), ("剛好 10", design(1, points=ten)),
+                          ("分割", tilted(11, split_mm=7)), ("兩件", design(2, points=WIDE))):
+            assert found(name, doc)[0] == [], name
+        got = {}
+        for name, doc in (("斜", tilted(11)), ("斜兩件", tilted(11, 2)), ("很斜", tilted(18))):
+            (item,), center = found(name, doc)
+            x, y = short_stitch.place(item, center)
+            assert item["objects"] == [1] and abs(x-14.1) < 1 and 15 < y < 35, (name, item["objects"], x, y)
+            assert short_stitch.text(item).endswith("請設長針分割 7，或把方向線拉平")
+            got[name] = item["longest_mm"]
+        assert 11 < got["斜"] < 12.1 and got["斜"] == got["斜兩件"], got
+        # 超過 12.1 mm 在 DST 拆成跳針加落針，仍要算成一針
+        fake(Path(tmp), [(0, 0), (70, 30, "J"), (70, 30)])
+        item, = short_stitch.find(tilted(0), tmp, (14, 25))["long"]
+        assert item["longest_mm"] == round(math.hypot(14, 6), 1), item
+    print(f"通過  平包針最長一針超過 10 mm 才提醒（實測 {got}），設長針分割 7 就不再出現")
+
+
+def preview(app):
+    app.reset()
+    app.buttons["重算預覽"].invoke()
+    end = time.time() + 90
+    while app.busy and time.time() < end:
+        app.update()
+        time.sleep(0.03)
+    app.update()
+    assert app.parts, app.status["text"]
+
+
+def circled(app, x, y):
+    """大圈的中心要在這一針上。"""
+    a, b, c, d = app.c.coords(app.c.find_withtag("spot")[-1])
+    u, v = app.screen(x, y)
+    return math.dist(((a+c)/2, (b+d)/2), (u, v)) < 6 and c-a == 28
+
+
+def spot_check(app):
+    doc = tilted(11, 2)
+    doc["objects"].append(dict(satin(column(2, (10, 20, 25, 30, 40)), 2, 9), color="#010203"))
+    app.update_doc(doc, 0)
+    app.update()
+    preview(app)
+    assert not app.c.find_withtag("spot") and app.warning.winfo_ismapped()
+    assert app.warning["text"] == "1 件太長、1 件太短，先看第 1 件", app.warning["text"]
+    app.warning.invoke()
+    app.update()
+    assert app.parts and app.index == 0 and app.c.find_withtag("spot") and app.c.find_withtag("stitches")
+    assert app.status["text"].startswith("第 1 件最長一針 12 mm，請設長針分割 7，或把方向線拉平，位置 X 1"), app.status["text"]
+    app.magnify(6)
+    app.dx, app.dy = 9000, 9000  # 放大後那一針在畫面外，也要找得到
+    app.warning.invoke()
+    app.update()
+    short, = app.shorts["warnings"]
+    x, y = short_stitch.place(short, app.stitch_center)
+    assert app.parts and app.index == 2 and app.rows.selection() == ("2",) and circled(app, x, y)
+    text = app.status["text"]
+    assert text == f"{short_stitch.text(short)}，位置 X {x:.1f}、Y {y:.1f} mm" and "試繡" not in text, text
+    u, v = app.screen(x, y)
+    assert 0 < u < app.c.winfo_width() and 0 < v < app.c.winfo_height()
+    app.fit()
+    app.reset()  # 返回編輯後再點，會回到預覽
+    app.update()
+    assert not app.c.find_withtag("spot")
+    app.warning.invoke()
+    app.update()
+    assert app.parts and app.c.find_withtag("spot")
+    preview_again = app.doc
+    preview(app)
+    assert app.doc == preview_again and not app.c.find_withtag("spot"), "重算後舊圈要清掉"
+    # 只提醒，不擋匯出；照建議設分割就不再出現
+    with tempfile.TemporaryDirectory() as out, patch("studio.filedialog.askdirectory", return_value=out):
+        app.output()
+        assert list(Path(out).glob("Studio-*/design.dst"))
+    app.update_doc(tilted(11, split_mm=7), 0)
+    app.update()
+    preview(app)
+    assert not app.warning.winfo_ismapped(), app.warning["text"]
+    app.reset()
+    print("通過  點提醒留在預覽並圈出那一針，只說位置和長度；不擋匯出")
+
+
+CHECKS = [scroll_check, pick_check, names_check, spot_check]
 
 
 def main():
     from studio import Studio
 
+    long_check()
     with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, APPDATA=tmp):
         app, errors = Studio(), []
         app.report_callback_exception = lambda *e: errors.append(e)

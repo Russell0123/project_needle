@@ -61,6 +61,7 @@ class Studio(Workspace, tk.Tk):
         self.doc = self.saved = blank()
         self.path = None  # 目前的專案檔，Ctrl+S 直接存回這裡
         self.stitch_center = (25, 25)  # DST 零點在畫布上的位置
+        self.last_parts, self.spots, self.aligned = None, [], False  # 提醒要圈的針
         self.found = None, None
         self.rung = self.rung_count = None  # 選中的方向線、共幾條
         self.shown = None  # 右欄現在顯示哪一件
@@ -589,27 +590,60 @@ class Studio(Workspace, tk.Tk):
     def show_warning(self, report, shorts=None):
         self.warning.pack_forget()
         over = [(x["object"], limit_warning(x)) for x in report["fill_limits"] if x["status"] == "over"]
-        short = [(x["objects"][0], short_stitch.text(x)) for x in (shorts or {}).get("warnings", [])]
+        found = shorts or {}
+        long, short = ([(x["objects"][0], short_stitch.text(x), x) for x in found.get(key, [])]
+                       for key in ("long", "warnings"))
+        over += long
         items = over + short
         if not items:
             return
         title = ("、".join(f"{len(x)} 件{name}" for x, name in ((over, "太長"), (short, "太短")) if x)
-                 if short else f"{len(over)} 件超過設定")
+                 if short or long else f"{len(over)} 件超過設定")
         pos = 0
 
         def jump():
             nonlocal pos
             if not self.ready() or not self.cache:
                 return
-            self.select_layer_object(items[pos][0] - 1)
+            if len(items[pos]) > 2:
+                self.show_spots(items[pos][2])
+            else:
+                self.select_layer_object(items[pos][0] - 1)
             if len(items) > 1:
-                self.tell(items[pos][1])
+                if len(items[pos]) == 2:
+                    self.tell(items[pos][1])
                 pos = (pos + 1) % len(items)
                 self.warning.config(text=f"{title}，下一件：第 {items[pos][0]} 件")
 
         label = items[0][1] if len(items) == 1 else f"{title}，先看第 {items[0][0]} 件"
         self.warning.config(text=label, command=jump)
         self.warning.pack(side="left", before=self.status)
+
+    def show_spots(self, item):
+        """留在針路預覽，選中那一件，把有問題的針圈起來。"""
+        self.stop()
+        self.position = None
+        self.index = item["objects"][0] - 1
+        self.parts = self.last_parts
+        self.spots = item["spots"]
+        x, y = short_stitch.place(item, self.stitch_center)
+        self.navigation()
+        u, v = self.screen(x, y)
+        if not (20 < u < self.c.winfo_width()-20 and 20 < v < self.c.winfo_height()-20):
+            self.dx += self.c.winfo_width()/2 - u  # 放大後可能在畫面外，移到中間
+            self.dy += self.c.winfo_height()/2 - v
+        self.refresh()
+        self.tell(short_stitch.text(item) + (f"，位置 X {x:.1f}、Y {y:.1f} mm" if self.aligned else ""))
+
+    def paint_spots(self):
+        ox, oy = self.stitch_center
+        for n, ends in reversed(list(enumerate(self.spots))):
+            (x, y), (u, v) = [self.screen(ox + a/10, oy + b/10) for a, b in ends]
+            self.c.create_line(x, y, u, v, fill="#e8590c", width=3, tags="spot-line")
+            r = 14 if n == 0 else 8  # 大圈是最短（最長）那一針
+            x, y = (x+u)/2, (y+v)/2
+            for ink, width in (("white", 6), ("#e8590c", 3)):
+                self.c.create_oval(x-r, y-r, x+r, y+r, outline=ink, width=width, tags="spot")
 
     def show_audit(self):
         if not self.ready():
@@ -650,8 +684,8 @@ class Studio(Workspace, tk.Tk):
         if self.shorts is None:
             lines.append("太短的針沒有檢查到，請重算預覽")
         else:
-            for x in self.shorts["warnings"]:
-                warnings[len(lines)+1] = x["objects"][0]-1
+            for x in self.shorts.get("long", []) + self.shorts["warnings"]:
+                warnings[len(lines)+1] = x
                 lines.append(short_stitch.text(x) + "，指令 " + "、".join(map(str, x["records"][:12])))
             lines.append(f"短於 {short_stitch.LIMIT_MM} mm 但不提醒：填針換行 {self.shorts['fill']} 針，首尾固定針 {self.shorts['lock']} 針")
         for h in r["holes"]:
@@ -688,7 +722,7 @@ class Studio(Workspace, tk.Tk):
             text.tag_configure(tag, foreground="#842c00", background="#fff0cd", underline=True)
             def select(event, i=index):
                 if self.cache == folder:
-                    self.select_layer_object(i)
+                    self.show_spots(i) if isinstance(i, dict) else self.select_layer_object(i)
                     popup.destroy()
             text.tag_bind(tag, "<Button-1>", select)
         text.config(state="disabled")
@@ -1180,6 +1214,7 @@ class Studio(Workspace, tk.Tk):
                     outline=NAVY,
                     tags="needle",
                 )
+            self.paint_spots()
             self.buttons["重算預覽"].config(text="返回編輯")
             return
         self.stop()
@@ -1348,6 +1383,7 @@ class Studio(Workspace, tk.Tk):
                     return
                 self.stale = False
                 self.parts, self.cache, self.shorts = parts, folder, shorts
+                self.last_parts, self.spots, self.aligned = parts, [], bool(center)
                 self.stitch_center = center or (25, 25)
                 self.draw()
                 report = json.loads((folder / "audit.json").read_text(encoding="utf8"))
