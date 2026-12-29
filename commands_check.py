@@ -131,7 +131,7 @@ with tempfile.TemporaryDirectory() as tmp:
             jumps,
             flush=True,
         )
-        click("定位與移動")
+        click("起收針與移動")
         rows = [app.travel.item(item, "values") for item in app.travel.get_children()]
         assert [int(row[0]) for row in rows if row[2] == "跳針"] == [
             j[0] for j in jumps
@@ -152,7 +152,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     def pins(a, b, trim):
         select(1)
-        click("定位與移動")
+        click("起收針與移動")
         app.pin_boxes["start"].current(a)
         app.pin_boxes["end"].current(b)
         if trim != app.doc["objects"][1].get("commands", {}).get("trim", False):
@@ -171,7 +171,7 @@ with tempfile.TemporaryDirectory() as tmp:
     pack("unsafe", True)
     pins(2, 6, False)
     select(3)
-    click("定位與移動")
+    click("起收針與移動")
     click("套用並反轉走線")
     select(1)
     routed, r = inspect("routed")

@@ -183,7 +183,7 @@ with tempfile.TemporaryDirectory() as tmp:
     print("PASS auto cycles 50 mm per cycle", spacing_mm(app.doc["objects"][2]))
     click("重算預覽")
     set_fields(auto=False)
-    click("移除方向線")
+    click("移除全部")
     assert not app.doc["objects"][2].get("rungs")
     save(root / "discard.json")
     d = execute(

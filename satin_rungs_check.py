@@ -88,7 +88,7 @@ def gui():
         old = current()
         app.buttons["刪除此條"].invoke()
         assert current() == old[1:]
-        app.buttons["用每一對當方向線"].invoke()
+        app.buttons["改用每一對（取代現有）"].invoke()
         app.update()
         assert len(current()) == 2
         for k in (0,1):

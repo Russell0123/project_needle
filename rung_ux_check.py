@@ -122,7 +122,34 @@ def pick_check(app):
     print("通過  點線選中變色，刪除鈕與 Delete 都刪那一條，剩一條也刪得掉")
 
 
-CHECKS = [scroll_check, pick_check]
+def names_check(app):
+    def shown():
+        found = [w for w in walk(app.panel) if w.winfo_class() == "Button" and "色" not in w["text"]]
+        return [w["text"] for w in sorted(found, key=lambda w: (w.winfo_rooty(), w.winfo_rootx()))]
+
+    def walk(w):
+        for child in w.winfo_children():
+            yield child
+            yield from walk(child)
+
+    app.update_doc(design(), 0)
+    app.update()
+    assert shown() == ["建立方向線", "加一條", "用每一對當方向線"], shown()
+    app.buttons["用每一對當方向線"].invoke()
+    app.update()
+    assert shown() == ["加一條", "改用每一對（取代現有）", "刪除此條", "移除全部"], shown()
+    app.buttons["移除全部"].invoke()
+    assert not lines(app) and app.status["text"].startswith("已移除全部方向線")
+    assert "起收針與移動" in app.buttons and "定位與移動" not in app.buttons
+    app.buttons["起收針與移動"].invoke()
+    app.update()
+    titles = [w for w in app.winfo_children() if w.winfo_class() == "Toplevel" and w.title() == "起收針與移動"]
+    assert len(titles) == 1
+    titles[0].destroy()
+    print("通過  取代、移除全部都寫清楚，移除全部排最後；下排改叫「起收針與移動」")
+
+
+CHECKS = [scroll_check, pick_check, names_check]
 
 
 def main():

@@ -25,7 +25,8 @@ HINTS = {
     "選取": "點選物件或拖曳節點", "平移": "拖曳移動畫布，也可按住滑鼠中鍵",
     "上移": "提前繡製選取物件", "下移": "延後繡製選取物件",
     "單步": "前進一針", "回起點": "回到第一針前", "曲線／折線": "切換輪廓平滑方式",
-    "針路檢查": "查看各色段與超長針步", "定位與移動": "設定進出針與移動方式",
+    "針路檢查": "查看各色段與超長針步", "起收針與移動": "設定從哪裡起針、收針，兩件之間怎麼移動",
+    "刪除此條": "刪除選中的方向線  Delete", "移除全部": "刪掉這一件的所有方向線",
 }
 PAPER = "#dce5ec"
 
@@ -213,7 +214,7 @@ class Workspace:
             ("單步", self.step),
             ("回起點", self.rewind),
             ("針路檢查", self.show_audit),
-            ("定位與移動", lambda: panel(self)),
+            ("起收針與移動", lambda: panel(self)),
         ]:
             self.button(extras, name, cmd, RAIL)
         self.c = tk.Canvas(self, bg=PAPER, highlightthickness=0)
@@ -338,7 +339,7 @@ class Workspace:
             "上移": selected and self.index > 0, "下移": selected and self.index+1 < len(objects),
             "刪除": selected, "曲線／折線": selected and obj["kind"] != "manual",
             "畫孔洞": obj.get("kind") in ("fill", "contour", "circular"),
-            "移除孔洞": bool(obj.get("hole")), "定位與移動": selected,
+            "移除孔洞": bool(obj.get("hole")), "起收針與移動": selected,
             "儲存預設": selected, "套用預設": selected,
             "重算預覽": ready, "匯出 DST": ready, "匯出 ▾": ready,
             "播放": playing, "單步": playing, "回起點": playing,

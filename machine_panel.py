@@ -69,7 +69,7 @@ def panel(app):
     obj = app.doc["objects"][app.index]
     c = obj.get("commands", {})
     w = app.machine_window = tk.Toplevel(app)
-    w.title("定位與移動")
+    w.title("起收針與移動")
     w.transient(app)
     w.grab_set()
     w.configure(padx=16, pady=14, bg="white")

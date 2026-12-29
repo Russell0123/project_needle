@@ -727,6 +727,8 @@ class Studio(Workspace, tk.Tk):
         self.change("rungs", lines=[] if obj.get("rungs") else initial_rungs(obj))
         if self.doc["objects"][self.index].get("rungs"):
             self.tell("拖曳藍色端點調整方向。每條線需穿越雙軌各一次，白點只改輪廓。")
+        else:
+            self.tell("已移除全部方向線。Ctrl+Z 可復原。")
 
     def pick_rung(self, number):
         """點線、改編號都走這裡，畫面變色的就是會被刪的那條。"""
@@ -847,15 +849,12 @@ class Studio(Workspace, tk.Tk):
             actions.pack(anchor="w")
 
             if obj["kind"] == "satin":
-                self.button(
-                    actions,
-                    "移除方向線" if obj.get("rungs") else "建立方向線",
-                    self.toggle_rungs,
-                )
+                if not obj.get("rungs"):
+                    self.button(actions, "建立方向線", self.toggle_rungs)
                 self.button(actions, "加一條", lambda: self.edit_rungs("add"))
                 row = tk.Frame(self.panel, bg="white")
                 row.pack(anchor="w")
-                self.button(row, "用每一對當方向線", lambda: self.edit_rungs("pairs"))
+                self.button(row, "改用每一對（取代現有）" if obj.get("rungs") else "用每一對當方向線", lambda: self.edit_rungs("pairs"))
                 if obj.get("rungs"):
                     row = tk.Frame(self.panel, bg="white")
                     row.pack(anchor="w")
@@ -863,6 +862,9 @@ class Studio(Workspace, tk.Tk):
                     tk.Spinbox(row, from_=1, to=len(obj["rungs"]), width=4,
                                textvariable=self.rung_number).pack(side="left")
                     self.button(row, "刪除此條", lambda: self.edit_rungs("delete"))
+                    row = tk.Frame(self.panel, bg="white")
+                    row.pack(anchor="w", pady=(8, 0))
+                    self.button(row, "移除全部", self.toggle_rungs)
         shown = len(self.doc["objects"]), self.index  # 這兩個都沒變，就是同一件
         count = len(obj.get("rungs", [])) if self.index >= 0 else 0
         if shown != self.shown:  # 換物件才回頂端，改同一件時留在原地

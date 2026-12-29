@@ -136,7 +136,7 @@ def check(app):
     def marks():
         return sorted(app.c.itemcget(t, "text") for t in app.c.find_withtag("pin-label"))
 
-    app.buttons["定位與移動"].invoke()
+    app.buttons["起收針與移動"].invoke()
     app.update()
     names = [v.split("   ")[0] for v in app.pin_boxes["start"]["values"]]
     assert names == ["自動"] + [f"{s} {n}" for s in "左右" for n in range(1, 6)], names
@@ -167,18 +167,18 @@ def check(app):
     app.undo()
     assert app.doc == doc, "兩件一起改，復原一次就回來"
     app.redo()
-    app.buttons["定位與移動"].invoke()
+    app.buttons["起收針與移動"].invoke()
     assert app.pin_boxes["previous"].get().startswith("右 2")
     app.pin_boxes["previous"].current(0)
     app.buttons["套用命令"].invoke()
     assert app.doc["objects"][0]["commands"] == {"start": 0, "trim": True}
     same = app.doc
-    app.buttons["定位與移動"].invoke()
+    app.buttons["起收針與移動"].invoke()
     app.buttons["套用命令"].invoke()
     assert app.doc == same
     for objects, index in ((design(satin(i), satin(l)), 0), (design(run((5, 5), (9, 9)), satin(l)), 1)):
         app.update_doc(objects, index)
-        app.buttons["定位與移動"].invoke()
+        app.buttons["起收針與移動"].invoke()
         assert "previous" not in app.pin_boxes and "只改這裡，跳針可能變長" in words(app.machine_window)
         app.machine_window.destroy()
     print("通過  5 左右名稱和畫布標亮；4 同一視窗改前一件的結束，復原一次")

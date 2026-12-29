@@ -213,7 +213,7 @@ def window_check(root):
             assert not errors, errors
 
         def pins(start, end):
-            click("定位與移動")
+            click("起收針與移動")
             for key, want in (("start", start), ("end", end)):
                 box = app.pin_boxes[key]
                 box.current(next(k for k, v in enumerate(box["values"]) if v.startswith(want)))
