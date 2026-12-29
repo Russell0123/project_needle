@@ -200,7 +200,15 @@ Windows 隔離桌面實測：七種狀態按鈕對比達 4.5:1；白線色塊有
 ### #330 Windows（8a264bf）
 隔離桌面 studio_inspector_check、satin_input_check 通過。合成驗證 03 幾何規則 12 案與模擬開關通過，本分支仍限 10 mm。總控合併後實際分割開關與存檔、Linux、實繡未驗。
 
-### 平包針介面六點（d41e7a6 → codex/satin-ux）
+### 太短的針會提醒（f8b2562 → codex/short-stitch）
+
+短於 0.3 mm 的落針，平包針、平針等有一針就提醒；填針換行占該件超過 10% 才提醒；首尾固定針只計數。規則與統計見 [PRODUCTION.md](PRODUCTION.md)。
+
+| 合成 | Windows | Linux | 實繡 |
+| --- | --- | --- | --- |
+| 界線、固定針、換色跳針、填針比例、同色分件 | 37 份既有專案新舊匯出的 SVG、DST、audit.json、threads.csv 逐位元組相同。quiet.py 下 short_stitch_check 通過，七處改壞都會失敗。actions、ux、route、pending、states、inspector、studio、production、workspace、layers、commands、thread、svg、satin 三支檢查通過 | 未驗 | 未驗 |
+
+### 平包針介面六點（5a5a5b5 → codex/satin-ux）
 
 1. 先點完整左側：途中不報錯、不畫色帶，節點只標順序，按完成才檢查。
 2. 點法隨時可換，已點的點保留。成對點太寬時會提示可改點法。
@@ -211,6 +219,6 @@ Windows 隔離桌面實測：七種狀態按鈕對比達 4.5:1；白線色塊有
 
 | 合成 | Windows | Linux | 實繡 |
 | --- | --- | --- | --- |
-| satin_ux_check 六點通過，13 處改壞都失敗 | quiet.py 下另 22 支檢查通過。37 份既有專案的 SVG、DST、audit.json、threads.csv 與 d41e7a6 逐位元組相同。已看 100% 與最小視窗截圖 | 未驗 | 不改針路，未驗 |
+| satin_ux_check 六點通過，13 處改壞都失敗 | quiet.py 下另 25 支檢查通過（含 windows_cli_check）。37 份既有專案的 SVG、DST、audit.json、threads.csv 與 5a5a5b5 逐位元組相同。已看 100% 與最小視窗截圖 | 未驗 | 不改針路，未驗 |
 
 satin_point_check 的下拉選項由「第一側 03」「第二側 05」改為「左 3」「右 5」，比對方式不變。其餘既有斷言未動。
