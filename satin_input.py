@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import tkinter as tk
 
+import centerline
 from studio_geometry import check_geometry, intersects, simple, closed_band
 
 
@@ -63,19 +64,36 @@ class SatinInput(tk.Frame):
             saved = self.path.read_text(encoding="utf8").strip()
         except (OSError, UnicodeError):
             saved = ""
-        self.preferred = "rails" if saved == "rails" else "pairs"
+        self.preferred = saved if saved in ("rails", "center") else "pairs"
         self.order = tk.StringVar(self, self.preferred)
         self.options = {}
-        for value, label in (("pairs", "左右成對點"), ("rails", "先點完整左側，再點右側")):
+        for value, label in (("pairs", "左右成對點"), ("rails", "先點完整左側，再點右側"),
+                             ("center", "畫中心線，設定寬度")):
             button = tk.Radiobutton(self, text=label, variable=self.order, value=value,
                                     command=self.choose, bg="white", fg="#142f46")
             button.pack(anchor="w")
             self.options[value] = button
+        self.band = tk.Frame(self, bg="white")  # 只有畫中心線時出現
+        self.width = tk.StringVar(self, "3")
+        self.smooth = tk.BooleanVar(self, True)
+        tk.Label(self.band, text="寬度 mm", bg="white", fg="#142f46").pack(side="left")
+        self.width_box = tk.Entry(self.band, textvariable=self.width, width=6)
+        self.width_box.pack(side="left", padx=6)
+        self.width_box.bind("<Return>", self.width_done)
+        self.curve = tk.Checkbutton(self.band, text="平滑曲線", variable=self.smooth,
+                                    bg="white", command=app.draw)
+        self.curve.pack(side="left")
+        self.width.trace_add("write", lambda *args: app.mode == "satin" and app.draw())
+        self.center = None
         self.message = tk.Label(self, bg="white", fg="#842c00", justify="left",
                                 wraplength=round(260*app.dpi_factor))
         self.message.pack(anchor="w", pady=6)
         self.error = ""
         self.failed = None  # 分側輸入按完成沒過的那組點
+
+    def width_done(self, event):
+        self.app.c.focus_set()
+        return "break"  # 在寬度欄按 Enter 只確認寬度，不要順便完成整件
 
     def choose(self):
         self.preferred = self.order.get()
@@ -88,13 +106,22 @@ class SatinInput(tk.Frame):
             self.app.tell("輸入方式只在這次開啟期間保留。")
 
     def update_draft(self, points):
+        center = self.order.get() == "center"
+        if center and not self.band.winfo_manager():
+            self.band.pack(before=self.message, anchor="w", pady=4)
+        elif not center and self.band.winfo_manager():
+            self.band.pack_forget()
         self.left, self.right = rails(points, self.order.get())
         toggle = getattr(self.app, "split_toggle", None)
         if toggle is not None and not toggle.cget("command"):
             toggle.configure(command=self.app.draw)
         split = getattr(self.app, "split_draft", None)
         split = bool(split and split.get())
-        if self.order.get() == "pairs":
+        if center:
+            message = self.check_center(points, split)
+            self.next_step = f"中心線 · 已點 {len(points)} 點"
+            guide = "沿著中間點一條線，色帶會照寬度往兩邊各長一半。"
+        elif self.order.get() == "pairs":
             self.error = problem(self.left, self.right, split)
             message = self.error if points else ""
             side = "右" if len(points) % 2 else "左"
@@ -112,8 +139,42 @@ class SatinInput(tk.Frame):
             guide = "先點完整左側，再同方向點右側，兩側點數要一樣。按完成時檢查。"
         self.message.config(text=message)
         self.app.instructions.config(
-            text=f"{self.next_step}\n{guide}\n至少兩對。Enter 完成，Ctrl+Z 退一點，Esc 取消。"
+            text=f"{self.next_step}\n{guide}\n{'至少兩點' if center else '至少兩對'}。Enter 完成，Ctrl+Z 退一點，Esc 取消。"
         )
+
+    def check_center(self, points, split):
+        self.parts = []
+        try:
+            width = float(self.width.get())
+        except ValueError:
+            self.center = None
+            self.error = "寬度請填數字。"
+            return self.error
+        self.center = dict(points=points[:], width=width, left=0.5)
+        self.error, self.parts = centerline.explain(self.center, self.smooth.get(), split)
+        self.error = self.error.replace("請設為 7", "請勾選下方「長針分割 7 mm」")
+        if "彎太急" in self.error and self.parts == [len(points)-2] and points != self.failed:
+            # 最後一段的彎度要等下一點才定形，先不報錯，按完成再檢查
+            self.error, self.parts = "", []
+        return self.error if len(points) > 1 or self.error.startswith("寬度") else ""
+
+    def paint_center(self, canvas, screen):
+        line = self.left + self.right
+        if self.center is None or len(line) < 2:
+            return
+        smooth = self.smooth.get()
+        try:
+            _, pts, (a, b), per = centerline.build(self.center, smooth)
+            if centerline.LOW <= self.center["width"] <= centerline.HIGH:
+                canvas.create_polygon(*[screen(*p) for p in a + b[::-1]], fill="#bde5df",
+                                      outline="#145852", width=2, tags="satin-band")
+        except (ValueError, OverflowError, tk.TclError):
+            pts, per = line, 1
+        canvas.create_line(*[screen(*p) for p in pts], dash=(4, 3), fill="#194584",
+                           width=2, tags="satin-center")
+        for part in self.parts:
+            canvas.create_line(*[screen(*p) for p in pts[part*per:(part+1)*per+1]],
+                               fill="#c0392b", width=5, tags="satin-trouble")
 
     def check_rails(self, split):
         if len(self.left) != len(self.right):
@@ -123,13 +184,16 @@ class SatinInput(tk.Frame):
     def finish_error(self, points):
         """按完成時的檢查；分側輸入到這時才逐對檢查。"""
         self.update_draft(points)
-        if not self.error and self.order.get() == "rails":
+        if not self.error and self.order.get() != "pairs":
             self.failed = points[:]
             self.update_draft(points)
             return self.message.cget("text")
         return self.error
 
     def paint(self, canvas, screen):
+        if self.order.get() == "center":
+            self.paint_center(canvas, screen)
+            return
         if self.order.get() == "rails":
             for i, point in enumerate(self.left + self.right, 1):
                 x, y = screen(*point)

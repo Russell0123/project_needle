@@ -73,13 +73,20 @@ def simple(ring):
     if len(ring) < 3 or abs(area2(ring)) < 0.1:
         return False
     lines = edges(ring)
-    for i, (a, b) in enumerate(lines):
-        if a == b:
-            return False
-        for j in range(i + 2, len(lines)):
-            if i == 0 and j == len(lines) - 1:
+    if any(a == b for a, b in lines):
+        return False
+    # 沿較長的方向排序，只比對範圍有重疊的邊；結果和逐對比對相同。
+    axis = max((0, 1), key=lambda k: max(p[k] for p in ring) - min(p[k] for p in ring))
+    spans = sorted((min(a[axis], b[axis]), max(a[axis], b[axis]), i)
+                   for i, (a, b) in enumerate(lines))
+    last = len(lines) - 1
+    for n, (_, high, i) in enumerate(spans):
+        for low, _, j in spans[n + 1:]:
+            if low > high:
+                break
+            if abs(i - j) in (1, last):
                 continue
-            if intersects(a, b, *lines[j]):
+            if intersects(*lines[i], *lines[j]):
                 return False
     return True
 

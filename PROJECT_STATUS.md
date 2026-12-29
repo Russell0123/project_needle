@@ -222,3 +222,19 @@ Windows 隔離桌面實測：七種狀態按鈕對比達 4.5:1；白線色塊有
 | satin_ux_check 六點通過，13 處改壞都失敗 | quiet.py 下另 22 支檢查通過。37 份既有專案的 SVG、DST、audit.json、threads.csv 與 d41e7a6 逐位元組相同。已看 100% 與最小視窗截圖 | 未驗 | 不改針路，未驗 |
 
 satin_point_check 的下拉選項由「第一側 03」「第二側 05」改為「左 3」「右 5」，比對方式不變。其餘既有斷言未動。
+
+### 畫中心線變平包針（e130da5 → codex/satin-center）
+
+平包針第三種點法，寬度可事後一次改。用法、存檔欄位與限制見 [STUDIO.md](STUDIO.md)。
+
+| 真的匯出後回讀 DST | 設定 | 平均 | 範圍 |
+| --- | --- | --- | --- |
+| 直線 | 4 mm | 4.00 | 4.00–4.00 |
+| S 形 | 4 mm | 4.00 | 3.87–4.13 |
+| 急彎（U 形） | 3 mm | 3.00 | 2.86–3.13 |
+
+| 合成 | Windows | Linux | 實繡 |
+| --- | --- | --- | --- |
+| satin_center_check 通過，12 處改壞都失敗 | quiet.py 下另 30 支檢查通過（含 windows_cli_check）。37 份既有專案的存檔、SVG、DST、audit.json、threads.csv 與 e130da5 逐位元組相同；threads.txt 舊版連跑兩次本來就會不同，不列入 | 未驗 | 未驗 |
+
+studio_geometry.simple 改成只比對範圍重疊的邊，4 萬個隨機圖形結果與原本一致。打樣包說明與 Wilcom 交接檔名稱已統一（另一個提交），只有 README.txt、objects.csv、CHECK.md 的文字變。

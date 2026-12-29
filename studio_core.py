@@ -1,5 +1,6 @@
 """Needle Studio v2 mm documents and shared GUI / batch commands."""
 
+import centerline
 import machine
 import shutil
 import json, os, re, tempfile
@@ -129,6 +130,10 @@ def validate(doc):
         validate_thread(o.get("thread", {}))
         if k == "manual" and o.get("smooth"):
             raise ValueError("手動針點不能平滑")
+        if "centerline" in o:
+            if k != "satin":
+                raise ValueError("只有平包針能有中心線")
+            centerline.check(o["centerline"])
         check_geometry(o)
         check_rungs(o)
         check_params(k, o["params"])
@@ -139,6 +144,11 @@ def validate(doc):
         if obj["kind"] != "satin":
             continue
         params = obj["params"]
+        if "centerline" in obj and not centerline.matches(obj):
+            # 兩側被動過，中心線已經不準，變回一般平包針
+            if objects is None:
+                objects = list(doc["objects"])
+            obj = objects[i] = {key: v for key, v in obj.items() if key != "centerline"}
         if any(key in params and not params[key] for key in SATIN_OPTIONS):
             if objects is None:
                 objects = list(doc["objects"])
@@ -157,16 +167,22 @@ def execute(doc, op, **args):
         d["reference"] = args["path"]
     elif op == "add":
         k = args["kind"]
+        center = args.get("centerline")
         a.append(
             dict(
                 kind=k,
                 color=args["color"],
-                points=args["points"],
+                points=args.get("points", []),
                 params={**defaults(k), **args.get("params", {})},
             )
         )
         if args.get("thread"):
             a[-1]["thread"] = dict(args["thread"])
+        if center:
+            center = dict(deepcopy(center), left=center.get("left", 0.5))
+            centerline.check(center)
+            a[-1].update(centerline=center, smooth=bool(args.get("smooth")) and len(center["points"]) > 2)
+            a[-1]["points"] = centerline.rails(a[-1])
     elif op == "method":
         obj = a[i]
         previous = obj["kind"]
@@ -193,6 +209,10 @@ def execute(doc, op, **args):
                 a[i].pop("thread", None)
         a[i]["color"] = args.get("color", a[i]["color"])
         a[i]["params"].update(args.get("params", {}))
+        if "width" in args:
+            if "centerline" not in a[i]:
+                raise ValueError("只有用中心線畫的平包針能一次改寬度")
+            centerline.resize(a[i], args["width"])
         if "cycles" in args:
             if args["cycles"] is None:
                 a[i].pop("cycles", None)
@@ -213,7 +233,10 @@ def execute(doc, op, **args):
         else:
             a[i].pop("rungs", None)
     elif op == "smooth":
-        a[i]["smooth"] = args["enabled"]
+        if "centerline" in a[i]:
+            centerline.reshape(a[i], args["enabled"])
+        else:
+            a[i]["smooth"] = args["enabled"]
     elif op == "hole":
         if args["points"]:
             a[i]["hole"] = args["points"]
