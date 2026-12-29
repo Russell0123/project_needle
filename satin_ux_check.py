@@ -159,7 +159,7 @@ def check(app):
     for a, b in centers:
         assert not (w.winfo_rootx() <= a+x <= w.winfo_rootx()+w.winfo_width()
                     and w.winfo_rooty() <= b+y <= w.winfo_rooty()+w.winfo_height()), "視窗蓋住標記"
-    app.buttons["套用命令"].invoke()
+    app.buttons["套用"].invoke()
     app.update()
     assert app.doc["objects"][0]["commands"] == {"start": 0, "trim": True, "end": 4}, app.doc["objects"][0]
     assert app.doc["objects"][1]["commands"] == {"start": 2, "end": 9}
@@ -170,11 +170,11 @@ def check(app):
     app.buttons["起收針與移動"].invoke()
     assert app.pin_boxes["previous"].get().startswith("右 2")
     app.pin_boxes["previous"].current(0)
-    app.buttons["套用命令"].invoke()
+    app.buttons["套用"].invoke()
     assert app.doc["objects"][0]["commands"] == {"start": 0, "trim": True}
     same = app.doc
     app.buttons["起收針與移動"].invoke()
-    app.buttons["套用命令"].invoke()
+    app.buttons["套用"].invoke()
     assert app.doc == same
     for objects, index in ((design(satin(i), satin(l)), 0), (design(run((5, 5), (9, 9)), satin(l)), 1)):
         app.update_doc(objects, index)

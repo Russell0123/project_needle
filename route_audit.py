@@ -210,14 +210,18 @@ def limit_warning(item):
 def summary(r, *, warnings=True):
     h = r["hole"]
     item = (
-        f"孔內落針 {len(h['interior_points'])}、穿入針步 {len(h['stitch_segments'])}、涉孔跳針 {len(h['jump_segments'])}"
+        f"，孔內落針 {len(h['interior_points'])}、穿入針步 {len(h['stitch_segments'])}、涉孔跳針 {len(h['jump_segments'])}"
         if h
-        else "未定義孔洞"
+        else ""
     )
+    # 長的移動在 DST 會拆成好幾筆連續指令，合起來才是一次
+    jumps = [j["record"] for j in r["jumps"]]
+    times = sum(n - 1 not in jumps for n in jumps)
+    longest = Decimal(str(r["max_stitch_mm"])).quantize(Decimal("0.1"), ROUND_HALF_UP)
     flags = [limit_warning(x) for x in r["fill_limits"] if x["status"] == "over"]
     shared = any(x["status"] == "shared" for x in r["fill_limits"])
     return (
-        f"最長 {r['max_stitch_mm']:.3f} mm，跳針 {len(r['jumps'])}，{item}"
+        f"最長 {longest} mm，跳針 {times} 次{item}"
         + ("，" + "；".join(flags) if flags and warnings else "")
         + ("，合併色段無法分件" if shared else "")
     )
