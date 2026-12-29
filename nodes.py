@@ -15,6 +15,16 @@ def loops(obj):
     return obj.get("holes") or ([obj["hole"]] if obj.get("hole") else [])
 
 
+def which(obj, hole=0):
+    """第幾圈的點列，直接改就會改到物件。"""
+    if not hole:
+        return obj["points"]
+    rings = loops(obj)
+    if not 1 <= hole <= len(rings):
+        raise ValueError(f"沒有第 {hole:d} 個洞，這一件有 {len(rings)} 個")
+    return rings[hole-1]
+
+
 def split(obj, node):
     """畫面上的第幾個白點 → (哪一圈, 那一圈的第幾點)。"""
     for ring, line in enumerate([obj["points"], *loops(obj)]):
@@ -43,7 +53,7 @@ def label(obj, node):
 
 def tracks(obj, hole=False):
     """要一起改的點列；平包針是左右兩列，其他只有一列。"""
-    pts = loops(obj)[hole-1] if hole else obj["points"]
+    pts = which(obj, hole)
     if obj["kind"] == "satin":
         n = len(pts)//2
         return [pts[:n], pts[n:]]
