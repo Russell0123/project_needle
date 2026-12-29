@@ -255,6 +255,21 @@ class Plan:
         return [(a, b) for k, (a, b) in enumerate(zip(order, order[1:]), 1)
                 if self.threads[a] == self.threads[b] and self.shows(order, k, a in back, b in back)]
 
+    def joint(self, order, pair, back=()):
+        """這兩件怎麼接。每一項都相同，連接線才確定和原本一樣。"""
+        k = order.index(pair[1])
+        one, two = (self.shapes[x] for x in pair)
+        # 自動起收點會跟著前一件走，前一件也是自動的就再往前看
+        first = k - 1
+        while first and self.shapes[order[first]].auto:
+            first -= 1
+        chain = tuple((x, x in back) for x in order[first:k + 1])
+        # 附近的物件是先繡還是後繡，會改變線壓在誰上面、有沒有被蓋住
+        near = lambda x: all(shape.box[i] - JUMP - shape.reach - x.reach <= x.box[i + 2]
+                             and x.box[i] - JUMP - shape.reach - x.reach <= shape.box[i + 2]
+                             for shape in (one, two) for i in (0, 1))
+        return chain, frozenset(x for x in order[:k] if near(self.shapes[x]))
+
     def shows(self, order, k, back_a, back_b):
         """order 裡第 k 件和前一件之間的連接線會不會露出來。"""
         a, b = order[k - 1], order[k]
@@ -416,8 +431,9 @@ def suggest(doc):
         trial = search(plan, before)
         numbers, turned = plan.report(trial)
         if plan.allowed(trial) and better(numbers, before):
-            # 原本就接在一起的兩件不算新增；其他只要可能露出來，就維持原順序
-            exposed = len(set(plan.exposed(trial, turned)) - set(plan.exposed(keep)))
+            # 原本就有、接法也完全沒變的不算新增；其他只要可能露出來，就維持原順序
+            old = {plan.joint(keep, pair) for pair in plan.exposed(keep)}
+            exposed = sum(plan.joint(trial, pair, turned) not in old for pair in plan.exposed(trial, turned))
             if not exposed:  # 會多露出連接線，就維持原順序
                 order, back, after = trial, turned, numbers
     steps = []

@@ -244,6 +244,29 @@ already = execute(already, "order", index=3, to=2)
 plan = check("原本就露出", already)
 assert len(Plan(already).exposed(list(range(6)))) == 1 and plan["changed"] and plan["exposed"] == 0, plan
 
+# 原本就相鄰，但其中一件反過來繡，接點就換了位置，算新露出的（督導用真 DST 量到露線 0→1.6 mm）
+GREEN = "#229955"
+flipped = design(
+    ("contour", RED, box(16.7, 11.6, 5.7, 21)), ("fill", BLUE, box(8.6, 24.4, 9.3, 16.8)),
+    ("run", GREEN, [[31.9, 36], [37.1, 48]]), ("zigzag", BLUE, [[38.4, 31.5], [48, 32.1]]),
+    ("run", RED, [[36.5, 22.8], [48, 24.9]]), ("fill", GREEN, box(16.2, 2.7, 14.4, 20.8)),
+    ("run", GREEN, [[15, 24.8], [21.7, 26.3]]), ("fill", RED, box(30.9, 13.5, 14.5, 18.4)),
+    ("fill", RED, box(8.2, 8.2, 7.6, 17.4)))
+plan = check("相鄰但反過來繡", flipped)
+assert not plan["changed"] and plan["exposed"] == 1, plan
+
+# 接法完全沒變才算原本就有：方向、前一件、附近物件的先後，變一項就不算
+joints = Plan(design(("run", RED, [[2, 2], [6, 2]]), ("contour", RED, box(10, 10)), ("contour", RED, box(17, 10)),
+                     ("run", RED, [[24, 10], [24, 15]]), ("run", BLUE, [[16, 5], [16, 20]]), ("fill", BLUE, box(40, 40))))
+same = joints.joint([0, 1, 2, 3, 4, 5], (1, 2))
+assert joints.joint([0, 1, 2, 3, 5, 4], (1, 2)) == same and joints.joint([5, 0, 1, 2, 3, 4], (1, 2)) == same
+assert joints.joint([3, 1, 2, 0, 4, 5], (1, 2)) != same, "自動收針跟著前一件走"
+assert joints.joint([0, 1, 2, 3, 4, 5], (1, 2), {0}) != same, "前一件反轉"
+assert joints.joint([4, 0, 1, 2, 3, 5], (1, 2)) != same, "附近的藍線改到前面"
+assert joints.joint([0, 1, 2, 3, 4, 5], (2, 3)) != joints.joint([0, 1, 2, 3, 4, 5], (2, 3), {3}), "後一件反轉"
+assert joints.joint([0, 1, 2, 3, 4, 5], (2, 3)) != joints.joint([3, 1, 2, 0, 4, 5], (2, 0))
+assert joints.joint([0, 1, 2, 3, 4, 5], (2, 3)) != joints.joint([1, 0, 2, 3, 4, 5], (2, 3)), "隔著自動起收點往前看"
+
 # 8c 給使用者看的說明
 plan = suggest(scattered)
 words = explain(scattered, plan)
