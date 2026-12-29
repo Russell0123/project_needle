@@ -504,7 +504,7 @@
       "outline_check.py",
       "line_swap_check.py"
     ],
-    "remaining": "其餘平包針工具（如自動排路）"
+    "remaining": "其餘平包針工具（如跨筆畫自動鋪接線）"
   },
   {
     "id": "stroke-tools",
@@ -1086,6 +1086,60 @@
     ],
     "checks": [
       "sample_check.py"
+    ]
+  },
+  {
+    "id": "around-holes",
+    "ui": true,
+    "backend": true,
+    "tested": false,
+    "unsupported": false,
+    "name": "連接線繞開洞",
+    "url": "",
+    "scope": "填針新增洞時，輪廓轉向達 60° 自動勾選，可手動關閉。仍須核對侵孔",
+    "files": [
+      "studio.py",
+      "studio_core.py",
+      "studio_geometry.py"
+    ],
+    "checks": [
+      "hole_offset_check.py"
+    ]
+  },
+  {
+    "id": "suggest-order",
+    "ui": true,
+    "backend": true,
+    "tested": false,
+    "unsupported": false,
+    "name": "建議繡的順序…",
+    "url": "",
+    "scope": "估算物件順序與走線方向的效果，確認後套用，實際跳針以 DST 為準",
+    "files": [
+      "menus.py",
+      "studio.py",
+      "route_order.py"
+    ],
+    "checks": [
+      "route_order_check.py",
+      "suggest_order_check.py"
+    ]
+  },
+  {
+    "id": "outline-hole-routing",
+    "ui": true,
+    "backend": true,
+    "tested": false,
+    "unsupported": false,
+    "name": "多洞外框避開跨洞跳針",
+    "url": "",
+    "scope": "選擇各圈起點，必要時重排洞序，優先避免圈間跳針橫越洞",
+    "files": [
+      "outline.py"
+    ],
+    "checks": [
+      "hole_ops_check.py",
+      "holes_check.py"
     ]
   }
 ]
