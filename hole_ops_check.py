@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 from hole_ops import pick
-from outline import rings
+from outline import near, rings
 from studio_core import blank, execute, render, svg, validate
 from studio_geometry import holes
 
@@ -27,6 +27,51 @@ def refused(doc, op, text, **args):
         return str(exc)
     else:
         raise AssertionError((op, args))
+
+
+def traced(lines, loops):
+    """外圍排第一，每一圈剛好描一次；起點可換，點和前後順序不可變。"""
+    def turns(loop):
+        return sorted(loop[k:] + loop[:k] for k in range(len(loop)))
+    return turns(lines[0][:-1]) == turns(loops[0]) and sorted(turns(x[:-1]) for x in lines) == sorted(map(turns, loops))
+
+
+def crossings(lines, boxes):
+    """圈與圈之間的直線，有幾條穿過方形的洞；獨立取點計算，沿著邊走不算。"""
+    count = 0
+    for one, two in zip(lines, lines[1:]):
+        path = [[p + (q-p)*k/2000 for p, q in zip(one[-1], two[0])] for k in range(2001)]
+        count += any(x[0]+.01 < p < x[2]-.01 and x[1]+.01 < q < x[3]-.01
+                     for x in ([*b[0], *b[2]] for b in boxes) for p, q in path)
+    return count
+
+
+def by_number(obj):
+    """原本的做法：照洞的編號描。用來確認例子真的會橫越。"""
+    lines = []
+    for loop in [obj["points"], *holes(obj)]:
+        loop = near(loop, lines[-1][-1]) if lines else loop
+        lines.append(loop + loop[:1])
+    return lines
+
+
+def outlines():
+    base = execute(blank(), "add", kind="fill", points=box(1, 1, 48), color="#112233")
+    grid = [box(6 + 14*x, 6 + 14*y, 8) for y in range(3) for x in range(3)]
+    row = [[[x, y], [x+6, y], [x+6, y+h], [x, y+h]] for x, y, h in ((8, 6, 12), (20, 10, 34), (34, 20, 12))]
+    for name, loops in (("九宮格", grid), ("一排三洞", row)):
+        shape = obj(execute(base, "holes", holes=loops))
+        assert crossings(by_number(shape), loops), f"{name}：舊做法應該會橫越，例子才有用"
+        lines = rings(shape, True)
+        assert traced(lines, [shape["points"], *loops]) and not crossings(lines, loops), name
+    # 沒有洞、一個洞、怎麼走都會橫越：和原本完全相同
+    tall = [[[x, y], [x+6, y], [x+6, y+h], [x, y+h]] for x, y, h in ((8, 20, 12), (20, 4, 40), (34, 20, 12))]
+    for loops in ([], [box(32, 32)], [box(5, 5)], tall):
+        shape = obj(execute(base, "holes", holes=loops))
+        assert rings(shape, True) == by_number(shape), loops
+        assert rings(shape) == by_number(obj(base))
+    assert crossings(by_number(shape), tall)
+    print("PASS outlines never cross holes")
 
 
 def check():
@@ -80,7 +125,7 @@ def check():
     assert pick(obj(doc), [4.5, 7], .49) is None
     assert pick(obj(doc), [12, 12], 12) == 3
     lines = rings(obj(doc), True)
-    assert [line[0] for line in lines] == [[1, 1], a[0], b[2], c[2]]
+    assert traced(lines, [obj(doc)["points"], a, b, c]) and not crossings(lines, [a, b, c])
     assert all(line[0] == line[-1] for line in lines)
     print("PASS pick and chained outlines")
 
@@ -109,4 +154,5 @@ def legacy(dst):
 
 if __name__ == "__main__":
     check()
+    outlines()
     legacy("--dst" in sys.argv)
