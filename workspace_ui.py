@@ -689,6 +689,8 @@ class Workspace:
             self.reset()
         if name == "選取":
             self.adding = False
+            if (self.node, self.rung, self.hole_at) != (None, None, None):
+                self.spare = True  # 回到節點工具時，下一個 Delete 先擋住
             self.node = self.rung = self.hole_at = None
             self.show_holes()
         self.editing = name

@@ -143,9 +143,27 @@ def after(app):
     app.undo()
     key(app, "<Delete>")
     assert len(app.doc["objects"]) == 1 and holes(app.doc["objects"][0]) == SPOTS[:1], "選中的洞被復原掉了"
-    # 只有一個洞，用按鈕刪掉後再按 Delete
+    # 換到選取再回節點、上移、下移：選中的東西不見了，先擋一次
+    def back(app):
+        app.use("選取")
+        app.use("節點")
+
+    for pick in ("點", "洞上的點", "洞", "方向線"):
+        moves = {"選取再回節點": back, "Esc 再移動": lambda app: (app.reset(), move(app))}
+        move = lambda app, name="上移" if pick == "方向線" else "下移": app.press_button(name)
+        moves["移動"] = move
+        for name, go in moves.items():
+            setup(app, pick)
+            go(app)
+            key(app, "<Delete>")
+            assert len(app.doc["objects"]) == 2 and "要刪整件" in app.status["text"], (pick, name, app.status["text"])
+    # 停在選取工具，看得出選的是整件，就照刪，並說刪了哪一件
+    setup(app, "點")
     app.use("選取")
-    app.use("節點")
+    key(app, "<Delete>")
+    assert len(app.doc["objects"]) == 1 and app.status["text"] == "已刪物件 1，Ctrl+Z 可回來。", app.status["text"]
+    # 只有一個洞，用按鈕刪掉後再按 Delete
+    start(app, SPOTS[:1])
     tap(app, [48.5, 1])  # 點空白，之前的保護就解除
     app.press_button("移除孔洞")
     assert not holes(app.doc["objects"][0])

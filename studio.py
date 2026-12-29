@@ -160,7 +160,7 @@ class Studio(Workspace, tk.Tk):
         if label in ("刪除此條", "移除全部"):
             return ("rung", "") if obj.get("rungs") else (None, "這一件沒有方向線")
         part = ("node" if self.node is not None else "rung" if self.rung is not None else
-                "spare" if self.spare else "hole" if self.hole_at else "object")
+                "spare" if self.spare and self.editing != "選取" else "hole" if self.hole_at else "object")
         if part == "spare":
             return None, "沒有選中點或方向線。要刪整件，請先點物件或空白處，再按 Delete。"
         if part != "object" and (self.panning or self.editing != "節點"):
@@ -173,7 +173,9 @@ class Studio(Workspace, tk.Tk):
             self.tell(reason)
         elif part == "object":
             if self.ready():
-                self.change("delete")
+                number = self.index + 1
+                if self.change("delete"):
+                    self.tell(f"已刪物件 {number}，Ctrl+Z 可回來。")
         elif part == "node":
             self.remove_node()
         elif part == "hole":
@@ -763,7 +765,9 @@ class Studio(Workspace, tk.Tk):
     def order(self, v):
         if self.index < 0 or not self.ready():
             return
-        self.change("order", select=self.index + v, to=self.index + v)
+        keep = self.spare
+        if self.change("order", select=self.index + v, to=self.index + v):
+            self.spare = self.spare or keep  # 換順序不算重新選取
 
     def pick(self, e):
         selection = self.rows.selection()
@@ -1207,7 +1211,7 @@ class Studio(Workspace, tk.Tk):
         if shown != self.shown:  # 換物件才回頂端，改同一件時留在原地
             self.inspector.yview_moveto(0)
         if shown != self.shown:
-            self.spare = False
+            self.spare = had  # 原本選的是點、線或洞，下一個 Delete 先擋住
         if shown != self.shown or count != self.rung_count:
             self.rung = None
         if had and (self.node, self.rung, self.hole_at) == (None, None, None) and shown == self.shown:
