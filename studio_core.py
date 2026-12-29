@@ -2,6 +2,7 @@
 
 import centerline
 import machine
+import nodes
 import outline
 import shutil
 import json, os, re, tempfile
@@ -18,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
 from xml.etree import ElementTree as ET
+from dst_audit import long_stitches, records
 from ink.export import export
 from thread_plan import validate_thread, write_sheet
 
@@ -254,6 +256,10 @@ def execute(doc, op, **args):
     elif op == "node":
         target = "hole" if args.get("hole") else "points"
         a[i][target][args["node"]] = args["point"]
+    elif op == "insert":
+        nodes.insert(a[i], args["pos"], args.get("hole", False))
+    elif op == "remove":
+        nodes.remove(a[i], args["node"], args.get("hole", False))
     elif op == "outline":
         a[i+1:i+1] = outline.build(a[i], args["kind"], args["step"], args["color"], args.get("hole", False))
     elif op == "delete":
@@ -454,11 +460,18 @@ def render(doc, folder, cli=None):
     colors = re.findall(
         r"#[0-9a-fA-F]{6}", (folder / "threads.txt").read_text(encoding="utf8")
     )
+    # 第幾次落針是長針的後半；預覽要接著上一針畫，不能斷開
+    raw = (folder / "design.dst").read_bytes()
+    long = long_stitches(raw)
+    joined = [n in long for n, kind, _, _ in records(raw) if kind == "stitch"]
     parts = []
-    index = 0
+    index = count = 0
     segment = None
     for x, y, cmd in dst.stitches:
         if cmd == pe.STITCH:
+            if segment is None and joined[count]:
+                segment = parts[-1][1]
+            count += 1
             if segment is None:
                 segment = []
                 parts.append((colors[index], segment))
