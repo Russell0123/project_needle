@@ -10,7 +10,7 @@ from PIL import Image, ImageOps
 from sample_pack import package
 import production
 from thread_plan import LABELS
-from studio_geometry import sample, initial_rungs, spacing_mm, center_length
+from studio_geometry import sample, initial_rungs, spacing_mm, center_length, add_rung, pair_rungs
 from route_audit import summary, limit_warning
 from copy import deepcopy
 from studio_core import (
@@ -658,6 +658,27 @@ class Studio(Workspace, tk.Tk):
         scroll.pack(side="right", fill="y")
         text.pack(fill="both", expand=True)
 
+    def edit_rungs(self, action):
+        if not self.ready() or self.busy or self.index < 0:
+            return
+        obj = self.doc["objects"][self.index]
+        lines = list(obj.get("rungs", []))
+        try:
+            if action == "add":
+                lines = add_rung(obj)
+            elif action == "pairs":
+                lines = pair_rungs(obj)
+            else:
+                number = self.rung_number.get()
+                if not number.isdecimal() or not 1 <= int(number) <= len(lines):
+                    raise ValueError("請選擇要刪除的方向線編號")
+                lines.pop(int(number)-1)
+        except ValueError as exc:
+            self.tell(exc)
+            return
+        if self.change("rungs", lines=lines):
+            self.tell(f"共 {len(lines)} 條方向線，拖曳藍色端點可調整。")
+
     def toggle_rungs(self):
         if not self.ready():
             return
@@ -777,6 +798,16 @@ class Studio(Workspace, tk.Tk):
                     "移除方向線" if obj.get("rungs") else "建立方向線",
                     self.toggle_rungs,
                 )
+                self.button(actions, "加一條", lambda: self.edit_rungs("add"))
+                row = tk.Frame(self.panel, bg="white")
+                row.pack(anchor="w")
+                self.button(row, "用每一對當方向線", lambda: self.edit_rungs("pairs"))
+                if obj.get("rungs"):
+                    row = tk.Frame(self.panel, bg="white")
+                    row.pack(anchor="w")
+                    self.rung_number = tk.Spinbox(row, from_=1, to=len(obj["rungs"]), width=4)
+                    self.rung_number.pack(side="left")
+                    self.button(row, "刪除此條", lambda: self.edit_rungs("delete"))
         self.inspector.yview_moveto(0)
         self.params_title.config(
             text="針法參數"
@@ -1137,6 +1168,7 @@ class Studio(Workspace, tk.Tk):
             for j, line in enumerate(lines):
                 ends = screen(line)
                 c.create_line(*ends, fill="#1667ca", width=2)
+                c.create_text(ends[0][0]+8, ends[0][1]-8, text=str(j+1), fill="#124989")
                 for k, (x, y) in enumerate(ends):
                     c.create_rectangle(
                         x - 4,

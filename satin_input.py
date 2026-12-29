@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import tkinter as tk
 
-from studio_geometry import check_geometry, intersects, simple
+from studio_geometry import check_geometry, intersects, simple, closed_band
 
 
 def rails(points, order):
@@ -17,6 +17,7 @@ def rails(points, order):
 def problem(left, right, split=False):
     if len(left) != len(right):
         return f"第 {len(left)} 對還缺右點。"
+    closed = closed_band(left, right)
     for i, (a, b) in enumerate(zip(left, right)):
         # A single cross-section isolates width from outline checks.
         try:
@@ -35,11 +36,13 @@ def problem(left, right, split=False):
         if intersects(left[i-1], a, right[i-1], b):
             return f"第 {i}、{i+1} 對之間左右交叉，請同方向點兩側。"
         for j in range(i):
+            if closed and j == 0 and i == len(left)-1:
+                continue
             if intersects(a, b, left[j], right[j]):
                 return f"第 {j+1}、{i+1} 對連線交叉。"
     if len(left) < 2:
         return f"請補第 {len(left)+1} 對，至少要兩對。"
-    if not simple(left + right[::-1]):
+    if not closed and not simple(left + right[::-1]):
         for i in range(2, len(left)+1):
             if not simple(left[:i] + right[:i][::-1]):
                 return f"到第 {i} 對時外框交叉或面積太小。"

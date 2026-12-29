@@ -96,6 +96,15 @@ def inside(point, ring):
     )
 
 
+def closed_band(a, b):
+    if len(a) < 4 or a[0] != a[-1] or b[0] != b[-1]:
+        return False
+    x, y = a[:-1], b[:-1]
+    return (simple(x) and simple(y) and area2(x)*area2(y) > 0
+            and (inside(x[0], y) or inside(y[0], x))
+            and not any(intersects(*s, *t) for s in edges(x) for t in edges(y)))
+
+
 def check_geometry(o):
     k, p = o["kind"], o["points"]
     hole = o.get("hole", [])
@@ -131,7 +140,7 @@ def check_geometry(o):
         a, b = [sample(r, smooth) for r in rails]
         widths = [round(math.dist(u, v), 12) for u, v in zip(a, b)]
         if not all(0.4 <= w <= 20 for w in widths) or (
-            n > 2 and not simple(a + b[::-1])
+            n > 2 and not simple(a + b[::-1]) and not closed_band(a, b)
         ):
             raise ValueError("兩軌應同向、不可交叉，對應寬度 0.4–20 mm")
         if max(widths) > 10 and not o.get("params", {}).get("split_mm"):
@@ -176,6 +185,78 @@ def initial_rungs(obj):
     return result
 
 
+def crossing(u, v, rail, number):
+    """Return position on the finite rung, counting a shared vertex once."""
+    dx, dy = v[0]-u[0], v[1]-u[1]
+    sides = [dx*(y-u[1])-dy*(x-u[0]) for x,y in rail]
+    sides = [0 if abs(s)<1e-8 else s for s in sides]
+    hits = []
+    for i, (a,b) in enumerate(zip(rail,rail[1:])):
+        p, q = sides[i:i+2]
+        if p*q > 0:
+            continue
+        if not p and not q:
+            if intersects(u,v,a,b):
+                raise ValueError(f"第 {number} 條方向線與軌道重疊")
+            continue
+        if not q and i+1 < len(rail)-1:
+            continue
+        point = [x+(y-x)*p/(p-q) for x,y in zip(a,b)]
+        t = ((point[0]-u[0])*dx+(point[1]-u[1])*dy)/(dx*dx+dy*dy)
+        if not 0 <= t <= 1:
+            continue
+        if not p and i == 0 and rail[0] == rail[-1]:
+            continue
+        if not p or not q:
+            j = i if not p else i+1
+            if j in (0,len(rail)-1):
+                proper = rail[0] == rail[-1] and sides[-2]*sides[1] < 0
+            else:
+                proper = sides[j-1]*sides[j+1] < 0
+            if not proper:
+                raise ValueError(f"第 {number} 條方向線只碰到軌道，沒有跨過兩側")
+        hits.append(t)
+    if len(hits) != 1 or not 0 < hits[0] < 1:
+        raise ValueError(f"第 {number} 條方向線須跨過兩側，各穿越一次")
+    return hits[0]
+
+
+def rung_at(rails, f):
+    def point(r):
+        t = (len(r)-1)*f
+        i = min(int(t), len(r)-2)
+        return [x+(y-x)*(t-i) for x,y in zip(r[i],r[i+1])]
+    a,b = map(point, rails)
+    return [[round(x+.35*(x-y),5) for x,y in zip(p,q)] for p,q in ((a,b),(b,a))]
+
+
+def pair_rungs(obj):
+    rails = rails_for(obj)
+    n = len(obj["points"])//2
+    closed = closed_band(*rails)
+    # Open ends need a small inset so both rails are crossed, not touched.
+    return [rung_at(rails, (i if closed else min(n-1-.05,max(.05,i)))/(n-1))
+            for i in range(n-int(closed))]
+
+
+def add_rung(obj):
+    rails = rails_for(obj)
+    lines = obj.get("rungs", [])
+    if len(lines) >= 20:
+        raise ValueError("第 21 條超出上限，請先刪除方向線")
+    candidates = [rung_at(rails, i/64) for i in sorted(range(1,64), key=lambda i: abs(i-32))]
+    def clearance(line):
+        return min((math.dist(p,q) for old in lines for p,q in zip(line,old)), default=0)
+    candidates.sort(key=clearance, reverse=True)
+    for line in candidates:
+        try:
+            check_rungs(dict(obj, rungs=lines+[line]))
+            return lines+[line]
+        except ValueError:
+            continue
+    raise ValueError(f"第 {len(lines)+1} 條找不到可跨過兩側的空位，請先移動方向線")
+
+
 def check_rungs(obj):
     if "cycles" in obj:
         n = obj["cycles"]
@@ -189,24 +270,16 @@ def check_rungs(obj):
     lines = obj.get("rungs", [])
     if not lines:
         return
-    if obj["kind"] != "satin" or len(lines) != 3:
-        raise ValueError("需三條平包針方向線")
+    if obj["kind"] != "satin" or len(lines) > 20:
+        raise ValueError("平包針最多 20 條方向線，第 21 條超出上限")
     rails = rails_for(obj)
-    for i, (u, v) in enumerate(lines):
-        if any(not 0 <= x <= 50 for pt in (u, v) for x in pt) or any(
-            intersects(u, v, *line) for line in lines[:i]
-        ):
-            raise ValueError("方向線不可互交或超界")
-        for rail in rails:
-            sides = [
-                (v[0] - u[0]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[0])
-                for p in rail
-            ]
-            signs = [x > 0 for x in sides if abs(x) > 1e-9]
-            if (
-                sum(a != b for a, b in zip(signs, signs[1:])) != 1
-                or not any(intersects(u, v, a, b) for a, b in zip(rail, rail[1:]))
-                or inside(u, rails[0] + rails[1][::-1])
-                or inside(v, rails[0] + rails[1][::-1])
-            ):
-                raise ValueError("方向線需伸出雙軌，且只穿越各軌一次")
+    for i, line in enumerate(lines, 1):
+        if len(line) != 2 or line[0] == line[1] or any(
+                len(pt) != 2 or any(not 0 <= x <= 50 for x in pt) for pt in line):
+            raise ValueError(f"第 {i} 條方向線端點重合、缺失或超界")
+        u,v = line
+        for j, other in enumerate(lines[:i-1], 1):
+            if intersects(u,v,*other):
+                raise ValueError(f"第 {i} 條方向線與第 {j} 條交叉")
+        if crossing(u,v,rails[0],i) >= crossing(u,v,rails[1],i):
+            raise ValueError(f"第 {i} 條方向線方向顛倒，請從左軌指向右軌")

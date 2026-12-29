@@ -1,5 +1,13 @@
 # 02 Studio 操作介面
 
+## #345 排針｜平包針方向線（f8b2562）
+
+選平包針後按「加一條」，拖藍色方塊調兩端，依編號「刪除此條」。可保留 0–20 條。「用每一對當方向線」取代原線，開口首尾向內移一段的 5% 以穿過雙軌，閉環首尾重合只算一次。閉環須雙軌同向、內外相套，兩側最後一點各自重回起點。自動新增只試 63 個位置，失敗可先移動既有線。
+
+在工作樹根目錄以 `python -B ../../control/quiet.py ../05-windows/.studio/Scripts/python.exe -B -X utf8 satin_rungs_check.py` 產生 DST，另加 `--gui` 測操作和舊檔另存。輸出為針數、前十個長度至少 2 mm 的針步對水平銳角中位數、連續兩步均達 2 mm 時隔一針的同側距離最小與最大值（mm）。0 無線、1 內部對點、2 刻意調斜。調斜不保證鄰距更均勻。
+
+studio_geometry.py、studio.py、satin_input.py 與 satin_rungs_check.py。沿用原 SVG 子路徑。先確認後端對不同條數及閉環的處理，回讀 S、直角、o 的針向及同側鄰距。以 quiet.py 執行 satin_rungs_check.py，檢查舊檔與新增、刪除、拖動及拒絕錯誤。
+
 ## #325 排針｜平包針舊檔相容（接續 #293，e917d0d）
 
 studio_core.py 驗證後省略三個未啟用選項，畫面仍用完整預設。以 satin_storage_check.py 驗新建、關閉、存檔重開、套用舊預設及復原重做，另跑未修改的 studio_check.py。兩者均由 quiet.py 啟動。
