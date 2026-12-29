@@ -23,6 +23,7 @@
 - 17:55 已收：多洞底層（codex/holes-ui edbcf92）、labels.py（codex/annotate 7a46ff7）、標註修正，都併進 work/integration，整套在跑，過了才推。UI 第 2 批主體 0f29025 已提交。Windows 寫 pen.py（18:40）；GPT 唯讀找錯。排針建議底針退距 0.6 mm＋外側連接線（估算零侵孔、8 案可能多露底），22:00 後外跑 hole_offset_check.py --scan。Codex 39%。
 - 17:55 第 2 批 0f29025 體驗審查過（還沒併；workspace_layers_check.py 會衝突，兩邊同一段，留一份）。GPT 找到 5 項（#604），工程師先修刪除與 Ctrl+Z。pen.py 已收 codex/holes-ui。順序：高優先 2 項→U2 U3→鋼筆→多洞→其餘。
 - 17:59：整合版 5731deb 已推（50 組過）。先前說的「記憶體不足」錯了：真因是多個 Ink/Stitch 搶共用暫存（diskcache Timeout，%LOCALAPPDATA%\\inkstitch）。22:00 使用者驗收時不可有任何人在跑 Ink/Stitch，否則使用者算預覽可能失敗。
+- 18:12 **五批全交**：claude/ui-restore d6d31d9。體驗審查看第 3、4、5 批中，督導驗、GPT 唯讀找錯（#609）中，工程師整套檢查跑完我再併。驗收版已架在 work/accept/review（Start-Review.cmd，獨立 private，暫停在 d6d31d9，定版後 checkout 換提交），使用者的 work/review 不動。之後只修必改項，19:17、20:19 兩個檢查點改成看必改項是否清空。
 - 額度：Claude 到 85% 時只留工程師；到 93% 停在最後一個能用的提交做驗收版。22:00 額度會重置。Codex 17:37 重置後照 17:41 排程，Ink/Stitch 同時最多 2 個，21:15–21:45 不准跑重的。
 ## UI 集中期（使用者 #536，12-29 14:30 起；不要再問使用者）
 - **新主管（使用者 #554、#555、#563）**：Studio 這邊由工程師帶工程師二、三，自己做事，做不完就交接給他們；GPT、排針、Windows 三人由 Windows 當組長（他們自己選的），對接工程師。總控只管大方向、合併、上線、排程。17:04 先告訴工程師、二、三；17:41 派 Windows 當組長並由他安排三人。中控台要改：工程師能派工給二、三，Windows 能協調三人，畫面「總控指揮」改成「工程師指揮」（工程師二做，只有這兩組，Codex 的寫入模式與正式派工權限仍由總控，除非使用者另外說）。
