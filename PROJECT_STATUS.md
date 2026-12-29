@@ -1,3 +1,7 @@
+# 2026-12-29 · 工具圖示與毫米尺規 · claude/ui-parts
+
+新增 icons.py（四個工具三種顏色、App 圖示）與 ruler.py，全部自己畫，不加套件。Windows 隔離桌面 icons_check.py、ruler_check.py 通過，100%、150% 截圖看過，11 種改壞都抓到。暫存副本把尺規接進 Studio 後，studio_actions、studio_ux、workspace、windows_dpi 四支檢查通過。正式 Studio 尚未接上，工作列圖示、Linux 未驗。
+
 # 2026-12-29 · #482 Wilcom 交接
 
 Windows 以 output 下獨立暫存目錄執行 wilcom_handoff_check.main() 通過。平包針與填針的每側補償列入 CSV 和 CHECK.md，零值不改舊包。三份舊包逐位元組相同，v3 兩洞禁止補償。漏寫補償、跳過驗證兩個反例均抓到。系統暫存目錄 WinError 5，外部重跑、Wilcom 欄位及實繡未驗。
