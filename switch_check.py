@@ -90,7 +90,7 @@ def use(app, label):
 
 def look(app, world):
     return (app.status["text"], app.mode, app.draft[:], app.panning, app.zoom, app.doc,
-            len(world.asked), len(world.outside), app.ref_visible.get())
+            len(world.asked), len(world.outside), app.ref_visible.get(), app.thread_open)
 
 
 def everything(app):
