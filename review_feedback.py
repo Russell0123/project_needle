@@ -96,6 +96,10 @@ def enqueue(im, note, selection):
 
 
 def deliver(path):
+    payload = path.read_bytes()
+    entry = json.loads(payload)
+    if not isinstance(entry, dict) or entry.get("key") != path.stem:
+        raise ValueError("待送檔編號不符")
     # Same user session as the local console page. No proxy or redirects.
     def request(method, url, body=None, headers=None):
         conn = http.client.HTTPConnection("127.0.0.1", PORT, timeout=3)
@@ -110,9 +114,9 @@ def deliver(path):
     match = re.search(rb'const TOKEN="([A-Za-z0-9_-]+)"', request("GET", "/"))
     if not match:
         raise OSError("無法辨認本機中控台")
-    result = json.loads(request("POST", "/api/annotation", path.read_bytes(),
+    result = json.loads(request("POST", "/api/annotation", payload,
                         {"X-Room-Token":match[1].decode(), "Content-Type":"application/json"}))
-    if result.get("key") != path.stem or type(result.get("id")) is not int:
+    if not isinstance(result, dict) or result.get("key") != path.stem or type(result.get("id")) is not int:
         raise OSError("未收到正確回執")
     path.unlink()
     return result["id"]
@@ -134,7 +138,8 @@ class Editor(tk.Toplevel):
         for label in ("圈選","箭頭"):
             tk.Radiobutton(bar, text=label, value=label, variable=self.tool,
                            indicatoron=False, selectcolor="#71dace", width=6).pack(side="left", padx=2)
-        for label, fn in (("復原",self.undo), ("清除",self.clear), ("返回",self.destroy)):
+        self.saved_marks = ([], "")
+        for label, fn in (("復原",self.undo), ("清除",self.clear), ("返回",self.leave)):
             tk.Button(bar, text=label, command=fn).pack(side="left", padx=4)
         self.retry = tk.Button(bar, command=self.resend)
         self.retry.pack(side="right")
@@ -153,14 +158,40 @@ class Editor(tk.Toplevel):
         self.view.bind("<Button-1>",self.begin)
         self.view.bind("<B1-Motion>",self.move)
         self.view.bind("<ButtonRelease-1>",self.end)
-        self.bind("<Escape>",lambda e:self.destroy())
+        self.bind("<Escape>",self.leave)
+        self.protocol("WM_DELETE_WINDOW",self.leave)
         self.bind("<Control-z>",lambda e:self.undo())
         self.grab_set()
         self.note.focus_set()
 
+    def leave(self, event=None):
+        if (self.marks, self.note.get()) == self.saved_marks:
+            self.destroy()
+            return
+        box = tk.Toplevel(self)
+        box.transient(self)
+        box.title("離開標註")
+        box.geometry(f"+{self.winfo_rootx()+40}+{self.winfo_rooty()+60}")
+        tk.Label(box, text="離開會丟掉尚未送出的修改。", padx=24, pady=16).pack()
+        keep = tk.Button(box, text="繼續標註", command=box.destroy)
+        keep.pack(side="left", padx=12, pady=12)
+        tk.Button(box, text="丟掉標註", command=self.destroy).pack(side="right", padx=12)
+        box.bind("<Escape>", lambda e: box.destroy())
+        box.grab_set()
+        keep.focus_set()
+        self.wait_window(box)
+        if self.winfo_exists():
+            self.grab_set()
+            self.note.focus_set()
+
     def count(self):
-        self.pending = sorted(OUTBOX.glob("*.json"), key=lambda p:p.stat().st_mtime)
-        self.retry.config(text=f"重送最早一筆（{len(self.pending)}）",
+        def age(path):
+            try:
+                return path.stat().st_mtime
+            except OSError:
+                return 0
+        self.pending = sorted(OUTBOX.glob("*.json"), key=age)
+        self.retry.config(text=f"重送全部待送標註（{len(self.pending)}）",
                           state="normal" if self.pending else "disabled")
 
     def paint(self, event=None, extra=()):
@@ -178,6 +209,7 @@ class Editor(tk.Toplevel):
                      zip((e.x-self.dx,e.y-self.dy),self.original.size))
 
     def begin(self,e):
+        self.view.focus_set()  # 畫完按 Ctrl+Z 是退標註；游標在文字框時只退文字
         self.start = self.point(e)
 
     def move(self,e):
@@ -205,12 +237,22 @@ class Editor(tk.Toplevel):
         except (ValueError,OSError) as exc:
             self.msg.set(f"未送出，請保留畫面。{exc}")
             return
+        self.saved_marks = (self.marks.copy(), self.note.get())
         self.send.config(state="disabled")
         self.transmit(path)
 
     def resend(self):
-        if self.pending:
-            self.transmit(self.pending[0])
+        failed = []
+        for number, path in enumerate(self.pending, 1):
+            try:
+                deliver(path)
+            except (OSError, ValueError, RecursionError, http.client.HTTPException):
+                failed.append(f"第 {number} 筆（{path.stem[:10]}）")
+        status = f"已送達 {len(self.pending)-len(failed)} 筆"
+        if failed:
+            status += "，未確認送達，已留本機：" + "、".join(failed)
+        self.msg.set(status)
+        self.count()
 
     def transmit(self,path):
         try:

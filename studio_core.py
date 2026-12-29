@@ -3,11 +3,12 @@
 import centerline
 import machine
 import nodes
+import hole_ops
 import outline
 import shutil
 import json, math, os, re, tempfile
 from studio_geometry import (
-    holes, hole_fields, project_version,
+    holes, project_version,
     simple,
     check_rungs,
     spacing_mm,
@@ -230,30 +231,6 @@ def swap_line(obj, target, width=None, params=None):
         raise ValueError(str(exc).replace("請退回重點", "請先刪掉其中一點")) from None
 
 
-def edit_hole(obj, points, add=False, hole=0):
-    """回傳改完後的每個洞。洞從 1 數起，和 nodes.py 一樣。
-
-    add=True 多加一個；hole=k 換掉第 k 個，points=[] 就是刪掉它；都沒給就取代唯一的洞。
-    """
-    rings = holes(obj)
-    if points and len(points) < 3:
-        raise ValueError("洞至少要點 3 點")
-    if any(not 0 <= v <= 50 for p in points for v in p):
-        raise ValueError("洞超出畫布，請畫在填針外框內")
-    if add:
-        if hole or not points:
-            raise ValueError("新增洞要給形狀，不用指定第幾個")
-        if obj["kind"] not in FILL_METHODS:
-            raise ValueError("只有填針、輪廓、圓形可以挖洞")
-        return rings + [points]
-    if hole:
-        nodes.which(obj, hole)  # 沒有這個洞就說明
-        return rings[:hole-1] + ([points] if points else []) + rings[hole:]
-    if len(rings) > 1:
-        raise ValueError("請指定要修改的洞，不能一次取代所有洞")
-    return [points] if points else []
-
-
 def execute(doc, op, **args):
     d = deepcopy(doc)
     a = d["objects"]
@@ -336,14 +313,14 @@ def execute(doc, op, **args):
             centerline.reshape(a[i], args["enabled"])
         else:
             a[i]["smooth"] = args["enabled"]
-    elif op in ("hole", "holes"):
-        rings = args["holes"] if op == "holes" else edit_hole(a[i], **{
-            k: v for k, v in args.items() if k in ("points", "add", "hole")})
-        a[i].pop("hole", None)
-        a[i].pop("holes", None)
-        a[i].update(hole_fields(deepcopy(rings)))
+    elif op in ("hole", "holes", "add_hole", "delete_hole"):
+        hole_ops.change(a[i], op, args)
     elif op == "node":
-        nodes.which(a[i], args.get("hole", 0))[args["node"]] = args["point"]
+        number = args.get("hole", False)
+        target = nodes.tracks(a[i], number)[0] if number else a[i]["points"]
+        if number and not 0 <= args["node"] < len(target):
+            raise ValueError("沒有這個孔洞節點")
+        target[args["node"]] = deepcopy(args["point"])
     elif op == "insert":
         nodes.insert(a[i], args["pos"], args.get("hole", False))
     elif op == "remove":

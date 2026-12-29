@@ -3,9 +3,11 @@
 import tkinter as tk
 from tkinter import colorchooser
 
+import feedback
 import outline
 from machine_panel import place
 from studio_core import execute
+from studio_geometry import holes
 
 INK = "#142f46"
 PAIR = ("#c0392b", "#142f46")  # 預設色；和原件一樣就用下一個
@@ -48,12 +50,13 @@ def panel(app):
     def paint(*args):
         ink = own if same.get() else color.get()
         r, g, b = (int(ink[n:n+2], 16) for n in (1, 3, 5))
-        if same.get() and obj.get("hole"):
+        if same.get() and holes(obj):
             hint.pack(anchor="w", pady=(4, 0))
         else:
             hint.pack_forget()
         swatch.config(text=ink, bg=ink, fg="black" if 299*r + 587*g + 114*b > 140000 else "white",
                       state="disabled" if same.get() else "normal", disabledforeground="#888")
+        feedback.sync(swatch)
 
     def choose():
         picked = colorchooser.askcolor(color.get(), parent=w)[1]
@@ -67,8 +70,8 @@ def panel(app):
     swatch.pack(side="left")
     tk.Checkbutton(line, text="和原件同色", variable=same, command=paint, bg="white").pack(side="left", padx=8)
     paint()
-    hole = app.outline_hole = tk.BooleanVar(w, bool(obj.get("hole")))
-    if obj.get("hole"):
+    hole = app.outline_hole = tk.BooleanVar(w, bool(holes(obj)))
+    if holes(obj):
         tk.Checkbutton(row("孔洞"), text="連孔洞的邊也描一圈", variable=hole, bg="white").pack(side="left")
     error = app.outline_error = tk.Label(w, fg="#932222", bg="white", wraplength=300, justify="left")
 
@@ -87,7 +90,7 @@ def panel(app):
         count = len(new["objects"]) - len(doc["objects"])
         w.destroy()
         app.commit(new, index + 1)
-        app.tell(f"已在第 {index+1} 件後面加上{'內外兩圈' if count > 1 else ''}外框。"
+        app.tell(f"已在第 {index+1} 件後面加上{f'內外 {count} 圈' if count > 1 else ''}外框。"
                  "外框是獨立物件，之後改原件，它不會跟著變。")
         return "break"
 

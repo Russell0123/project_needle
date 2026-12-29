@@ -36,6 +36,36 @@ class Mock(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(dict(key=data["key"], id=123)).encode())
 
 
+def check_exit(a):
+    import tkinter as tk
+    ed = rf.Editor(a,rf.capture(a),"未選物件")
+    ed.update()
+    ed.note.focus_force()
+    ed.update()
+    choices = []
+    def choose(action):
+        box = ed.grab_current()
+        if box is ed:
+            return
+        choices.append(action)
+        next(b for b in box.winfo_children()
+             if isinstance(b,tk.Button) and b["text"]==action).invoke()
+    ed.note.insert(0,"保留文字")
+    ed.after(80,choose,"繼續標註")
+    ed.note.event_generate("<Escape>")
+    assert ed.winfo_exists() and ed.note.get()=="保留文字" and len(choices)==1
+    ed.note.delete(0,"end")
+    ed.marks.append(("圈選",5,5,80,80))
+    ed.after(80,choose,"繼續標註")
+    ed.tk.call(ed.protocol("WM_DELETE_WINDOW"))
+    assert ed.winfo_exists() and ed.marks and len(choices)==2
+    ed.after(80,choose,"丟掉標註")
+    next(b for frame in ed.winfo_children() for b in frame.winfo_children()
+         if isinstance(b,tk.Button) and b["text"]=="返回").invoke()
+    assert not ed.winfo_exists() and len(choices)==3 and not received
+    print("PASS Esc, window close, return, no automatic send")
+
+
 def run():
     server = ThreadingHTTPServer(("127.0.0.1",0),Mock)
     rf.PORT = server.server_port
@@ -87,6 +117,7 @@ def run():
                     child.destroy()
     Thread(target=server.serve_forever,daemon=True).start()
     try:
+        check_exit(a)
         a.after(1200,exercise)
         a.buttons['標註'].invoke()
         if errors:
@@ -115,10 +146,24 @@ def run():
         rf.PORT=port
         ed=rf.Editor(a,rf.capture(a),'未選物件')
         assert len(received)==1 and len(ed.pending)==1
+        import gc
+        gc.collect()  # Tk 物件要在主執行緒回收，不能留給伺服器執行緒
         ed.retry.invoke()
         assert not ed.pending and received[1]['note']=='離線重送'
         ed.destroy()
         print("PASS manual retry")
+        bad = rf.OUTBOX/"bad-first.json"
+        bad.write_bytes(b"{")
+        os.utime(bad,(1000000000,1000000000))
+        good = rf.enqueue(small,"後一筆","未選物件")
+        ed = rf.Editor(a,small,"未選物件")
+        assert ed.pending==[bad,good] and len(received)==2
+        ed.retry.invoke()
+        assert ed.pending==[bad] and bad.read_bytes()==b"{"
+        assert "bad-first" in ed.msg.get() and "第 1 筆" in ed.msg.get()
+        assert len(received)==3 and received[-1]["note"]=="後一筆"
+        ed.destroy()
+        print("PASS corrupt first file retained, identified, next delivered")
         from review_start import prepare
         old = Path.cwd()
         source = (old/"workstreams/05-windows/qa/QA/ridge.json")

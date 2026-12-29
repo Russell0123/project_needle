@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory() as tmp:
         app.buttons["開啟"].invoke()
     assert not app.cache
     with patch("studio.filedialog.askdirectory", return_value=tmp):
-        app.exports.invoke("打樣包")
+        app.buttons["打樣包"].invoke()
     while app.busy:
         app.update()
         time.sleep(0.05)

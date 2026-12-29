@@ -217,7 +217,7 @@ def window_check(root):
             for key, want in (("start", start), ("end", end)):
                 box = app.pin_boxes[key]
                 box.current(next(k for k, v in enumerate(box["values"]) if v.startswith(want)))
-            click("套用命令")
+            click("套用")
 
         before = deepcopy(app.doc)
         pins("左 3", "右 5")
@@ -239,7 +239,7 @@ def window_check(root):
         app.update()
         assert app.parts, app.status["text"]
         with patch("studio.filedialog.askdirectory", return_value=str(root)):
-            app.exports.invoke("打樣包")
+            app.buttons["打樣包"].invoke()
         import zipfile
 
         with zipfile.ZipFile(next(root.glob("*.zip"))) as z:

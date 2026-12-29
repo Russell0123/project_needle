@@ -5,24 +5,10 @@
 
 import math
 
-from studio_geometry import sample
+import hole_ops
+from studio_geometry import holes as loops, sample
 
 NEAR = 0.4  # mm；離隔壁的點比這更近就不加
-
-
-def loops(obj):
-    """每個洞；單洞存在 hole，多洞存在 holes。"""
-    return obj.get("holes") or ([obj["hole"]] if obj.get("hole") else [])
-
-
-def which(obj, hole=0):
-    """第幾圈的點列，直接改就會改到物件。"""
-    if not hole:
-        return obj["points"]
-    rings = loops(obj)
-    if not 1 <= hole <= len(rings):
-        raise ValueError(f"沒有第 {hole:d} 個洞，這一件有 {len(rings)} 個")
-    return rings[hole-1]
 
 
 def split(obj, node):
@@ -53,7 +39,7 @@ def label(obj, node):
 
 def tracks(obj, hole=False):
     """要一起改的點列；平包針是左右兩列，其他只有一列。"""
-    pts = which(obj, hole)
+    pts = loops(obj)[hole_ops.index(obj, hole)] if hole else obj["points"]
     if obj["kind"] == "satin":
         n = len(pts)//2
         return [pts[:n], pts[n:]]
@@ -220,6 +206,8 @@ def remove(obj, node, hole=False):
     """刪一點；平包針刪左右一對。"""
     rows = tracks(obj, hole)
     n = len(rows[0])
+    if hole and not 0 <= node < n:
+        raise ValueError("沒有這個孔洞節點")
     twin, ring = shut(obj, rows)
     j = node % n
     if twin:

@@ -83,9 +83,13 @@ def nearest(lines, start, walls):
     return best[1:]
 
 
-def near(line, start, walls=None):
+def near(line, start):
     """從離外框起點最近、中間又不隔著洞的角開始，兩圈之間的跳針才不會橫越洞。"""
-    _, k = nearest([line], start, walls or [wall(line)])
+    def cost(p):
+        path = ([a + (b-a)*k/20 for a, b in zip(start, p)] for k in range(1, 20))
+        return any(inside(q, line) for q in path), math.dist(start, p)
+
+    k = min(range(len(line)), key=lambda i: cost(line[i]))
     return line[k:] + line[:k]
 
 
@@ -133,11 +137,19 @@ def rings(obj, hole=False):
         if all(math.dist(r[0], r[-1]) <= SEAM for r in (a, b)) and closed_band(*loop):
             return [tidy(r) for r in loop]
         return [tidy(a + b[::-1] + a[:1])]  # 左側、尾端、右側反向、頭端
-    line = obj["points"][:-1] if obj["points"][0] == obj["points"][-1] else obj["points"]
-    found = [tidy(line + line[:1])]
+    found = []
+    for line in [obj["points"]] + (holes(obj) if hole else []):
+        line = line[:-1] if line[0] == line[-1] else line
+        if found:
+            line = near(line, found[-1][-1])
+        found.append(tidy(line + line[:1]))
     lines = holes(obj) if hole else []
-    for i, k in route(lines, found[0][0]):  # 先後依遠近，不依洞的編號
-        found.append(tidy(lines[i][k:] + lines[i][:k+1]))
+    walls = [wall(line) for line in lines]
+    if any(crossed(a[-1], b[0], walls) for a, b in zip(found, found[1:])):
+        # 照洞的編號描會橫越別的洞，才改照遠近重排
+        better = [found[0]] + [tidy(lines[i][k:] + lines[i][:k+1]) for i, k in route(lines, found[0][0])]
+        if not any(crossed(a[-1], b[0], walls) for a, b in zip(better, better[1:])):
+            found = better  # 找不到完全不橫越的路，就維持原本的先後
     return found
 
 

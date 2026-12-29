@@ -1,6 +1,7 @@
 """F1 預覽對位、F2 儲存。真的開視窗（透明），從 repo 根目錄執行；加 --f2 可略過 Ink/Stitch。"""
 
 import hashlib
+import ruler
 import json
 import sys
 import tempfile
@@ -53,7 +54,7 @@ def preview(app, doc):
     app.update_doc(doc, 0)
     app.update()
     edit = rulers(app)
-    assert len(edit) == 22, "編輯時要有尺規"
+    assert len(edit) == 2 * (50 // ruler.step(app.scale, app.dpi_factor) + 1), "編輯時要有尺規"
     app.preview()
     end = time.time() + 90
     while app.busy and time.time() < end:
