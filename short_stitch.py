@@ -7,7 +7,7 @@
 import math
 from pathlib import Path
 
-from dst_audit import records
+from dst_audit import long_stitches, records
 from studio_geometry import inside, rails_for, sample
 
 LIMIT_MM = 0.3
@@ -25,6 +25,7 @@ def is_lock(pts):
 def landings(raw):
     """每筆落針 (色段, 指令, 到達點, 長度 mm, 是否固定針)。剛跳過來的第一針不算長度。"""
     block, run, out = 0, [], []
+    long, last, wait = long_stitches(raw), None, False
 
     def close():
         pts = [p for _, p, _ in run]
@@ -39,9 +40,16 @@ def landings(raw):
 
     for n, kind, a, b in records(raw):
         if kind == "stitch":
-            run.append((n, b, math.dist(a, b) / 10))
+            if wait and n not in long:
+                close()
+            run.append((n, b, math.dist(last if n in long else a, b) / 10))
+            last, wait = b, False
+            continue
+        if kind == "jump":
+            wait = True  # 等下一筆落針才知道是跳針，還是長針的前半
             continue
         close()
+        wait = False
         block += kind == "change"
     close()
     return out
@@ -113,10 +121,8 @@ def find(doc, folder, center=None):
             who = [tuple(group)] * len(mine)
         long = {}
         for a, r, was, key in zip(mine, mine[1:], who, who[1:]):
-            # 超過 12.1 mm 的一針在 DST 會拆成跳針加落針，所以量落針到落針；
-            # 但只有確定都在同一件裡才跨過跳針量，不然會把兩件之間的移動算進來。
-            if was == key and all(objects[i]["kind"] == "satin" for i in key) and (r[3] is not None or len(key) == 1):
-                mm = math.dist(a[2], r[2]) / 10
+            if was == key and r[3] is not None and all(objects[i]["kind"] == "satin" for i in key):
+                mm = r[3]
                 if mm > LONG_MM + 0.1:  # 剛好 10 mm 寬時，DST 取整會多出不到一格
                     long.setdefault(key, []).append((mm, r[1], a[2], r[2]))
         for key, rows_ in sorted(long.items()):

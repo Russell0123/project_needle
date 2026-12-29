@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
 from xml.etree import ElementTree as ET
+from dst_audit import long_stitches, records
 from ink.export import export
 from thread_plan import validate_thread, write_sheet
 
@@ -445,11 +446,18 @@ def render(doc, folder, cli=None):
     colors = re.findall(
         r"#[0-9a-fA-F]{6}", (folder / "threads.txt").read_text(encoding="utf8")
     )
+    # 第幾次落針是長針的後半；預覽要接著上一針畫，不能斷開
+    raw = (folder / "design.dst").read_bytes()
+    long = long_stitches(raw)
+    joined = [n in long for n, kind, _, _ in records(raw) if kind == "stitch"]
     parts = []
-    index = 0
+    index = count = 0
     segment = None
     for x, y, cmd in dst.stitches:
         if cmd == pe.STITCH:
+            if segment is None and joined[count]:
+                segment = parts[-1][1]
+            count += 1
             if segment is None:
                 segment = []
                 parts.append((colors[index], segment))
