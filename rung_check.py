@@ -174,7 +174,7 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     click("重算預覽")
     set_fields(auto=True, cycles=50)
-    assert app.fixed["state"] == "disabled"
+    assert app.entries["spacing"]["state"] == "disabled"
     save(root / "auto.json")
     load(root / "auto.json")
     select(2)

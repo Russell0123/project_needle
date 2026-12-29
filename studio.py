@@ -6,10 +6,12 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from datetime import datetime
 import tkinter as tk
+import tkinter.font as tkfont
 from tkinter import filedialog, messagebox, colorchooser
 from PIL import Image, ImageOps
 from sample_pack import package
 import centerline
+import labels
 import feedback
 import nodes
 import ruler
@@ -56,6 +58,8 @@ class Studio(Workspace, tk.Tk):
     editing = "選取"  # 沒在畫圖時的工具：選取或節點
     last_pen = "pen"  # 上次的畫法：pen 一般、satin 平包針、manual 逐針
     last_line, last_face = "run", "fill"  # 一般畫法畫出線、色塊時用的針法，換過就沿用
+    thread_open = False  # 右欄的線材資料有沒有展開
+    warned = frozenset()  # 有提醒的物件，清單標黃色
     at_start = False  # 滑鼠正停在可以封閉的第一點上
     drag_from = None  # 按下的位置
 
@@ -268,7 +272,7 @@ class Studio(Workspace, tk.Tk):
         self.tell("點物件來選取，點兩下改節點。")
 
     def update_doc(self, doc, i):
-        self.warning.pack_forget()
+        self.clear_warning()
         self.folder_button.pack_forget()
         self.edit_group = None
         self.stale = (self.stale or bool(self.cache)) and doc != self.saved
@@ -662,23 +666,28 @@ class Studio(Workspace, tk.Tk):
         obj = self.doc["objects"][i]
         color = obj["color"]
         size = round(14 * self.dpi_factor)
-        chip = tk.PhotoImage(master=self, width=size, height=size)
-        chip.put(NAVY, to=(0, 0, size, size))
-        chip.put(color, to=(1, 1, size-1, size-1))
+        mark = round(5 * self.dpi_factor)  # 有提醒時色塊左邊多一條橘線，選中也看得到
+        chip = tk.PhotoImage(master=self, width=size + mark, height=size)
+        if i in self.warned:
+            chip.put("#e8590c", to=(0, 0, mark - 2, size))
+        chip.put(NAVY, to=(mark, 0, mark + size, size))
+        chip.put(color, to=(mark+1, 1, mark+size-1, size-1))
         self.chips[i] = chip
-        name = obj.get("svg_id") or obj.get("name") or f"物件 {i+1}"
-        if obj.get("svg_layer"):
-            name = f"{obj['svg_layer']} / {name}"
         needle = obj.get("thread", {}).get("needle", "—")
         details = "、".join(f"{FIELDS[k][0].split('（')[0]} {('開' if v else '關') if isinstance(v, bool) else v}"
                            for k, v in obj["params"].items())
-        text = f"{i+1:02}  {KINDS[obj['kind']]} · {name}  {color}  針 {needle}  {details}"
-        return dict(text=text, image=chip)
+        text = labels.object_label(obj, i+1, 60)
+        self.row_tips[i] = f"{text}\n{color}　針位 {needle}\n{details}"
+        # 名稱太長就縮短，不讓列被切掉
+        font = tkfont.Font(self, font=theme.font(self.dpi_factor))
+        room = self.rows.column("#0", "width") - size - mark - round(60 * self.dpi_factor)
+        fits = next(n for n in range(60, 0, -1) if n < 5 or font.measure(labels.object_label(obj, i+1, n)) <= room)
+        return dict(text="  " + labels.object_label(obj, i+1, fits), image=chip, tags=("warned",) if i in self.warned else ())
 
     def populate_rows(self):
         self.layers()
         self.rows.delete(*self.rows.get_children())
-        self.chips = {}
+        self.chips, self.row_tips = {}, {}
         grouped = any(o.get("svg_layer") for o in self.doc["objects"])
         for n, members in enumerate(self.layer_groups):
             parent = ""
@@ -687,10 +696,22 @@ class Studio(Workspace, tk.Tk):
                     text=f"{self.layer_names[n]} · {len(members)} 件", tags=("group",))
             for i in members:
                 self.rows.insert(parent, "end", iid=str(i), **self.row_data(i))
+        self.fit_rows()
         self.highlight()
 
-    def show_warning(self, report, shorts=None):
+    def clear_warning(self):
         self.warning.pack_forget()
+        self.set_warned(())
+
+    def set_warned(self, items):
+        items = frozenset(items)
+        changed, self.warned = self.warned ^ items, items
+        for i in changed:
+            if self.rows.exists(str(i)):
+                self.rows.item(str(i), **self.row_data(i))
+
+    def show_warning(self, report, shorts=None):
+        self.clear_warning()
         over = [(x["object"], limit_warning(x)) for x in report["fill_limits"] if x["status"] == "over"]
         found = shorts or {}
         long, short = ([(x["objects"][0], short_stitch.text(x), x) for x in found.get(key, [])]
@@ -700,6 +721,7 @@ class Studio(Workspace, tk.Tk):
         items = over + short + lost
         if not items:
             return
+        self.set_warned(x[0]-1 for x in items)
         title = ("、".join(f"{len(x)} 件{name}" for x, name in ((over, "太長"), (short, "太短"), (lost, "無法判斷")) if x)
                  if short or long or lost else f"{len(over)} 件超過設定")
         pos = 0
@@ -989,99 +1011,44 @@ class Studio(Workspace, tk.Tk):
                 if key in LINES and obj["kind"] == "satin" and "centerline" not in obj:
                     self.buttons[label].config(state="disabled")
                     self.dress(self.buttons[label])
-            for key, value in {
+            values = {
                 "color": obj["color"],
-                **thread,
                 **({"band": f"{obj['centerline']['width']:g}"} if "centerline" in obj else {}),
                 **defaults(obj["kind"]),
                 **obj["params"],
-            }.items():
-                row = tk.Frame(self.panel, bg="white")
-                row.pack(fill="x", pady=2)
-                if type(value) == bool:
-                    v = tk.BooleanVar(value=value)
-                    self.toggles[key] = tk.Checkbutton(
-                        row, text=FIELDS[key][0], variable=v, bg="white"
-                    )
-                    self.toggles[key].pack(side="left")
-                else:
-                    v = tk.StringVar(value=value)
-                    if key == "color":
-                        self.button(row, "設計色", self.choose)
-                    else:
-                        tk.Label(
-                            row,
-                            text="整條寬度 mm" if key == "band" else
-                                 LABELS[key] if key in LABELS else FIELDS[key][0],
-                            bg="white",
-                            fg=NAVY,
-                        ).pack(side="left")
-                    entry = tk.Entry(row, textvariable=v, width=11)
-                    entry.pack(side="right")
-                    self.watch_field(key, entry)
+            }
+            # 常調的在前：設計色、數字、底針等勾選、方向線，最後才是收起來的線材資料
+            for key, value in sorted(values.items(), key=lambda kv: type(kv[1]) == bool):
+                if type(value) != bool:
+                    self.field(self.panel, key, value)
                     if key == "spacing":
-                        self.fixed = entry
-                self.vars[key] = v
-            if obj["kind"] == "satin":
-                auto = self.vars["auto"] = tk.BooleanVar(value=bool(obj.get("cycles")))
-                cycles = self.vars["cycles"] = tk.StringVar(
-                    value=obj.get(
-                        "cycles",
-                        max(1, round(center_length(obj) / obj["params"]["spacing"])),
-                    )
-                )
-                mode = tk.Frame(self.panel, bg="white")
-                mode.pack(fill="x")
-                target = tk.Entry(mode, width=7, textvariable=cycles)
-                target.pack(side="right")
-                self.watch_field("cycles", target)
-
-                def switch():
-                    self.fixed.config(state="disabled" if auto.get() else "normal")
-                    target.config(state="normal" if auto.get() else "disabled")
-
-                self.toggles["auto"] = tk.Checkbutton(
-                    mode,
-                    text="自動換算 · 目標週期",
-                    variable=auto,
-                    command=switch,
-                    bg="white",
-                )
-                self.toggles["auto"].pack(side="left")
-                switch()
-                self.spacing_note = tk.Label(self.panel, bg="white", fg=GREEN, justify="left")
-                self.spacing_note.pack(anchor="w", pady=3)
-                self.show_spacing(obj)
-            else:
-                tip = {
-                    "contour": "由內向外沿輪廓填繡。急角與內孔請重算檢查。",
-                    "circular": "由形狀重心向外展開。針距是走針目標，非最大針長。",
-                    "ripple": "封閉描邊向中心收束。線數須為整數，不支援孔洞。",
-                    "fill": "留空不代表裁孔。底針須按底布及襯材試繡。",
-                    "bean": "回繡增厚，畫面線寬不代表成品。",
-                    "run": "細線先看單趟效果；寬筆畫可試平包針。",
-                }.get(obj["kind"], "線號待實體核對，整體偏移先查定位。")
-                tk.Label(
-                    self.panel,
-                    text=tip,
-                    bg="white",
-                    fg=GREEN,
-                    wraplength=round(230 * self.dpi_factor),
-                    justify="left",
-                ).pack(anchor="w", pady=4)
+                        self.auto_row(obj)
+            checks = [k for k, v in values.items() if type(v) == bool]
+            if checks and obj["kind"] == "satin":  # 三種底針放同一列
+                row = self.line(self.panel)
+                tk.Label(row, text="底針", bg="white", fg=NAVY).pack(side="left")
+            for key in checks:
+                together = obj["kind"] == "satin"
+                parent = row if together else self.line(self.panel)
+                text = FIELDS[key][0]
+                v = self.vars[key] = tk.BooleanVar(value=values[key])
+                box = self.toggles[key] = tk.Checkbutton(
+                    parent, text=text.replace("底針", "") if together else text, variable=v, bg="white")
+                box.pack(side="left")
+                self.note(box, key)
             actions = tk.Frame(self.panel, bg="white")
-            actions.pack(anchor="w")
+            actions.pack(anchor="w", pady=2)
 
             if obj["kind"] == "satin":
                 if not obj.get("rungs"):
                     self.button(actions, "建立方向線", self.toggle_rungs)
                 self.button(actions, "加一條", lambda: self.edit_rungs("add"))
                 row = tk.Frame(self.panel, bg="white")
-                row.pack(anchor="w")
+                row.pack(anchor="w", pady=2)
                 self.button(row, "改用每一對（取代現有）" if obj.get("rungs") else "用每一對當方向線", lambda: self.edit_rungs("pairs"))
                 if obj.get("rungs"):
                     row = tk.Frame(self.panel, bg="white")
-                    row.pack(anchor="w")
+                    row.pack(anchor="w", pady=2)
                     self.rung_number = tk.StringVar(self)
                     tk.Spinbox(row, from_=1, to=len(obj["rungs"]), width=4,
                                textvariable=self.rung_number).pack(side="left")
@@ -1089,6 +1056,7 @@ class Studio(Workspace, tk.Tk):
                     row = tk.Frame(self.panel, bg="white")
                     row.pack(anchor="w", pady=(8, 0))
                     self.button(row, "移除全部", self.toggle_rungs)
+            self.thread_section(thread)
         shown = len(self.doc["objects"]), self.index  # 這兩個都沒變，就是同一件
         count = len(obj.get("rungs", [])) if self.index >= 0 else 0
         points = len(obj["points"]) + len(obj.get("hole", [])) if self.index >= 0 else 0
@@ -1105,9 +1073,6 @@ class Studio(Workspace, tk.Tk):
             self.rung_number.set(str((self.rung or 0)+1))
             self.rung_number.trace_add("write", self.type_rung)
         self.shown, self.rung_count = shown, count
-        self.params_title.config(
-            text="針法" + ("　" + KINDS[obj["kind"]] if self.index >= 0 else "")
-        )
         self.initial = self.values()
         if self.index >= 0:
             self.paint_color()
@@ -1126,10 +1091,63 @@ class Studio(Workspace, tk.Tk):
         if color:
             self.vars["color"].set(color)
 
-    def show_spacing(self, obj):
-        self.spacing_note.config(text=f"套用間距 {spacing_mm(obj):.3f} mm    ·    固定值小較密\n"
-                                      "超過 10 mm 寬要設長針分割，建議 7。\n"
-                                      "急彎內側查堆針，非切邊或包邊規格。")
+    def line(self, parent):
+        row = tk.Frame(parent, bg="white")
+        row.pack(fill="x", pady=2)
+        return row
+
+    def field(self, parent, key, value):
+        """一列：左邊名稱，右邊輸入框；說明放在滑鼠提示。"""
+        row = self.line(parent)
+        v = self.vars[key] = tk.StringVar(value=value)
+        if key == "color":
+            self.button(row, "設計色", self.choose)
+        else:
+            name = tk.Label(row, bg="white", fg=NAVY, text="整條寬度 mm" if key == "band" else
+                            LABELS[key] if key in LABELS else FIELDS[key][0])
+            name.pack(side="left")
+            self.note(name, key)
+        entry = tk.Entry(row, textvariable=v, width=9)
+        entry.pack(side="right")
+        self.note(entry, key)
+        self.watch_field(key, entry)
+
+    def auto_row(self, obj):
+        auto = self.vars["auto"] = tk.BooleanVar(value=bool(obj.get("cycles")))
+        cycles = self.vars["cycles"] = tk.StringVar(value=obj.get(
+            "cycles", max(1, round(center_length(obj) / obj["params"]["spacing"]))))
+        row = self.line(self.panel)
+        target = tk.Entry(row, width=9, textvariable=cycles)
+        target.pack(side="right")
+        self.note(target, "cycles")
+        self.watch_field("cycles", target)
+
+        def switch():
+            self.entries["spacing"].config(state="disabled" if auto.get() else "normal")
+            target.config(state="normal" if auto.get() else "disabled")
+
+        box = self.toggles["auto"] = tk.Checkbutton(
+            row, text="自動換算 · 目標週期", variable=auto, command=switch, bg="white")
+        box.pack(side="left")
+        self.note(box, "auto", f"\n現在的間距 {spacing_mm(obj):.3f} mm")
+        switch()
+
+    def thread_section(self, thread):
+        """線材資料平常收著，有填就在標題寫摘要。"""
+        filled = " ".join(str(v) for v in thread.values() if v != "")
+        filled = filled if len(filled) <= 12 else filled[:11] + "…"
+        self.button(self.line(self.panel), "線材資料", self.toggle_thread, look="out",
+                    text="線材資料　" + ("收起" if self.thread_open else filled or "展開"))
+        self.thread_box = tk.Frame(self.panel, bg="white")
+        for key, value in thread.items():
+            self.field(self.thread_box, key, value)
+        if self.thread_open:
+            self.thread_box.pack(fill="x")
+
+    def toggle_thread(self):
+        if self.apply():
+            self.thread_open = not self.thread_open
+            self.refresh()
 
     def watch_field(self, key, entry):
         self.entries[key] = entry
@@ -1215,14 +1233,12 @@ class Studio(Workspace, tk.Tk):
             self.future.clear()
             self.doc = doc
             self.cache = self.parts = None
-            self.warning.pack_forget()
+            self.clear_warning()
             self.folder_button.pack_forget()
             self.stale = True
             self.paint_color()
             self.layers()
             self.rows.item(str(self.index), **self.row_data(self.index))
-            if doc["objects"][self.index]["kind"] == "satin":
-                self.show_spacing(doc["objects"][self.index])
             self.draw()
             self.tell("預覽已過期。可預覽，或直接匯出。")
         self.update_state()

@@ -118,7 +118,7 @@ def check(app):
     app.vars["split_mm"].set("0.2")
     assert not app.apply() and app.errors["split_mm"]["text"] == label + " 請填 0 或 0.5–10"
     app.refresh()
-    assert "長針分割 mm 7" in app.rows.item("0", "text")
+    assert "長針分割 mm 7" in app.row_tips[0]
     print("通過  6 名稱統一成長針分割；復原與重做帶著勾選")
 
     # 5 左右名稱與標亮；4 同一視窗改前一件的結束

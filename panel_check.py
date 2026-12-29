@@ -1,0 +1,115 @@
+"""右欄：清單不切字、高度跟件數、設定順序、線材資料收合、提醒標記。"""
+import os
+import sys
+import tempfile
+import tkinter.font as tkfont
+from copy import deepcopy
+from unittest.mock import patch
+
+import theme
+from layout_check import scaled_app
+from studio_core import blank, execute
+
+BAND = [[5, 5], [5, 30], [15, 5], [15, 30]]
+
+
+def make(count):
+    doc = blank()
+    for n in range(count):
+        doc = execute(doc, "add", kind="satin", points=deepcopy(BAND), color="#223344")
+    return doc
+
+
+def shown(app, widget):
+    """整個元件都在右欄看得到的範圍裡。"""
+    top, bottom = app.inspector.winfo_rooty(), app.inspector.winfo_rooty() + app.inspector.winfo_height()
+    return widget.winfo_ismapped() and top <= widget.winfo_rooty() and widget.winfo_rooty() + widget.winfo_height() <= bottom
+
+
+def rows(app):
+    app.update_doc(make(1), 0)
+    app.update()
+    assert app.rows.item("0", "text").split() == ["01", "平包針"], "只寫編號、針法、名稱"
+    assert int(str(app.rows["height"])) == 4
+    app.update_doc(make(7), 0)
+    app.update()
+    assert int(str(app.rows["height"])) == 7, "高度跟著件數"
+    app.update_doc(make(40), 0)
+    app.update()
+    assert app.rows.winfo_height() <= app.side.winfo_height() * 0.4, "最多四成"
+    doc = make(2)
+    doc["objects"][0]["svg_id"] = "很長很長的名稱" * 8
+    app.update_doc(doc, 0)
+    app.update()
+    text, font = app.rows.item("0", "text"), tkfont.Font(app, font=theme.font(app.dpi_factor))
+    x, _, width, _ = app.rows.bbox("0", "#0")
+    assert text.endswith("…") and font.measure(text) + app.chips[0].width() + 25 * app.dpi_factor <= width
+    assert "很長很長的名稱" * 5 in app.row_tips[0] and "包針間距" in app.row_tips[0], "細節在提示裡"
+
+
+def order(app):
+    app.update_doc(make(1), 0)
+    app.update()
+    line = [app.entries["color"], app.entries["spacing"], app.entries["split_mm"], app.toggles["center"],
+            app.buttons["建立方向線"], app.buttons["線材資料"]]
+    tops = [w.winfo_rooty() for w in line]
+    assert tops == sorted(tops) and len(set(tops)) == len(tops), tops
+    for w in [*line, app.toggles["edge_base"], app.toggles["zig_base"], app.buttons["用每一對當方向線"]]:
+        assert shown(app, w), (w, "預設視窗不用捲動就看得到")
+    ends = {app.entries[k].winfo_rootx() + app.entries[k].winfo_width() for k in ("color", "spacing", "cycles", "split_mm")}
+    assert len(ends) == 1 and len({app.entries[k].winfo_width() for k in ("color", "spacing", "cycles")}) == 1
+    app.toggles["auto"].event_generate("<Enter>")
+    app.update()
+    assert app.tip.winfo_ismapped() and "0.400 mm" in app.tip["text"], "間距說明在提示裡"
+    app.toggles["auto"].event_generate("<Leave>")
+
+
+def thread(app):
+    app.update_doc(make(1), 0)
+    app.update()
+    title = lambda: app.buttons["線材資料"]["text"]
+    assert not app.entries["brand"].winfo_ismapped() and "展開" in title()
+    app.buttons["線材資料"].invoke()
+    app.update()
+    assert app.entries["brand"].winfo_ismapped()
+    app.vars["brand"].set("Madeira")
+    app.vars["needle"].set("3")
+    app.buttons["線材資料"].invoke()
+    app.update()
+    assert not app.entries["brand"].winfo_ismapped() and "Madeira" in title() and "3" in title(), title()
+    assert app.doc["objects"][0]["thread"]["brand"] == "Madeira"
+
+
+def warn(app):
+    app.update_doc(make(2), 0)
+    app.update()
+    lit = lambda i: app.chips[i].transparency_get(0, 0) is False
+    report = dict(fill_limits=[dict(object=2, status="over", block_max_mm=9, requested_mm=3)])
+    app.show_warning(report)
+    marked = lambda i: "warned" in app.rows.item(str(i), "tags")
+    assert app.warned == {1} and marked(1) and not marked(0), (app.warned, app.rows.item("1"))
+    assert lit(1) and not lit(0), "色塊左邊要有橘線"
+    app.select_layer_object(1)
+    assert lit(1), "選中也看得到"
+    app.vars["spacing"].set("0.5")
+    assert app.apply()
+    assert not app.warned and not lit(1) and not marked(1)
+
+
+STEPS = dict(rows=rows, order=order, thread=thread, warn=warn)
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, APPDATA=tmp):
+        for dpi in (96, 144):
+            app, errors = scaled_app(dpi), []
+            app.report_callback_exception = lambda *e: errors.append(e)
+            try:
+                app.update()
+                for name in sys.argv[1:] or STEPS:
+                    STEPS[name](app)
+                    assert not errors, errors
+                    print("通過 ", dpi, name)
+            finally:
+                app.saved = app.doc
+                app.close()

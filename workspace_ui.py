@@ -8,6 +8,7 @@ from PIL import ImageTk
 
 import feedback
 import icons
+import labels
 import menus
 import outline
 import production
@@ -16,6 +17,11 @@ import theme
 from studio_core import CLOSED
 from theme import INK
 
+KIND_TIPS = {
+    "平針": "一條線，細線先看單趟效果", "三次繡": "同一條線來回繡，比平針粗", "鋸齒": "左右來回的線，可設寬度",
+    "平包針": "一條色帶，左右來回繡滿", "填針": "一排一排繡滿", "輪廓": "由內向外沿輪廓繡，急角重算後要檢查",
+    "圓形": "由重心向外一圈圈繡", "波紋": "向中心收束的線，不能有洞",
+}
 HINTS = {
     "開啟": "開啟專案  Ctrl+O", "開啟檔案": "開啟專案  Ctrl+O",
     "儲存": "存回目前檔案  Ctrl+S", "另存": "另存新檔  Ctrl+Shift+S",
@@ -23,6 +29,7 @@ HINTS = {
     "重算預覽": "切換針路預覽  Ctrl+Enter", "匯出 DST": "輸出機器檔與色表  Ctrl+E",
     "打樣包": "把打樣要用的檔案包成 ZIP", "工作單": "列印給機台人員的工作單", "結束": "關閉 Studio",
     "顯示參考底圖": "顯示或藏起參考底圖", "節點": "拖曳點來改形狀，邊線上點兩下加點",
+    "線材資料": "線的品牌、色號、針位和規格，只做記錄",
     "＋一般": "畫線或色塊：點回第一點變成色塊，Enter 完成線條", "＋平包針": "沿著色帶左右點，或畫中心線設寬度",
     "＋逐針": "每點一下就是一針", "逐針": "逐針是固定針點，不能換針法",
     "鋼筆": "一點一點畫出形狀", "適合視窗": "重設縮放與位置  Ctrl+0",
@@ -57,14 +64,7 @@ class Workspace:
         def show(event):
             if not button.winfo_viewable():
                 return
-            text = self.why(label) if button["state"] == "disabled" else self.purpose(label)
-            self.tip.config(text=text)
-            x = button.winfo_rootx() - self.winfo_rootx()
-            y = button.winfo_rooty() - self.winfo_rooty()
-            height = self.tip.winfo_reqheight()
-            y = y-height-5 if y > height+5 else y+button.winfo_height()+5
-            self.tip.place(x=max(0, min(x, self.winfo_width()-self.tip.winfo_reqwidth())), y=y)
-            self.tip.lift()
+            self.show_tip(button, self.why(label) if button["state"] == "disabled" else self.purpose(label))
 
         def pressed(event):
             if button["state"] == "disabled":
@@ -77,9 +77,26 @@ class Workspace:
         for event in ("<Leave>", "<Unmap>"):
             button.bind(event, lambda e: self.tip.place_forget())
 
+    def show_tip(self, widget, text):
+        self.tip.config(text=text, justify="left", wraplength=round(420 * self.dpi_factor))
+        x = widget.winfo_rootx() - self.winfo_rootx()
+        y = widget.winfo_rooty() - self.winfo_rooty()
+        height = self.tip.winfo_reqheight()
+        y = y-height-5 if y > height+5 else y+widget.winfo_height()+5
+        self.tip.place(x=max(0, min(x, self.winfo_width()-self.tip.winfo_reqwidth())), y=y)
+        self.tip.lift()
+
+    def note(self, widget, key, more=""):
+        """欄位的說明，滑鼠停著才出現。"""
+        text = labels.tip(key) + more
+        if text:
+            widget.bind("<Enter>", lambda e: self.show_tip(widget, text), add="+")
+            for event in ("<Leave>", "<Unmap>", "<Destroy>"):
+                widget.bind(event, lambda e: self.tip.place_forget(), add="+")
+
     def purpose(self, label):
         if label in ("平針", "三次繡", "鋸齒", "平包針", *CLOSED.values()):
-            return f"換成{label}，點不變"
+            return f"{label}：{KIND_TIPS[label]}"
         return HINTS.get(label, "繪製" + label[1:] if label.startswith("＋") else label)
 
     def press_button(self, label):
@@ -302,13 +319,14 @@ class Workspace:
         self.text(side, "物件", 14, True).pack(anchor="w")
         listing = self.listing = tk.Frame(side)
         listing.pack(fill="both", pady=round(6 * f))
-        # 清單約占三成，其餘留給針法設定；畫圖時設定收起來，清單才撐滿
-        side.bind("<Configure>", lambda e: self.rows.config(height=max(3, round(e.height * 0.3 / (28 * f)))))
+        # 清單高度跟著件數；畫圖時設定收起來，清單才撐滿
+        side.bind("<Configure>", lambda e: self.fit_rows())
         style = ttk.Style(self)
         style.configure("Objects.Treeview", foreground=INK, font=theme.font(f), rowheight=round(28 * f))
         style.map("Objects.Treeview", foreground=[("selected", INK)], background=[("selected", theme.TINT)])
         self.rows = ttk.Treeview(listing, show="tree", height=4, selectmode="browse", style="Objects.Treeview")
         self.rows.column("#0", width=round(200 * f), minwidth=1)
+        self.rows.tag_configure("warned", background="#fff0cd")
         self.rows.tag_configure("group", foreground=INK, background=theme.OPT)
         scroll = ttk.Scrollbar(listing, command=self.rows.yview)
         scroll.pack(side="right", fill="y")
@@ -330,6 +348,8 @@ class Workspace:
         actions = tk.Frame(detail, bg=theme.SIDE)
         actions.pack(anchor="w", pady=round(3 * f))
         for label, delta in [("上移", -1), ("下移", 1), ("刪除", 0)]:
+            if label == "刪除":  # 拉開，免得按錯
+                tk.Frame(actions, bg=theme.SIDE, width=round(20 * f)).pack(side="left")
             self.button(actions, label, lambda v=delta: self.order(v), look="red" if label == "刪除" else "out")
         self.params_title = self.text(detail, "針法", 14, True)
         self.params_title.pack(anchor="w", pady=round(5 * f))
@@ -432,12 +452,18 @@ class Workspace:
             b.on = on
             self.dress(b)
 
+    def fit_rows(self):
+        """清單最少 4 列、最多右欄四成，其餘留給針法設定。"""
+        count = len(self.doc["objects"]) + sum(i.startswith("group") for i in self.rows.get_children())
+        most = int(self.side.winfo_height() * 0.4 / (28 * self.dpi_factor)) - 1
+        self.rows.config(height=max(4, min(count, most)))
+
     def row_hint(self, event):
         item = self.rows.identify_row(event.y)
         if not item or not item.isdecimal():
             self.tip.place_forget()
             return
-        self.tip.config(text=self.rows.item(item, "text"))
+        self.tip.config(text=self.row_tips[int(item)], justify="left", wraplength=round(420 * self.dpi_factor))
         y = event.y_root - self.winfo_rooty()
         self.tip.place(x=max(0, self.winfo_width()-self.tip.winfo_reqwidth()-10),
                        y=y-self.tip.winfo_reqheight()-8)

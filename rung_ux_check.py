@@ -152,8 +152,10 @@ def pick_check(app):
 
 
 def names_check(app):
-    def shown():
-        found = [w for w in walk(app.panel) if w.winfo_class() == "Button" and "色" not in w["text"]]
+    def shown():  # 換針法和線材資料是另外兩組，不在這裡查
+        others = ("平針", "三次繡", "鋸齒", "平包針")
+        found = [w for w in walk(app.panel) if w.winfo_class() == "Button" and "色" not in w["text"]
+                 and w["text"] not in others and not w["text"].startswith("線材資料")]
         return [w["text"] for w in sorted(found, key=lambda w: (w.winfo_rooty(), w.winfo_rootx()))]
 
     def walk(w):
