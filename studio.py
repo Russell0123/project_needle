@@ -12,6 +12,7 @@ import production
 from thread_plan import LABELS
 from studio_geometry import sample, initial_rungs, spacing_mm, center_length, add_rung, pair_rungs
 from route_audit import summary, limit_warning
+import short_stitch
 from copy import deepcopy
 from studio_core import (
     CLOSED,
@@ -58,6 +59,8 @@ class Studio(Workspace, tk.Tk):
         self.doc = self.saved = blank()
         self.path = None  # 目前的專案檔，Ctrl+S 直接存回這裡
         self.stitch_center = (25, 25)  # DST 零點在畫布上的位置
+        self.found = None, None
+        self.shorts = None  # 太短的針，只留在畫面，不寫進匯出檔
         self.history = []
         self.future = []
         self.restoring = False
@@ -558,25 +561,28 @@ class Studio(Workspace, tk.Tk):
                 self.rows.insert(parent, "end", iid=str(i), **self.row_data(i))
         self.highlight()
 
-    def show_warning(self, report):
+    def show_warning(self, report, shorts=None):
         self.warning.pack_forget()
-        items = [x for x in report["fill_limits"] if x["status"] == "over"]
+        over = [(x["object"], limit_warning(x)) for x in report["fill_limits"] if x["status"] == "over"]
+        short = [(x["objects"][0], short_stitch.text(x)) for x in (shorts or {}).get("warnings", [])]
+        items = over + short
         if not items:
             return
+        title = ("、".join(f"{len(x)} 件{name}" for x, name in ((over, "太長"), (short, "太短")) if x)
+                 if short else f"{len(over)} 件超過設定")
         pos = 0
 
         def jump():
             nonlocal pos
             if not self.ready() or not self.cache:
                 return
-            self.select_layer_object(items[pos]["object"] - 1)
+            self.select_layer_object(items[pos][0] - 1)
             if len(items) > 1:
-                self.tell(limit_warning(items[pos]))
+                self.tell(items[pos][1])
                 pos = (pos + 1) % len(items)
-                self.warning.config(text=f"{len(items)} 件超過設定，下一件：第 {items[pos]['object']} 件")
+                self.warning.config(text=f"{title}，下一件：第 {items[pos][0]} 件")
 
-        label = (limit_warning(items[0]) if len(items) == 1 else
-                 f"{len(items)} 件超過設定，先看第 {items[0]['object']} 件")
+        label = items[0][1] if len(items) == 1 else f"{title}，先看第 {items[0][0]} 件"
         self.warning.config(text=label, command=jump)
         self.warning.pack(side="left", before=self.status)
 
@@ -615,6 +621,14 @@ class Studio(Workspace, tk.Tk):
             lines.append(
                 f"填針物件 {x['object']}   設定 {x['requested_mm']} mm    {result}"
             )
+        lines.append("")
+        if self.shorts is None:
+            lines.append("太短的針沒有檢查到，請重算預覽")
+        else:
+            for x in self.shorts["warnings"]:
+                warnings[len(lines)+1] = x["objects"][0]-1
+                lines.append(short_stitch.text(x) + "，指令 " + "、".join(map(str, x["records"][:12])))
+            lines.append(f"短於 {short_stitch.LIMIT_MM} mm 但不提醒：填針換行 {self.shorts['fill']} 針，首尾固定針 {self.shorts['lock']} 針")
         for h in r["holes"]:
             lines.extend(["", f"物件 {h['object']} 留空區（不含孔邊，檢查所有色段）"])
             for key, label in [
@@ -1204,6 +1218,15 @@ class Studio(Workspace, tk.Tk):
         else:
             self.preview(write)
 
+    def calculate(self, doc, folder):
+        """在背景執行。太短的針一起算好，放在 self.found 等畫面來拿。"""
+        parts, center = render_preview(doc, folder)
+        try:
+            self.found = folder, short_stitch.find(doc, folder, center)
+        except Exception:
+            self.found = None, None  # 只是提醒，失敗也不能擋預覽和匯出
+        return parts, center
+
     def preview(self, done=None):
         if not self.doc["objects"]:
             self.tell("請先開啟檔案、匯入 SVG 或繪製物件。")
@@ -1219,7 +1242,7 @@ class Studio(Workspace, tk.Tk):
         doc = self.doc
         folder = Path(self.temp.name) / datetime.now().strftime("%H%M%S%f")
         self.tell("Ink/Stitch 計算中…")
-        job = self.pool.submit(render_preview, doc, folder)
+        job = self.pool.submit(self.calculate, doc, folder)
 
         def poll():
             if not job.done():
@@ -1230,15 +1253,16 @@ class Studio(Workspace, tk.Tk):
             self.buttons["重算預覽"].config(text="重算預覽")
             try:
                 parts, center = job.result()
+                shorts = self.found[1] if self.found[0] == folder else None
                 if self.doc != doc or self.mode or self.pending():
                     self.tell("設計已變更，請重新計算")
                     return
                 self.stale = False
-                self.parts, self.cache = parts, folder
+                self.parts, self.cache, self.shorts = parts, folder, shorts
                 self.stitch_center = center or (25, 25)
                 self.draw()
                 report = json.loads((folder / "audit.json").read_text(encoding="utf8"))
-                self.show_warning(report)
+                self.show_warning(report, shorts)
                 self.tell(
                     summary(report, warnings=False)
                     + ("" if center else "　預覽位置沒對準，匯出不受影響")
