@@ -10,6 +10,14 @@
 
 Windows 以 Ink/Stitch 3.3.0 量 11 份舊專案與 7 份自製圖形，改前改後各匯出一次。舊專案 8 份建議改，移動距離都縮短（最多 95.0→44.1 mm），跳針、剪線總數、換色不變；3 份維持原順序。自製圖形合併同色後換色減少，但同色中間要剪的線等量增加。沒有一份變差、上下翻轉或露底。起針點換位置時，自動起收點的填針與平包針會重排走法，不是逐針相同。關掉疊放限制的反例抓到翻轉。圓形、輪廓填法的估算偏樂觀（估 14.7，實測 37.6 mm）。重跑 `python -B -X utf8 route_order_check.py`、`python ../../control/quiet.py python -B -X utf8 route_order_dst.py`。介面未接，Linux、實繡未驗。
 
+
+# 2026-12-30 · #623 尖角洞連接線
+
+Studio 新增尖角洞時啟用原生外側連接，未改底針退距。舊 37 份 JSON、SVG 不變，隔離 GUI 復原與存檔重開通過。30 案回讀既有 Windows Ink/Stitch DST，菱形 0.6655→0.1664 mm，圓保持 0.1898 mm。舊移針模擬已移除。打樣規則不變，4 mm 上限測例仍有超限。新 CLI、督導覆驗、實繡未驗。
+
+# 2026-12-29 · #499 洞邊診斷（14e5fe6）
+
+Windows 由總控以 Ink/Stitch 產 30 案及 6 個對照，回讀 output/corners499。10 mm 菱形 0° 最大侵入 0.4534 mm，面針上限改 1 仍相同，去底針 0.2384、關閉兩層 underpath 0.1414，皆未清零。三角、圓另有端點入孔。設定 4 mm 實測最長 4.001–4.101 mm，打樣仍擋。洞間 1.5 mm 提醒已寫，畫面、修正、37 舊案與實繡未驗。
 # 2026-12-29 · 工具圖示與毫米尺規 · claude/ui-parts
 
 新增 icons.py（四個工具三種顏色、App 圖示）與 ruler.py，全部自己畫，不加套件。Windows 隔離桌面 icons_check.py、ruler_check.py 通過，100%、150% 截圖看過，11 種改壞都抓到。暫存副本把尺規接進 Studio 後，studio_actions、studio_ux、workspace、windows_dpi 四支檢查通過。正式 Studio 尚未接上，工作列圖示、Linux 未驗。

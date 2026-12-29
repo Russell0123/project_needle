@@ -1,5 +1,27 @@
 # 03 Ink/Stitch、針路與 DST
 
+## #623 排針（0a5906e）
+
+studio_core、studio_geometry、studio 接原生連接設定。hole_offset_check.py 驗證舊 SVG、尖角分類、狀態復原與六份菱形 DST。
+
+Studio 在榻榻米填針新增有尖角的洞時，自動勾選「連接線繞開洞」，可手動關閉。輪廓轉向至少 60°（含內凹）算尖角。設定作用於整件，新增圓洞保留原設定。舊檔開啟不變；關閉或刪光洞時省略 around_holes。洞距小於 1.5 mm 時右欄提醒。
+
+開啟只在 SVG 指定 underpath 和 underlay_underpath 為 false，底針退距維持預設 0。#581 實測退距 0.6 mm 曾令圓、三角洞空隙增加約 0.16 mm，故不採用。原生設定在部分圓洞反而侵入 0.2162 mm，故不自動開。30 案依尖角分類回讀，菱形最深 0.6655→0.1664 mm，圓形維持 0.1898 mm。這是量測門檻，打樣仍會擋侵孔及超長針。未實繡。
+
+```powershell
+python -B -X utf8 hole_offset_check.py --replay
+python -B ../../control/quiet.py ../05-windows/.studio/Scripts/python.exe -B -X utf8 hole_offset_check.py --gui
+python -B ../../control/quiet.py ../05-windows/.studio/Scripts/python.exe -B -X utf8 hole_offset_check.py --cli
+```
+
+--replay 使用 output/corners581 的六份菱形對照（明設退距 0）；--cli 從正式 SVG 重新產生六份獨立 DST，每 0.01 mm 取樣，深度加 0.005 mm 誤差不得超過 0.2 mm。
+
+## #499 排針（14e5fe6）
+
+hole_corners_check.py 量五種孔、兩種尺寸與三角度的原始 DST、尖角距離、重複落針與打樣結果。先比較底針和連接線，再決定是否需要調整 hole_detour.py。Studio 僅提示洞間距。
+
+Windows 由總控在 quiet.py 下分別執行 hole_corners_check.py 0 至 3，每批九案。回放用 `python -B -X utf8 hole_corners_check.py --measure`。原檔位於 output/corners499，各案僅改 replay 副本。前後三數依序為最大侵孔深度（每 0.01 mm 取樣，誤差約 0.005 mm）、左右尖端至最近落針的較大距離、整件同座標最多落針次數（含鎖針）。最後兩欄是涉孔攔截筆數及打樣結果。原始 30 案全部超過 4 mm 上限，方、凹角經既有繞行侵孔歸零；圓與三角有孔內端點，菱形跨角的繞行會超過既有增長限制。間隔 0.5、1、1.5、2 mm 均可輸出 SVG，前兩者有提示。
+
 ## #211 診斷入口與計時（基準 b444e98）
 
 排針負責 diagnostic/HOLE_ROUTE.md 與 hole_route_check.py。依文件從根目錄及異地回放、比對 CSV。三色自製針流重複十組，每組補 674 針並跳回原點，30 物件、10 孔、20,010 針、30 處切角。只計 repair() 五次，0.250–0.279 秒，中位 0.255 秒，60,842 bytes 均與基準相同，未改引擎。

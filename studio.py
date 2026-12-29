@@ -21,7 +21,7 @@ from machine_panel import paint_marks
 from thread_plan import LABELS
 from tkinter import ttk
 import hole_ops
-from studio_geometry import holes, sample, initial_rungs, spacing_mm, center_length, add_rung, pair_rungs
+from studio_geometry import holes, sample, initial_rungs, spacing_mm, center_length, add_rung, pair_rungs, sharp_hole, hole_spacing_tip
 from route_audit import summary, limit_warning
 import short_stitch
 from copy import deepcopy
@@ -716,6 +716,11 @@ class Studio(Workspace, tk.Tk):
         if not count:
             return
 
+        hint = hole_spacing_tip(obj)
+        if hint:
+            tk.Label(self.line(self.panel), text=hint, wraplength=232, justify="left",
+                     bg="white", fg=NAVY).pack(anchor="w")
+
         def pick(number):
             self.edit_nodes()
             self.pick_node(None)
@@ -739,11 +744,12 @@ class Studio(Workspace, tk.Tk):
         if self.mode and self.mode != "satin" and self.shortfall():
             self.tell(self.shortfall())
         elif self.mode == "hole":
-            if self.change("add_hole", points=self.draft):
+            auto = self.doc["objects"][self.index]["kind"] == "fill" and sharp_hole(self.draft)
+            if self.change("add_hole", points=self.draft, around_holes=auto):
                 self.reset()
                 number = len(holes(self.doc["objects"][self.index]))
                 self.pick_hole(number)
-                self.tell(f"已加洞 {number}。拖曳白點可調整。")
+                self.tell(f"已加洞 {number}。" + ("偵測到尖角，已開啟「連接線繞開洞」。" if auto else "拖曳白點可調整。"))
         elif self.mode:
             points = self.draft
             extra = {}
@@ -1202,6 +1208,8 @@ class Studio(Workspace, tk.Tk):
                 **obj["params"],
             }
             # 常調的在前：設計色、數字、底針等勾選、方向線，最後才是收起來的線材資料
+            if not holes(obj):
+                values.pop("around_holes", None)
             for key, value in values.items():
                 if type(value) != bool:
                     self.field(self.panel, key, value)
