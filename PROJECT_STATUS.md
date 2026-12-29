@@ -263,3 +263,15 @@ studio_geometry.simple 改成只比對範圍重疊的邊，4 萬個隨機圖形�
 | 合成 | Windows | Linux | 實繡 |
 | --- | --- | --- | --- |
 | outline_check 通過，12 處改壞都失敗 | quiet.py 下另 32 支檢查通過（含 windows_cli_check）。37 份既有專案的存檔、SVG、DST、audit.json、threads.csv 與 fa5bf9a 逐位元組相同 | 未驗 | 未驗 |
+
+### 長針預覽、疊在同色底上的提醒、加點刪點（9235397 → codex/edit-points）
+
+用法與判斷方法見 [STUDIO.md](STUDIO.md) 和 [RUNGS.md](RUNGS.md)。
+
+- 預覽：16.6 與 30 mm 的長針都畫成完整一針；同色兩件之間、剪線、換色仍斷線。
+- 提醒：平包針疊在填針、輪廓、圓形底上，以及帶孔、半出界的底上，都說得出是第幾件太長；對不上時只說無法判斷。
+- 加點刪點：隨機加刪 1153 次，每次都是合法物件，起收針座標不跑掉。直線上多一點，DST 逐位元組相同。曲線加點後形狀會動，實測中間約 0.2–0.7 mm。
+
+| 合成 | Windows | Linux | 實繡 |
+| --- | --- | --- | --- |
+| long_preview、overlap、nodes 三支新檢查通過，29 處改壞都失敗 | quiet.py 下另 37 項檢查通過（含 windows_cli_check）。37 份既有專案的存檔、SVG、DST、預覽線段與提醒和 9235397 相同 | 未驗 | 未驗 |

@@ -66,6 +66,12 @@ def real_check():
     apart = execute(execute(blank(), "add", kind="fill", color=COLOR, points=[[2, 2], [12, 2], [12, 40], [2, 40]]),
                     "add", kind="satin", color=COLOR, points=[[x, y] for x in (30, 38) for y in (5, 40)])
     assert find(apart)[1] == 0, "沒疊在一起就不必多算一份"
+    # 首尾相接只共用交界幾針，不算疊在一起
+    touch = blank()
+    for y in (5, 25):
+        touch = execute(touch, "add", kind="satin", color=COLOR, points=[[x, v] for x in (20, 26) for v in (y, y+20.5)])
+    result, count = find(touch)
+    assert count == 0 and "unclear" not in result, (count, result)
     for kw in (dict(side_effect=OSError("壞了")), dict(return_value=[[(0, 0)], [(9, 9)]])):
         result, _ = find(tilted(base()), **kw)
         assert result["unclear"] == [[1, 2]], result

@@ -25,6 +25,7 @@ HINTS = {
     "＋": "放大畫布", "－": "縮小畫布", "匯入 SVG": "附加向量物件",
     "選取": "點選物件或拖曳節點", "平移": "拖曳移動畫布，也可按住滑鼠中鍵",
     "上移": "提前繡製選取物件", "下移": "延後繡製選取物件",
+    "加點": "在選取物件的邊線上加點", "刪點": "刪除選中的白點  Delete",
     "產生外框": "沿選取的平包針或填針邊緣描一圈線",
     "單步": "前進一針", "回起點": "回到第一針前", "曲線／折線": "切換輪廓平滑方式",
     "針路檢查": "查看各色段與超長針步", "起收針與移動": "設定從哪裡起針、收針，兩件之間怎麼移動",
@@ -209,6 +210,8 @@ class Workspace:
         self.button(rail, "取消", self.reset, RAIL)
         group("編輯")
         self.button(rail, "曲線／折線", self.smooth, DARK)
+        self.button(rail, "加點", self.add_points, DARK)
+        self.button(rail, "刪點", self.remove_node, DARK)
         self.button(rail, "畫孔洞", self.hole, DARK)
         self.button(rail, "移除孔洞", lambda: self.hole(True), DARK)
         from outline_panel import panel as outline_panel
@@ -315,7 +318,7 @@ class Workspace:
         self.mark("選取", not self.panning and not self.mode, RAIL)
         self.mark("平移", self.panning, RAIL)
         self.c.config(
-            cursor="fleur" if self.panning else "crosshair" if self.mode else "arrow"
+            cursor="fleur" if self.panning else "crosshair" if self.mode or self.adding else "arrow"
         )
         self.update_state()
 
@@ -348,6 +351,7 @@ class Workspace:
             "上移": selected and self.index > 0, "下移": selected and self.index+1 < len(objects),
             "刪除": selected, "曲線／折線": selected and obj["kind"] != "manual",
             "畫孔洞": obj.get("kind") in ("fill", "contour", "circular"),
+            "加點": selected, "刪點": selected and self.node is not None and not self.parts,
             "產生外框": obj.get("kind") in outline.SOURCES,
             "移除孔洞": bool(obj.get("hole")), "起收針與移動": selected,
             "儲存預設": selected, "套用預設": selected,
