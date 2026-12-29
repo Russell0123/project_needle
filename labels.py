@@ -45,6 +45,7 @@ _EFFECT = {
     "zig_base": "開啟後用鋸齒打底",
     "split_mm": "調大較少分割",
     "pull_mm": "調大每側外擴更多，有洞限零",
+    "around_holes": "開啟後連接線不穿過洞",
 }
 
 
