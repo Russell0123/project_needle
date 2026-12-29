@@ -59,7 +59,7 @@ def rings(obj, hole=False):
     for line in [obj["points"]] + (holes(obj) if hole else []):
         line = line[:-1] if line[0] == line[-1] else line
         if found:
-            line = near(line, found[0][0])
+            line = near(line, found[-1][-1])
         found.append(tidy(line + line[:1]))
     return found
 
