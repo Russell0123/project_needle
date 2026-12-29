@@ -92,7 +92,7 @@ class Workspace:
         text = labels.tip(key) + more
         if text:
             widget.bind("<Enter>", lambda e: self.show_tip(widget, text), add="+")
-            for event in ("<Leave>", "<Unmap>", "<Destroy>"):
+            for event in ("<Leave>", "<Unmap>"):
                 widget.bind(event, lambda e: self.tip.place_forget(), add="+")
 
     def purpose(self, label):
@@ -133,14 +133,12 @@ class Workspace:
             return "先選一件物件"
         if label in ("平針", "三次繡", "鋸齒"):
             return "左右點的平包針沒有中心線，不能改成線"
-        if label == "刪點":
-            return "看針路時不能刪點，按 Esc 回去編輯" if self.parts else "先用節點工具點一個點"
-        if label == "移除孔洞" and holes(obj):
-            return "先點一個洞"
+        if label in ("刪除", "刪點", "移除孔洞"):
+            return self.delete_target(label)[1] or "現在可以刪"
         if label == "畫孔洞" and len(holes(obj)) >= 20:
             return "最多 20 個洞"
         return {"上移": "已經是第一件", "下移": "已經是最後一件", "曲線／折線": "手動針點不能改成曲線",
-                "畫孔洞": "只有色塊能加洞（波紋不行）", "移除孔洞": "這一件沒有洞",
+                "畫孔洞": "只有色塊能加洞（波紋不行）",
                 "產生外框": "只有平包針和填針可以產生外框"}.get(label, "現在不能用")
 
     def layout(self, kinds, closed):
@@ -252,8 +250,8 @@ class Workspace:
 
         self.button(box, "產生外框", lambda: outline_panel(self), look="flat", text="產生外框…")
         self.gap(box)
-        self.button(box, "刪點", self.remove_node, look="red")
-        self.button(box, "移除孔洞", lambda: self.hole(True), look="red", text="刪除洞")
+        self.button(box, "刪點", lambda: self.delete_selected("刪點"), look="red")
+        self.button(box, "移除孔洞", lambda: self.delete_selected("移除孔洞"), look="red", text="刪除洞")
         self.adding_note = self.text(box, color=theme.GREEN_INK)
         self.adding_note.pack(side="left", padx=round(12 * self.dpi_factor))
 
@@ -353,7 +351,8 @@ class Workspace:
         for label, delta in [("上移", -1), ("下移", 1), ("刪除", 0)]:
             if label == "刪除":  # 拉開，免得按錯
                 tk.Frame(actions, bg=theme.SIDE, width=round(20 * f)).pack(side="left")
-            self.button(actions, label, lambda v=delta: self.order(v), look="red" if label == "刪除" else "out")
+            self.button(actions, label, (lambda v=delta: self.order(v)) if delta else lambda: self.delete_selected("刪除"),
+                        look="out" if delta else "red")
         self.params_title = self.text(detail, "針法", 14, True)
         self.params_title.pack(anchor="w", pady=round(5 * f))
         presets = tk.Frame(detail, bg=theme.SIDE)
@@ -565,13 +564,13 @@ class Workspace:
             "重做": bool(self.future) and not self.busy,
             "復原": count and not self.busy, "完成": drawing and enough, "取消": drawing,
             "上移": selected and self.index > 0, "下移": selected and self.index+1 < len(objects),
-            "刪除": selected, "曲線／折線": selected and obj["kind"] != "manual",
+            "曲線／折線": selected and obj["kind"] != "manual",
             "畫孔洞": obj.get("kind") in HOLED and len(holes(obj)) < 20 or drawing and (
                 self.mode in ("hole", "fill") or 0 <= self.index < len(objects)
                 and objects[self.index]["kind"] in HOLED),
-            "加點": selected, "刪點": selected and self.node is not None and not self.parts,
+            "加點": selected,
             "產生外框": obj.get("kind") in outline.SOURCES,
-            "移除孔洞": selected and self.picked_hole() is not None, "起收針與移動": selected,
+            "起收針與移動": selected,
             "儲存預設": selected, "套用預設": selected,
             # 畫圖中也能按，會先問要完成還是取消
             "重算預覽": ready or drawing, "匯出 DST": ready or drawing,
@@ -580,6 +579,8 @@ class Workspace:
             "針路檢查": ready and bool(self.cache),
             "開啟": not self.busy, "匯入 SVG": not self.busy, "底圖": not self.busy, "標註": not self.busy,
         }
+        for label in ("刪除", "刪點", "移除孔洞"):
+            states[label] = self.delete_target(label)[0] is not None
         for label in self.drawing_tools.values():
             if label != "畫孔洞":
                 states[label] = not self.busy
@@ -629,7 +630,7 @@ class Workspace:
     def select_layer_object(self, target):
         if target is not None and self.switch():
             self.index = target
-            self.parts = self.node = self.rung = None  # 點物件就是選整件
+            self.parts = self.node = self.rung = self.hole_at = None  # 點物件就是選整件
             self.spare = False
             self.refresh()
         else:
@@ -688,7 +689,8 @@ class Workspace:
             self.reset()
         if name == "選取":
             self.adding = False
-            self.node = self.rung = None
+            self.node = self.rung = self.hole_at = None
+            self.show_holes()
         self.editing = name
         self.draw()
         self.tell("點一下物件來選取，點兩下改節點。" if name == "選取" else "拖曳點來調整形狀，邊線上點兩下加點。")

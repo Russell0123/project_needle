@@ -135,23 +135,53 @@ class Studio(Workspace, tk.Tk):
         self.delete_selected() if event.keysym == "Delete" else self.press_button("播放")
         return "break"
 
-    def delete_selected(self):
-        """Delete 鍵和「編輯」選單的刪除：選中點就刪點，選中方向線就刪線，否則刪整件。"""
+    def delete_target(self, label=None):
+        """現在按下去會刪什麼：回傳（種類, 不能刪的原因）。所有刪除都只問這裡。
+
+        label 是按鈕名稱；不給就是 Delete 鍵和「編輯」選單，照選中的東西決定。
+        """
+        obj = self.doc["objects"][self.index] if 0 <= self.index < len(self.doc["objects"]) else None
+        if self.busy:
+            return None, "正在計算，請稍等"
         if self.mode:
-            self.press_button("刪除")
-        elif self.parts and (self.node, self.rung) != (None, None):
-            self.tell("看針路時不能刪點或方向線，請按 Esc 回去再選一次。要刪整件，請先點物件。")
-        elif self.node is not None:
+            return None, "先完成或取消目前畫的"
+        if not self.doc["objects"]:
+            return None, "先畫一件物件，或匯入 SVG"
+        if obj is None:
+            return None, "先選一件物件"
+        if self.parts:
+            return None, "看針路時不能刪除，先按 Esc 回去編輯"
+        if label == "刪除":
+            return "object", ""
+        if label == "刪點":
+            return ("node", "") if self.node is not None else (None, "先用節點工具點一個點")
+        if label == "移除孔洞":
+            return ("hole", "") if self.picked_hole() else (None, "先點一個洞" if holes(obj) else "這一件沒有洞")
+        if label in ("刪除此條", "移除全部"):
+            return ("rung", "") if obj.get("rungs") else (None, "這一件沒有方向線")
+        part = ("node" if self.node is not None else "rung" if self.rung is not None else
+                "spare" if self.spare else "hole" if self.hole_at else "object")
+        if part == "spare":
+            return None, "沒有選中點或方向線。要刪整件，請先點物件或空白處，再按 Delete。"
+        if part != "object" and (self.panning or self.editing != "節點"):
+            return None, "先按左側的「節點」，看清楚選了什麼再刪"
+        return part, ""
+
+    def delete_selected(self, label=None):
+        part, reason = self.delete_target(label)
+        if not part:
+            self.tell(reason)
+        elif part == "object":
+            if self.ready():
+                self.change("delete")
+        elif part == "node":
             self.remove_node()
-        elif self.rung is not None:
-            self.edit_rungs("delete")
-        elif self.hole_at and self.editing == "節點" and not self.parts:
-            self.hole(True)
-            self.spare = True  # 再按一次 Delete 不能變成刪整件
-        elif self.spare:
-            self.tell("沒有選中點或方向線。要刪整件，請先點物件或空白處，再按 Delete。")
+        elif part == "hole":
+            self.remove_hole()
+        elif label == "移除全部":
+            self.toggle_rungs()
         else:
-            self.press_button("刪除")
+            self.edit_rungs("delete")
 
     def tell(self, msg):
         self.status.config(text=str(msg)[:105])
@@ -271,8 +301,8 @@ class Studio(Workspace, tk.Tk):
         if self.mode and self.draft:
             self.history.append(self.snapshot())
             self.future.clear()
-        if self.parts and (self.node, self.rung) != (None, None):
-            self.spare = True  # 本來選的是點或線，回到編輯後別讓 Delete 刪掉整件
+        if (self.node, self.rung, self.hole_at) != (None, None, None):
+            self.spare = True  # 本來選的是點、線或洞，取消後別讓 Delete 刪掉整件
         self.mode = self.parts = self.drag = self.node = self.rung = None
         self.draft = []
         self.add_points(False)
@@ -609,8 +639,16 @@ class Studio(Workspace, tk.Tk):
             "smooth", enabled=not self.doc["objects"][self.index].get("smooth", False)
         )
 
-    def hole(self, remove=False):
-        if self.mode == "hole" and not remove:
+    def remove_hole(self):
+        if not self.ready():
+            return
+        number, count = self.picked_hole(), len(holes(self.doc["objects"][self.index]))
+        if self.change("delete_hole", hole=number):
+            self.spare = True  # 再按一次 Delete 不能變成刪整件
+            self.tell(f"已刪洞 {number}" + ("，其他洞不變。" if count > 1 else "。") + "Ctrl+Z 可回來。")
+
+    def hole(self):
+        if self.mode == "hole":
             self.start("hole")
             return
         if not self.switch():
@@ -622,13 +660,7 @@ class Studio(Workspace, tk.Tk):
             self.tell("先選取填針物件")
             return
         rings = holes(self.doc["objects"][self.index])
-        if remove:
-            number = self.picked_hole()
-            if number is None:
-                self.tell("先點一個洞" if rings else "這一件沒有洞")
-            elif self.change("delete_hole", hole=number):
-                self.tell(f"已刪洞 {number}" + ("，其他洞不變。" if len(rings) > 1 else "。") + "Ctrl+Z 可回來。")
-        elif len(rings) >= 20:
+        if len(rings) >= 20:
             self.tell("最多 20 個洞")
         else:
             self.start("hole")
@@ -665,6 +697,7 @@ class Studio(Workspace, tk.Tk):
         def pick(number):
             self.edit_nodes()
             self.pick_node(None)
+            self.spare = False
             self.pick_hole(number)
             self.tell(f"已選洞 {number}。「刪除洞」只刪這一個。")
 
@@ -719,10 +752,7 @@ class Studio(Workspace, tk.Tk):
     def order(self, v):
         if self.index < 0 or not self.ready():
             return
-        if v:
-            self.change("order", select=self.index + v, to=self.index + v)
-        else:
-            self.change("delete")
+        self.change("order", select=self.index + v, to=self.index + v)
 
     def pick(self, e):
         selection = self.rows.selection()
@@ -1010,6 +1040,7 @@ class Studio(Workspace, tk.Tk):
         if side:  # 點在右側就抓右邊那一點
             node += len(self.doc["objects"][self.index]["points"]) // 2
         self.drag, self.drag_from = node, (e.x, e.y)
+        self.pick_hole(ring or None)  # 選中的洞跟著剛加的點走
         self.pick_node(node)
         new = self.doc["objects"][self.index]
         text = f"已加{'一對點' if new['kind'] == 'satin' else '一點'}（{nodes.label(new, node)}）。"
@@ -1019,9 +1050,6 @@ class Studio(Workspace, tk.Tk):
 
     def remove_node(self):
         if not self.ready() or self.busy or self.index < 0:
-            return
-        if self.node is None:
-            self.tell("先點一個白點，再刪點")
             return
         obj = self.doc["objects"][self.index]
         node = self.node
@@ -1114,7 +1142,7 @@ class Studio(Workspace, tk.Tk):
                 **obj["params"],
             }
             # 常調的在前：設計色、數字、底針等勾選、方向線，最後才是收起來的線材資料
-            for key, value in sorted(values.items(), key=lambda kv: type(kv[1]) == bool):
+            for key, value in values.items():
                 if type(value) != bool:
                     self.field(self.panel, key, value)
                     if key == "spacing":
@@ -1149,12 +1177,13 @@ class Studio(Workspace, tk.Tk):
                     self.rung_number = tk.StringVar(self)
                     tk.Spinbox(row, from_=1, to=len(obj["rungs"]), width=4,
                                textvariable=self.rung_number).pack(side="left")
-                    self.button(row, "刪除此條", lambda: self.edit_rungs("delete"))
+                    self.button(row, "刪除此條", lambda: self.delete_selected("刪除此條"))
                     row = tk.Frame(self.panel, bg="white")
                     row.pack(anchor="w", pady=(8, 0))
-                    self.button(row, "移除全部", self.toggle_rungs)
+                    self.button(row, "移除全部", lambda: self.delete_selected("移除全部"))
             self.thread_section(thread)
         shown = len(self.doc["objects"]), self.index  # 這兩個都沒變，就是同一件
+        had = (self.node, self.rung, self.hole_at) != (None, None, None)
         count = len(obj.get("rungs", [])) if self.index >= 0 else 0
         points = len(obj["points"]) + sum(map(len, holes(obj))) if self.index >= 0 else 0
         if shown != self.shown or points != self.node_count:
@@ -1170,6 +1199,8 @@ class Studio(Workspace, tk.Tk):
             self.spare = False
         if shown != self.shown or count != self.rung_count:
             self.rung = None
+        if had and (self.node, self.rung, self.hole_at) == (None, None, None) and shown == self.shown:
+            self.spare = True  # 選中的東西因復原等動作不見了，別讓下一個 Delete 刪整件
         if count:
             self.rung_number.set(str((self.rung or 0)+1))
             self.rung_number.trace_add("write", self.type_rung)
