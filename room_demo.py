@@ -15,7 +15,7 @@ data.mkdir(parents=True)
 (data / "demo.txt").write_text("room_demo.py 的測試資料，可以刪除", "utf-8")
 for f in ("room/messages.jsonl", "room/goals.json", "BOARD.md"):
     shutil.copy(src / f, data)
-doc = next((d / "STUDIO.md" for d in (src, Path(__file__).resolve().parent) if (d / "STUDIO.md").exists()), None)
+doc = next((d / "room/STUDIO.md" for d in (src, Path(__file__).resolve().parent) if (d / "room/STUDIO.md").exists()), None)
 if doc:
     shutil.copy(doc, data)
 os.environ.update(ROOM_DIR=str(data), ROOM_PORT=o.port)

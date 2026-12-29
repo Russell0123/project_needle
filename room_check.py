@@ -307,13 +307,16 @@ d = hit(E, "/api/doc/studio")[1]
 code, new = hit(E, "/api/doc", {"room": "studio", "text": "# 分工\n工程師：右欄", "base": d["version"]})
 check("成員能改共用資料，裡面會說是誰改的", code == 200 and "右欄" in new["text"] and "工程師 更新了共用資料" in room.messages[-1]["text"] and room.messages[-1]["room"] == "studio")
 check("拿舊版本來改會被擋下，不會蓋掉別人的", hit(E2, "/api/doc", {"room": "studio", "text": "蓋掉", "base": d["version"]})[0] == 400 and hit(E2, "/api/doc", {"room": "studio", "text": "蓋掉"})[0] == 400 and "右欄" in hit(E2, "/api/doc/studio")[1]["text"])
-check("Codex 讀得到也改得了共用資料", hit("gpt", "/api/doc/studio")[0] == 200 and hit("gpt", "/api/doc", {"room": "studio", "text": "# 分工\n工程師：右欄\nGPT：標註", "base": new["version"]})[0] == 200)
+next_ = {"room": "studio", "text": "# 分工\n工程師：右欄\nGPT：標註", "base": new["version"]}
+check("Codex、督導、聯絡窗口、體驗審查、複驗讀得到，但改不了", all(hit(w, "/api/doc/studio")[0] == 200 and hit(w, "/api/doc", next_)[0] == 400 for w in ("gpt", D, W, "claude:體驗審查", "claude:複驗")))
+check("整理員能改，總控與三位工程師也在名單上", hit("claude:整理員", "/api/doc", next_)[0] == 200 and {B, E, E2, E3} < set(room.ROOMS["studio"]["writers"]))
 v = hit("user", "/api/doc/studio")[1]["version"]
-check("外人改不了，空白與太長也不行", all(hit(w, "/api/doc", {"room": "studio", "text": "x y", "base": v})[0] == 400 for w in (X, "guest")) and hit(E, "/api/doc", {"room": "studio", "text": " ", "base": v})[0] == 400 and hit(E, "/api/doc", {"room": "studio", "text": "字" * 20001, "base": v})[0] == 400)
+check("外人改不了，空白與太長也不行", all(hit(w, "/api/doc", {"room": "studio", "text": "x y", "base": v})[0] == 400 for w in (X, "guest")) and hit(E, "/api/doc", {"room": "studio", "text": " ", "base": v})[0] == 400 and hit(E, "/api/doc", {"room": "studio", "text": "字" * 1501, "base": v})[0] == 400)
 check("不能用聊天室名稱讀別的檔案", hit("user", "/api/doc/BOARD")[0] == 404 and hit("user", "/api/doc/..%2Fstate")[0] == 404 and hit(E, "/api/doc", {"room": "../x", "text": "x y", "base": v})[0] == 400)
 check("沒帶權杖讀不到共用資料", hit("", "/api/doc/studio", token="")[0] == 403)
 check("測試沒有碰到真的共用檔", room.doc_path("studio").parent == DATA)
-code, out = cli(E2, "doc", "studio")
+code, out = cli(E2, "context", "studio")
+check("舊指令 doc 還能用", cli(E2, "doc", "studio")[1] == out)
 check("命令列讀得到共用資料與版本", code == 0 and v in out and "GPT：標註" in out)
 check("使用者頁面拿得到成員與版本", room.snapshot(0)["rooms"]["studio"]["doc"] == v)
 
@@ -340,11 +343,19 @@ def really_ask(room_):
 n, back, asked = really_ask("studio")
 check("在 Studio 叫 Codex，它的回覆留在 Studio", [(m["from"], m["text"], m.get("room"), m.get("reply")) for m in back] == [("gpt", "done", "studio", n["id"])])
 check("它會拿到共用資料和裡面的對話，不混進大廳閒聊", "GPT：標註" in asked and "裡面閒聊" in asked and "大廳閒聊" not in asked)
+for i in range(9):
+    room.post(E, f"裡面第{i}句", room="studio")
+seen_ = len(room.messages) - 9
+a = {**room.crew["gpt"], "cwd": str(fake), "thread": None, "stop": False, "seen": seen_}
+real_ask(a, room.post(B, "請做", ["gpt"], room="studio"))
+asked = (fake / "asked.txt").read_text("utf-8")
+check("在 Studio 只附最近 5 則，並說明略過幾則", "裡面第4句" in asked and "裡面第3句" not in asked and "較早的 4 則已略過" in asked)
 n, back, asked = really_ask("")
 check("在大廳叫 Codex，回覆留在大廳，也不混進裡面的閒聊", back[-1]["text"] == "done" and "room" not in back[-1] and "大廳閒聊" in asked and "裡面閒聊" not in asked and "GPT：標註" not in asked)
 room.needle.codex = real_codex
 code, t = hit(B, "/api/task", {**task, "room": "studio"})
 check("總控能派工到裡面", code == 200 and t["room"] == "studio" and t["to"] == ["gpt"])
+check("派到裡面的工作只附共用資料，不重複附決策與進度板", "既定決策" not in t["context"] and "現況（" not in t["context"] and "共用資料為準" in t["context"])
 check("裡面以外的 Codex 不會被派進去", (lambda: (room.enlist("codex9", "外人"), hit(B, "/api/task", {**task, "to": "外人", "room": "studio"})[0])[1])() == 400)
 room.crew.pop("codex9")
 room.tokens.pop("codex-gpt")
@@ -443,6 +454,8 @@ tabs = page[page.index('<nav id="tabs"'):page.index("</nav>", page.index('<nav i
 check("最下方分頁有圖示也有文字", all(f"</svg>{w}" in tabs for w in ("成員", "對話", "進度")) and "body[data-tab=board] #talk,body:not([data-tab=board]) #board{display:none}" in page)
 zoo = page[page.index("const zoo="):page.index("const pool=")]
 check("每個 Claude 身分都有畫得出來、不重複的頭像與工作說明", all(f"\n  {v['art']}:[" in zoo and v["job"] for v in room.LOOKS.values()) and len({v["art"] for v in room.LOOKS.values()}) == len(room.ROLES))
+mine_ = (room.HERE / "room/STUDIO.md").read_text("utf-8")
+check("共用資料初稿在上限內，三個段落都有", len(mine_) <= room.DOC_LIMIT and all(f"## {h}" in mine_ for h in ("誰在做什麼", "下一步", "已定決策")))
 check("新成員只要改 TEAM 一處", all(n not in page for n in ("工程師二", "工程師三", "整理員", "體驗審查", "複驗")))
 check("不再只寫「離線」", "（離線" not in page)
 
