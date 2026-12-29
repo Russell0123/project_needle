@@ -80,6 +80,10 @@ def pick_check(app):
         app.update()
         assert lines(app) == [three[0], three[2]] and len(app.doc["objects"]) == 2, way
         assert app.rung is None and app.status["text"].startswith("已刪第 2 條")
+        key()  # 連按或按住 Delete，都不能把整件一起刪掉
+        key()
+        assert app.index == 0 and len(app.doc["objects"]) == 2 and len(lines(app)) == 2, way
+        assert "先點物件或空白處" in app.status["text"]
         app.undo()
         assert lines(app) == three
     click(app, 14, 12)
@@ -111,6 +115,22 @@ def pick_check(app):
     assert app.rung is None
     key()
     assert len(app.doc["objects"]) == 1 and not lines(app)
+    # 刪線後，點物件、空白處或清單，Delete 才刪整件
+    for where in ((14, 17), (5, 48), "清單", "換一件"):
+        app.update_doc(design(lines=[rung(22), rung(32)]), 0)
+        app.update()
+        click(app, 14, 22)
+        key()
+        if where == "清單":
+            x, y, w, h = app.rows.bbox("0")
+            app.rows.event_generate("<ButtonPress-1>", x=x+5, y=y+5)
+            app.rows.event_generate("<ButtonRelease-1>", x=x+5, y=y+5)
+        elif where == "換一件":
+            app.select_layer_object(1)
+        else:
+            click(app, *where)
+        key()
+        assert len(app.doc["objects"]) == 1, where
     # 只剩一條
     for way in ("Delete", "刪除此條", "按編號"):
         app.update_doc(design(lines=[rung(22)]), 0)

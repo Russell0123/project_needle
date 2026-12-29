@@ -64,6 +64,7 @@ class Studio(Workspace, tk.Tk):
         self.last_parts, self.spots, self.aligned = None, [], False  # 提醒要圈的針
         self.found = None, None
         self.rung = self.rung_count = None  # 選中的方向線、共幾條
+        self.spare = False  # 剛刪掉方向線，先擋住下一個 Delete，免得連整件一起刪
         self.shown = None  # 右欄現在顯示哪一件
         self.shorts = None  # 太短的針，只留在畫面，不寫進匯出檔
         self.history = []
@@ -166,6 +167,9 @@ class Studio(Workspace, tk.Tk):
             return
         if event.keysym == "Delete" and self.rung is not None and not (self.mode or self.parts):
             self.edit_rungs("delete")
+            return "break"
+        if event.keysym == "Delete" and self.spare and not self.mode:
+            self.tell("方向線已刪。要刪整件，請先點物件或空白處，再按 Delete。")
             return "break"
         self.buttons["刪除" if event.keysym == "Delete" else "播放"].invoke()
         return "break"
@@ -753,6 +757,7 @@ class Studio(Workspace, tk.Tk):
             return
         self.rung = None
         if self.change("rungs", lines=lines):
+            self.spare = action == "delete"
             self.tell((f"已刪第 {number} 條，" if action == "delete" else "")
                       + f"共 {len(lines)} 條方向線，拖曳藍色端點可調整。")
 
@@ -905,6 +910,8 @@ class Studio(Workspace, tk.Tk):
         count = len(obj.get("rungs", [])) if self.index >= 0 else 0
         if shown != self.shown:  # 換物件才回頂端，改同一件時留在原地
             self.inspector.yview_moveto(0)
+        if shown != self.shown:
+            self.spare = False
         if shown != self.shown or count != self.rung_count:
             self.rung = None
         if count:
@@ -1036,6 +1043,7 @@ class Studio(Workspace, tk.Tk):
 
     def press(self, e):
         self.c.focus_set()
+        self.spare = False
         if self.panning:
             return self.grab_view(e)
         p = self.point(e)

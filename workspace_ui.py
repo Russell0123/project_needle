@@ -144,7 +144,11 @@ class Workspace:
         self.rows.bind("<<TreeviewSelect>>", self.pick)
         self.rows.bind("<Motion>", self.row_hint)
         self.rows.bind("<Leave>", lambda e: self.tip.place_forget())
-        self.rows.bind("<ButtonPress>", lambda e: self.tip.place_forget())
+        def pressed(event):
+            self.tip.place_forget()
+            self.spare = False  # 在清單點物件，就是要選整件
+
+        self.rows.bind("<ButtonPress>", pressed)
         actions = tk.Frame(side, bg="white")
         actions.pack(pady=3)
         for label, delta in [("上移", -1), ("下移", 1), ("刪除", 0)]:
