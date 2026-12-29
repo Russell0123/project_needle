@@ -11,6 +11,7 @@
 - 進行中：督導驗外框；工程師 codex/edit-points（預覽長針缺口、疊在同色底上漏報長針、完成後加點刪點）；EMB 交接續看影片到 Claude 70%。
 - 工程師再下一件：填針可以有多個洞（第 88、89、92、100 集與 E15-10，師傅一次留 7 個）。之後「複製成底層」。貼邊外框對在邊緣上，和 E15-09 的做法一致，不用改。
 - 使用者 #450、#458：Studio 目標是還原 Ink/Stitch 全部功能、優化介面、能輸出 EMB；「目標不用修正，目前方向OK」。順序見 #460 前後總控貼文，對照表在 COVERAGE.md（缺 23 類），每併一項就更新它。
+- 12:55：工程師二 local_3b66d87f-7c7e-44fe-8c80-a3c571171c6c 獨占 room.py、room.html（分頁、先執行、收圖），督導驗後由總控重啟上線；GPT 在 codex/annotate 做標註版 Studio（#467），只交 console.patch。整合版 87a1b68。截圖不可自動給 Codex。
 - 12:40：Codex 已派 GPT（74 集 course.md 與缺口清單）、排針（codex/pull-comp 收縮補償）、Windows（codex/multi-hole 多洞底層）；介面之後由工程師接。Codex 到 85% 停，17:36 重置。
 - 07:30：Studio 四批（F1–F11）都驗過並進整合版 e917d0d，main 仍在 8acecab。工程師在 codex/satin-start 做平包針起訖點；EMB 交接看第 58–64 集、GPT 讀。Codex 五小時 73%，留給讀影片。
 - 不做：啟用試用、安裝或下載、付款、刪除。
