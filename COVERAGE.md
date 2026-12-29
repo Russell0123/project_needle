@@ -1,6 +1,6 @@
 # Studio 製版功能核對表
 
-基準 `6e0b891`。沿用原表 01–53 編號，新增 54 起的操作列。只列程式已提供的範圍，檢查檔是驗證入口，本次未重跑。
+基準 `ee5b231`。沿用原表 01–53 編號，新增 54 起的操作列。只列程式已提供的範圍，檢查檔是驗證入口，本次未重跑。
 
 ## 已接入與部分接入
 
@@ -49,6 +49,9 @@
 |60|收縮補償|平包針與無洞填針，含洞填針禁止非零值|[studio_core.py](studio_core.py)、[studio_geometry.py](studio_geometry.py)|[pull_check.py](pull_check.py)|
 |61|平包針控制|中心、沿邊、鋸齒底針與長針分割|[studio_core.py](studio_core.py)|[satin_params_check.py](satin_params_check.py)|
 |62|輸出打樣包|依稽核決定是否打包，實繡另驗|[sample_pack.py](sample_pack.py)、[route_audit.py](route_audit.py)|[sample_check.py](sample_check.py)|
+|63|連接線繞開洞|填針新增洞時，輪廓轉向達 60° 自動勾選，可手動關閉。仍須核對侵孔|[studio.py](studio.py)、[studio_core.py](studio_core.py)、[studio_geometry.py](studio_geometry.py)|[hole_offset_check.py](hole_offset_check.py)|
+|64|建議繡的順序…|估算物件順序與走線方向的效果，確認後套用，實際跳針以 DST 為準|[menus.py](menus.py)、[studio.py](studio.py)、[route_order.py](route_order.py)|[route_order_check.py](route_order_check.py)、[suggest_order_check.py](suggest_order_check.py)|
+|65|多洞外框避開跨洞跳針|選擇各圈起點，必要時重排洞序，優先避免圈間跳針橫越洞|[outline.py](outline.py)|[hole_ops_check.py](hole_ops_check.py)、[holes_check.py](holes_check.py)|
 
 ## 目前未接入
 
@@ -73,7 +76,7 @@
 |25|[Install Addons](https://inkstitch.org/docs/install-addons)|[menus.py](menus.py)、[workspace_ui.py](workspace_ui.py)|[layout_check.py](layout_check.py)|
 |27|[Preferences](https://inkstitch.org/docs/preferences/)|[menus.py](menus.py)、[workspace_ui.py](workspace_ui.py)|[layout_check.py](layout_check.py)|
 |28|其餘填針工具（如自動分區）|[studio.py](studio.py)、[studio_core.py](studio_core.py)、[hole_ops.py](hole_ops.py)|[advanced_check.py](advanced_check.py)、[hole_tool_check.py](hole_tool_check.py)|
-|29|其餘平包針工具（如自動排路）|[centerline.py](centerline.py)、[outline.py](outline.py)、[studio_core.py](studio_core.py)|[satin_center_check.py](satin_center_check.py)、[outline_check.py](outline_check.py)、[line_swap_check.py](line_swap_check.py)|
+|29|其餘平包針工具（如跨筆畫自動鋪接線）|[centerline.py](centerline.py)、[outline.py](outline.py)、[studio_core.py](studio_core.py)|[satin_center_check.py](satin_center_check.py)、[outline_check.py](outline_check.py)、[line_swap_check.py](line_swap_check.py)|
 |30|其餘線條工具（如自動接線）|[studio.py](studio.py)、[studio_core.py](studio_core.py)|[line_swap_check.py](line_swap_check.py)、[pen_tool_check.py](pen_tool_check.py)|
 |34|[其他檔案格式](https://inkstitch.org/docs/file-formats/)|[ink/export.py](ink/export.py)|[studio_dst_check.py](studio_dst_check.py)|
 |38|[Fonts](https://inkstitch.org/docs/fonts/)|[menus.py](menus.py)、[workspace_ui.py](workspace_ui.py)|[layout_check.py](layout_check.py)|
