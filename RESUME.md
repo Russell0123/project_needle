@@ -13,6 +13,11 @@
 ## UI 集中期（使用者 #536，12-29 14:30 起；不要再問使用者）
 - 規則：14:30 起其他循環全停，由總控分配；工程師改、體驗審查看圖覆驗，來回到過為止；額度重置後兩邊自動接續。排程：14:31、17:04、17:41（都在總控視窗，不可關）。
 - 13:32：聯絡窗口轉使用者的話「榨乾額度 先不用管停工線」（#545，只限這次 17:00 前）。已提早開工：工程師＝批次 1；工程師三＝線的針法互換底層（claude/line-swap，work/line-swap）；工程師二＝群組補完；督導＝驗整合版 7f5010d。額度用完會中斷，17:04 排程接續，先看各分支最後提交。
+- 13:42：群組「Studio 開發」5395fde 套上正式檔（總控審過、202 項過；督導上線後補驗），舊檔在 scratchpad/console-v2-old。工程師二在 claude/studio-room 做第二版（共享頁移 room/、寫入權限、派工只附一頁）。
+- 群組已上線（伺服器在聯絡窗口）。17:04 叫醒各人時一併說：用自己的身分 ROOM_AS=claude:工程師三／claude:整理員／claude:體驗審查／claude:複驗，Studio 分工用 --room studio。請督導補驗群組。
+- 群組第二版順手修：滑鼠停在選中的聊天室按鈕上，白字淺灰底看不清（room.html 的 #rooms button hover）。
+- 工程師三線的針法互換第一步已存 0d6c6be，待交件。
+- 督導：加點刪點可收。使用者正開著 work/review，等他關掉再更新到整合版 7f5010d（git -C work/review checkout --detach 7f5010d，private/ 不動）。
 - 依據：總控筆記 ux/draw-tools-spec.md v9（可動工；先還原 Inkscape 的操作與層級，視覺風格也照 ux/mockup-v8 改）、layout-rules.md、user-complaints.md。甲、乙兩案作廢。
 - 分支 claude/ui-restore（work/studio-satin），工程師獨占 studio.py、workspace_ui.py、satin_input.py、machine_panel.py。
 - 批次：1 所有按鈕滑過／按住有反應＋2A（變灰、說明、詢問）；2 選單列、第 2 列、左側四工具、選項列、完成取消；3 鋼筆畫法與線的針法互換；4 多個洞的按鈕；5 U1–U10 剩下的。每批各自提交、跑檢查、體驗審查覆驗，舊檔 DST 必須不變。

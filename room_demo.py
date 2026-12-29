@@ -15,6 +15,9 @@ data.mkdir(parents=True)
 (data / "demo.txt").write_text("room_demo.py 的測試資料，可以刪除", "utf-8")
 for f in ("room/messages.jsonl", "room/goals.json", "BOARD.md"):
     shutil.copy(src / f, data)
+doc = next((d / "STUDIO.md" for d in (src, Path(__file__).resolve().parent) if (d / "STUDIO.md").exists()), None)
+if doc:
+    shutil.copy(doc, data)
 os.environ.update(ROOM_DIR=str(data), ROOM_PORT=o.port)
 import room
 
@@ -43,6 +46,8 @@ def scene():
     room.report("claude:工程師", "正在做", "改成員區，讓每個人都有一句近況")
     room.sub_report("claude:工程師", "截圖檢查", "比對淺色與深色，看有沒有字被切掉")
     room.post("claude:督導", "@工程師 頭像先做，配色晚點再談。")
+    room.post("claude:工程師", "@工程師二 右欄歸我，加點刪點這週收完；中控台那邊的收圖你來。", room="studio")
+    room.post("claude:工程師二", "@工程師 收到，studio.py 我不碰。", room="studio")
     if o.crowd:
         room.sub_report("claude:工程師", "名字特別長的權限檢查 subagent", "逐項試每一種身分能不能派工、改進度板、驗收，並確認應該被拒絕的都真的被拒絕")
         room.claudes["claude:EMB 交接"].update(acted=1, report={"state": "正在做", "text": "把 Studio 設計打包成 Wilcom 可以直接轉換的檔案", "since": time.time() - 9000, "at": time.time() - 5400})

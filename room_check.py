@@ -21,6 +21,7 @@ def fake_ask(agent, msg):  # 取代真的 Codex，只記下誰被叫去開工
     gate.wait(5)
 
 
+real_ask = room.ask
 room.ask, room.usage_loop = fake_ask, lambda: None
 (DATA / "messages.jsonl").write_text(json.dumps({"id": 1, "at": "2026-01-01 00:00:00", "from": "claude", "to": "user", "mode": "read", "kind": "message", "text": "舊格式"}, ensure_ascii=False) + "\n", "utf-8")
 (DATA / "state.json").write_text(json.dumps({"claude": 0}), "utf-8")
@@ -38,11 +39,15 @@ def check(what, ok):
 def hit(who, path, body=None, token=None, host=None, kind="application/json"):
     token = token if token is not None else next((t for t, k in room.tokens.items() if k == who), "")
     req = urllib.request.Request(f"http://127.0.0.1:{PORT}{path}", None if body is None else json.dumps(body).encode() if body else b"", {"X-Room-Token": token, "Content-Type": kind, **({"Host": host} if host else {})})
-    try:
-        with urllib.request.urlopen(req, timeout=10) as r:
-            return r.status, json.load(r)
-    except urllib.error.HTTPError as exc:
-        return exc.code, json.load(exc)
+    for left in (2, 1, 0):
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return r.status, json.load(r)
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.load(exc)
+        except (ConnectionError, urllib.error.URLError):  # 伺服器沒讀完內容就拒絕時，Windows 偶爾會先切斷連線
+            if not left:
+                raise
 
 
 def cli(who, *args):
@@ -58,7 +63,7 @@ for _ in range(100):
 time.sleep(0.3)
 line = room.board_rows()[0][0].split()[0]
 B, W, D, E, E2 = "claude", "claude:聯絡窗口", "claude:督導", "claude:工程師", "claude:工程師二"
-others = [W, D, E, E2, "claude:EMB 交接"]
+others = [k for k in room.ROLES if k != B]  # 新加的成員自動一起檢查
 goal = {"line": line, "goal": "測試", "steps": ["一", "二"]}
 task = {"to": "GPT", "title": "t", "text": "x", **goal}
 
@@ -266,6 +271,85 @@ os.environ.pop("ROOM_TOKEN")
 check("即時收訊息也會印路徑，沒有圖的不印", where in room.show(m, room.names(), 500) and "標註圖" not in room.show(room.messages[0], room.names(), 500))
 check("標註圖不進 Git", "room/images/" in (room.HERE / ".gitignore").read_text("utf-8").split())
 
+print("\nStudio 子聊天室")
+page_ = (room.HERE / "room.html").read_text("utf-8")
+E3, X = "claude:工程師三", "claude:EMB 交接"
+talk = lambda who, text, room_="studio", **kw: hit(who, "/api/send", {"text": text, "room": room_, **kw})
+insiders = room.ROOMS["studio"]["members"]
+room.tokens.update({"codex-gpt": "gpt"})
+check("工程師、工程師二、工程師三與做 Studio 的 Codex 都是成員", {E, E2, E3, "gpt", "codex1", "codex2"} <= set(insiders))
+NEW = {f"claude:{n}": n for n in ("工程師三", "整理員", "體驗審查", "複驗")}
+snap = {c["key"]: c for c in room.snapshot(0)["claudes"]}
+check("四位新成員都在名單上，沒回報過就不寫成工作中", all(k in snap and snap[k]["state"] == "idle" and not snap[k].get("text") and not snap[k]["updated"] for k in NEW if k != E3))
+check("重啟時新加入的人，不會被說成讀過以前的訊息", 'm.id>(S.joined?.[k]||0)' in page_ and set(room.snapshot(0)["joined"]) == set(room.ROLES))
+check("四位都點得到名，只點到自己", all(send(B, f"@{n} 你好")["to"] == [k] for k, n in NEW.items()))
+check("三位工程師不會互相誤觸", [send(B, f"@{n} 你好")["to"] for n in ("工程師", "工程師二", "工程師三")] == [[E], [E2], [E3]] and set(send(B, "@工程師三 和 @工程師 看")["to"]) == {E, E3})
+check("四位都能發言，但不能派工，也不能改別人的目標", all(cli(k, "say", "我在")[0] == 0 and room.messages[-1]["from"] == k and hit(k, "/api/task", task)[0] == 400 and hit(k, "/api/goal/check", {"goal": gid, "done": [2]})[0] == 400 for k in NEW))
+check("四位都能用 now 回報", all(cli(k, "now", "--state", "待命", "等派工")[0] == 0 and {c["key"]: c for c in room.snapshot(0)["claudes"]}[k]["text"] == "等派工" for k in NEW))
+check("入口叫 Studio 開發，畫面拿得到", room.snapshot(0)["rooms"]["studio"]["name"] == "Studio 開發" and 'id="rooms"' in page_)
+check("成員、Codex 與使用者都能在裡面講話", all(talk(w, "分工")[1].get("room") == "studio" for w in (*[k for k in insiders if k in room.claudes], "gpt", "user")))
+last = len(room.messages)
+check("不是成員就不能發言，但讀得到", talk(X, "插話")[0] == 400 and talk("guest", "插話")[0] == 400 and len(room.messages) == last and "分工" in cli(X, "read", "--room", "studio")[1])
+check("沒有的聊天室被拒絕", talk(E, "x", "nope")[0] == 400)
+jobs = len(ran)
+for who in [k for k in insiders if k in room.claudes and k != B]:
+    talk(who, "@GPT 開工")
+time.sleep(0.2)
+check("裡面的人點名 Codex，一樣不會讓它開工", len(ran) == jobs)
+m = talk(E, "@工程師二 右欄歸我")[1]
+main = send(E, "大廳的話")
+check("回覆裡面的訊息會留在裡面，大廳的留在大廳", hit(E2, "/api/send", {"text": "收到", "reply": m["id"]})[1].get("room") == "studio" and "room" not in hit(E2, "/api/send", {"text": "收到", "reply": main["id"]})[1])
+hall, inside = cli(E, "read", "--limit", "200")[1], cli(E, "read", "--room", "studio", "--limit", "200")[1]
+check("大廳不會被洗版，只提醒裡面有幾則", "右欄歸我" not in hall and "大廳的話" in hall and "Studio 開發 聊天室另有" in hall and "右欄歸我" in inside and "大廳的話" not in inside)
+check("命令列能在裡面發言", cli(E3, "say", "我先看清單", "--room", "studio")[0] == 0 and room.messages[-1].get("room") == "studio" and room.messages[-1]["from"] == E3)
+
+d = hit(E, "/api/doc/studio")[1]
+code, new = hit(E, "/api/doc", {"room": "studio", "text": "# 分工\n工程師：右欄", "base": d["version"]})
+check("成員能改共用資料，裡面會說是誰改的", code == 200 and "右欄" in new["text"] and "工程師 更新了共用資料" in room.messages[-1]["text"] and room.messages[-1]["room"] == "studio")
+check("拿舊版本來改會被擋下，不會蓋掉別人的", hit(E2, "/api/doc", {"room": "studio", "text": "蓋掉", "base": d["version"]})[0] == 400 and hit(E2, "/api/doc", {"room": "studio", "text": "蓋掉"})[0] == 400 and "右欄" in hit(E2, "/api/doc/studio")[1]["text"])
+check("Codex 讀得到也改得了共用資料", hit("gpt", "/api/doc/studio")[0] == 200 and hit("gpt", "/api/doc", {"room": "studio", "text": "# 分工\n工程師：右欄\nGPT：標註", "base": new["version"]})[0] == 200)
+v = hit("user", "/api/doc/studio")[1]["version"]
+check("外人改不了，空白與太長也不行", all(hit(w, "/api/doc", {"room": "studio", "text": "x y", "base": v})[0] == 400 for w in (X, "guest")) and hit(E, "/api/doc", {"room": "studio", "text": " ", "base": v})[0] == 400 and hit(E, "/api/doc", {"room": "studio", "text": "字" * 20001, "base": v})[0] == 400)
+check("不能用聊天室名稱讀別的檔案", hit("user", "/api/doc/BOARD")[0] == 404 and hit("user", "/api/doc/..%2Fstate")[0] == 404 and hit(E, "/api/doc", {"room": "../x", "text": "x y", "base": v})[0] == 400)
+check("沒帶權杖讀不到共用資料", hit("", "/api/doc/studio", token="")[0] == 403)
+check("測試沒有碰到真的共用檔", room.doc_path("studio").parent == DATA)
+code, out = cli(E2, "doc", "studio")
+check("命令列讀得到共用資料與版本", code == 0 and v in out and "GPT：標註" in out)
+check("使用者頁面拿得到成員與版本", room.snapshot(0)["rooms"]["studio"]["doc"] == v)
+
+fake = DATA / "fake"
+fake.mkdir()
+(fake / "exec").write_text("""import json, sys
+asked = sys.stdin.buffer.read().decode("utf-8")
+open("asked.txt", "w", encoding="utf-8").write(asked)
+print(json.dumps({"item": {"type": "agent_message", "phase": "commentary", "text": "working"}}), flush=True)
+open(sys.argv[sys.argv.index("-o") + 1], "w", encoding="utf-8").write("done")
+""", "utf-8")
+real_codex, room.needle.codex = room.needle.codex, lambda: sys.executable
+
+
+def really_ask(room_):
+    a = {**room.crew["gpt"], "cwd": str(fake), "thread": None, "stop": False, "seen": len(room.messages)}
+    room.post(E, "大廳閒聊")
+    room.post(E, "裡面閒聊", room="studio")
+    n = room.post(B, "請做", ["gpt"], kind="message", room=room_) if room_ else room.post(B, "請做", ["gpt"])
+    real_ask(a, n)
+    return n, room.messages[n["id"]:], (fake / "asked.txt").read_text("utf-8")
+
+
+n, back, asked = really_ask("studio")
+check("在 Studio 叫 Codex，它的回覆留在 Studio", [(m["from"], m["text"], m.get("room"), m.get("reply")) for m in back] == [("gpt", "done", "studio", n["id"])])
+check("它會拿到共用資料和裡面的對話，不混進大廳閒聊", "GPT：標註" in asked and "裡面閒聊" in asked and "大廳閒聊" not in asked)
+n, back, asked = really_ask("")
+check("在大廳叫 Codex，回覆留在大廳，也不混進裡面的閒聊", back[-1]["text"] == "done" and "room" not in back[-1] and "大廳閒聊" in asked and "裡面閒聊" not in asked and "GPT：標註" not in asked)
+room.needle.codex = real_codex
+code, t = hit(B, "/api/task", {**task, "room": "studio"})
+check("總控能派工到裡面", code == 200 and t["room"] == "studio" and t["to"] == ["gpt"])
+check("裡面以外的 Codex 不會被派進去", (lambda: (room.enlist("codex9", "外人"), hit(B, "/api/task", {**task, "to": "外人", "room": "studio"})[0])[1])() == 400)
+room.crew.pop("codex9")
+room.tokens.pop("codex-gpt")
+gate.set()
+
 print("\nsubagent")
 sub = lambda who, **b: hit(who, "/api/sub", b)[0]
 check("工程師能報自己的 subagent", sub(E, name="查手冊", doing="第 3 章") == 200 and room.live_subs()[0]["by"] == E)
@@ -335,14 +419,16 @@ ok("5 秒沒確認就恢復，之後要重新按兩次",!askStop("gpt:1",10000)&
 const N=["工程師","工程師二","GPT","GPT2"],n_=t=>atsOf(t,N).map(x=>x.name).join();
 ok("打 @工程師二 不會亮成 @工程師",n_("@工程師二 好")==="工程師二"&&n_("@工程師 好")==="工程師"&&n_("@gpt2")==="GPT2");
 ok("取消 @工程師 不會切壞 @工程師二",dropAt("@工程師二 @工程師 好","工程師",N)==="@工程師二 好");
-ok("換頁後各自回到原本位置，草稿不動",(()=>{
+ok("換頁、換聊天室後各自回到原本位置與草稿",(()=>{
   const document={body:{dataset:{tab:"talk"}}},mk=k=>({addEventListener(_,f){this.f=f},get clientHeight(){return document.body.dataset.tab===k?500:0},scrollTop:0});
-  const E={"#log":mk("talk"),"#board":mk("board"),"#people":mk("people")},$=q=>E[q],$$=()=>[],S={},closeMenu=()=>{},draw=()=>{},fresh=()=>{},box={value:"草稿"};
+  const E={"#log":mk("talk"),"#board":mk("board"),"#people":mk("people")},$=q=>E[q],$$=()=>[],S={},closeMenu=()=>{},draw=()=>{},fresh=()=>{},quote=()=>{},sift=()=>{},sessionStorage=(o=>({setItem(k,v){o[k]=v},getItem:k=>o[k]}))({}),box={value:"草稿"};let room="";
   __PAGES__
   const roll=(q,v)=>{E[q].scrollTop=v;E[q].f()};roll("#log",700);go("board");E["#log"].scrollTop=0;roll("#board",150);go("talk");E["#board"].scrollTop=0;
-  const a=E["#log"].scrollTop;go("board");return a===700&&E["#board"].scrollTop===150&&box.value==="草稿"})());
+  const a=E["#log"].scrollTop;go("board");const main=a===700&&E["#board"].scrollTop===150&&box.value==="草稿";
+  go("talk");keep("draft",box.value);enterRoom("studio");const empty=box.value==="";roll("#log",40);box.value="給工程師";keep("draftstudio",box.value);enterRoom("");const back=E["#log"].scrollTop===700&&box.value==="草稿";
+  enterRoom("studio");return main&&empty&&back&&E["#log"].scrollTop===40&&box.value==="給工程師"})());
 console.log(JSON.stringify(out))"""
-js = js.replace("__PAGES__", page[page.index("const spot="):page.index('\n$("#tabs").onkeydown')])
+js = js.replace("__PAGES__", page[page.index("const spot="):page.index("\n// 上方變高")])
 if node := shutil.which("node"):
     p = subprocess.run([node, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     check("畫面程式跑得起來", p.returncode == 0)
@@ -355,7 +441,9 @@ else:
 check("停止按鈕只走確認這條路", page.count('"/api/stop"') == 1 and 'if(askStop(id))api("/api/stop"' in page)
 tabs = page[page.index('<nav id="tabs"'):page.index("</nav>", page.index('<nav id="tabs"'))]
 check("最下方分頁有圖示也有文字", all(f"</svg>{w}" in tabs for w in ("成員", "對話", "進度")) and "body[data-tab=board] #talk,body:not([data-tab=board]) #board{display:none}" in page)
-check("每個 Claude 身分都有自己的頭像", all(f'"{k}":["' in page for k in room.ROLES if k != B))
+zoo = page[page.index("const zoo="):page.index("const pool=")]
+check("每個 Claude 身分都有畫得出來、不重複的頭像與工作說明", all(f"\n  {v['art']}:[" in zoo and v["job"] for v in room.LOOKS.values()) and len({v["art"] for v in room.LOOKS.values()}) == len(room.ROLES))
+check("新成員只要改 TEAM 一處", all(n not in page for n in ("工程師二", "工程師三", "整理員", "體驗審查", "複驗")))
 check("不再只寫「離線」", "（離線" not in page)
 
 print(f"\n{'全部通過' if not failed else f'{failed} 項失敗'}")
