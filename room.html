@@ -152,8 +152,8 @@ dialog menu{display:flex;gap:10px;justify-content:flex-end;padding:0;margin:4px 
 #fresh{align-self:center;flex:none;margin:0 0 8px;padding:5px 16px;border-radius:16px;background:var(--ink);color:var(--sheet);font:14px/1.5 var(--round)}
 body[data-tab=board] #talk,body:not([data-tab=board]) #board{display:none}
 /* 子聊天室：同一頁裡切換，各自的訊息、草稿與位置 */
-#rooms{flex:none;display:flex;gap:4px;align-items:center;padding:8px 32px;border-bottom:1px solid var(--edge)}#rooms button{font:15px/1.4 var(--round);padding:4px 14px;border-radius:9px 9px 3px 9px;color:var(--soft)}#rooms button:hover{background:var(--wash)}#rooms [aria-pressed=true]{background:var(--denim);color:#fff}
-#rooms .num{display:inline-block;margin-left:6px;min-width:20px;padding:0 5px;border-radius:10px;background:#c5cbdb;color:#1a2036;font:13px/20px var(--num);text-align:center}#rooms .num.you{background:#ffc14d}
+#rooms{flex:none;display:flex;gap:8px;align-items:center;padding:8px 32px;border-bottom:1px solid var(--edge)}#rooms button{display:flex;align-items:center;gap:8px;font:17px/1.4 var(--round);padding:7px 18px;border:1px solid var(--edge);border-radius:11px 11px 4px 11px;color:var(--ink)}#rooms button:hover{background:var(--wash)}#rooms svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#rooms [aria-pressed=true]{background:var(--denim);border-color:var(--denim);color:#fff}
+#rooms .num{display:inline-block;min-width:20px;padding:0 5px;border-radius:10px;background:#c5cbdb;color:#1a2036;font:13px/20px var(--num);text-align:center}#rooms .num.you{background:#ffc14d}
 #doc{flex:none;padding:8px 32px;border-bottom:1px solid var(--edge);background:var(--cloth);color:var(--ink)}#doc>summary{font:15px/1.5 var(--round)}#doc>.text{max-width:800px;max-height:38dvh;overflow:auto;overflow-wrap:anywhere}
 /* 優先順序與選單 */
 .rank{display:inline-block;min-width:22px;padding:0 6px;margin-left:6px;border-radius:11px;background:#e0a84f;color:#1a2036;font:14px/22px var(--num);text-align:center;vertical-align:1px}
@@ -285,7 +285,7 @@ function first(s,max=90){ // 第一句結論；不留半截的粗體或程式碼
 const unread=[],atEnd=()=>{const l=$("#log");return l.scrollHeight-l.scrollTop-l.clientHeight<90},onTalk=()=>document.body.dataset.tab==="talk"||document.body.dataset.tab==="people"&&innerWidth>759;
 const unreadIn=r=>unread.filter(i=>(all.get(i).room||"")===r),forYou=l=>l.some(i=>all.get(i).to.includes("user"));
 function readHere(){const l=unreadIn(room);unread.splice(0,unread.length,...unread.filter(i=>!l.includes(i)))}
-function drawRooms(){const l=Object.entries(S.rooms||{}),nav=$("#rooms");nav.hidden=!l.length;put(nav,"rooms",[["",{name:"大廳"}],...l].map(([k,r])=>{const u=unreadIn(k);return`<button type="button" data-room="${esc(k)}" aria-pressed="${k===room}">${esc(r.name)}${u.length?`<span class="num ${forYou(u)?"you":""}" title="${u.length} 則新訊息">${u.length}</span>`:""}</button>`}).join(""))}
+function drawRooms(){const l=Object.entries(S.rooms||{}),nav=$("#rooms");nav.hidden=!l.length;put(nav,"rooms",[["",{name:"主聊天"}],...l].map(([k,r])=>{const u=unreadIn(k);return`<button type="button" data-room="${esc(k)}" aria-pressed="${k===room}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${k?"M4 20l3.5-1L20 6.5 17.5 4 5 16.5zM15 6.5 17.5 9":"M4 4.5h16v12h-9l-5 4v-4H4z"}"/></svg>${esc(r.name)}${u.length?`<span class="num ${forYou(u)?"you":""}" title="${u.length} 則新訊息">${u.length}</span>`:""}</button>`}).join(""))}
 function fresh(){if(onTalk()&&atEnd())readHere();const n=unread.length,you=forYou(unread),b=$("#tabs .num");drawRooms();b.hidden=!n;b.textContent=n>99?"99+":n;b.classList.toggle("you",you);
   $("[data-go=talk]").setAttribute("aria-label",n?`對話，${n} 則新訊息`:"對話");const f=$("#fresh"),here=unreadIn(room).length;f.hidden=!here;f.textContent=`${here} 則新訊息，點這裡看`}
 function add(m){
@@ -414,7 +414,7 @@ function draw(){
   document.title=needs.length?`等你：${needs[0].name}`:busy.length?`Needle，${busy.length} 人工作中`:"Needle";
   const sel=all_.find(p=>p.key===focus);$("#who").hidden=!sel;$("#who").className=sel?hue(sel.key):"";if(sel)put($("#who"),"who",detail(sel));
   put($("#strip"),"strip",sel?"":[["工作中",["work"]],["等你",["wait"]],["卡住",["stuck"]],["等驗收",["review"]],["可能已停",["stale"]],["待命",["idle"]]].map(([w,s])=>[w,all_.filter(p=>s.includes(p.state))]).filter(([,l])=>l.length).map(([w,l])=>`<span>${w}</span>${l.map(p=>`<button data-who="${esc(p.key)}" title="${esc(p.name)}">${face(p.key,p.state)}${esc(p.name)}</button>`).join("")}`).join(""));
-  $(".none-yet")?.remove();if((sel||room)&&!$$("#log .msg").some(d=>!d.hidden))$("#log").insertAdjacentHTML("beforeend",`<p class="empty none-yet">${sel?`還沒有和${esc(sel.name)}有關的對話`:"這裡還沒有對話。做 Studio 的人在這裡分工，不會洗到大廳"}</p>`);
+  $(".none-yet")?.remove();if((sel||room)&&!$$("#log .msg").some(d=>!d.hidden))$("#log").insertAdjacentHTML("beforeend",`<p class="empty none-yet">${sel?`還沒有和${esc(sel.name)}有關的對話`:"這裡還沒有對話。做 Studio 的人在這裡分工，不會洗到主聊天"}</p>`);
   loadDoc();
   const def=all_.find(p=>p.key===(S.default||"claude"));box.placeholder=`直接說就是給${def?.name||"Claude"}${def?.claude&&away(def)?`（${away(def)}，訊息會留著）`:""}`;
   const B=S.board,rows=B.split("\n").filter(l=>l.startsWith("|")).slice(2).map(l=>l.replace(/^\||\|\s*$/g,"").split("|").map(c=>c.trim()));

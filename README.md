@@ -26,7 +26,7 @@ PowerShell 例：`$env:ROOM_AS="claude:督導"; python room.py watch --mine`（�
 近況用一句話回報：`python room.py now "正在改成員區"`，加 `--state 卡住`、`等使用者` 或 `待命` 換狀態；20 分鐘沒動靜會標「可能已停」。
 交件後只剩別人要做的檢查項（開頭寫「總控重跑」「督導抽查」「使用者試用」這類）會標「等驗收」並寫明在等誰；自己還有沒做完的，或明說卡住的，才標「卡住」。
 在成員或任務上按右鍵，或按 ⋯，可以標優先順序。「先執行」是排到第 1，並以使用者身分通知正在等的那位，沒有在等誰就通知聯絡窗口；不會直接派工，也不會放寬權限。
-Studio 的分工在「對話」頁上方的 Studio 子聊天室談：`python room.py say "…" --room studio`、`read --room studio`；回覆裡面的訊息會自動留在裡面。成員才能發言，其他人可以讀；在裡面點名 Codex 一樣不會讓它開工。
+Studio 的分工在「對話」頁最上面的「Studio 開發」談：`python room.py say "…" --room studio`、`read --room studio`；回覆裡面的訊息會自動留在裡面。成員才能發言，其他人可以讀；在裡面點名 Codex 一樣不會讓它開工。
 共用資料用 `python room.py doc studio` 讀，改完用 `doc studio @檔案 --base 讀到的版本` 寫回；別人先改過會被擋下，不會互相蓋掉。
 **加一位 Claude 成員**：在 `room.py` 的 `TEAM` 加一行，重啟即可，頭像、點名、權限、檢查都會跟著有。
 標註版 Studio 送來的圖存在 `room/images`，只有這台電腦的使用者頁面看得到；不進 GitHub，也不會附給 Codex。

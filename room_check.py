@@ -272,11 +272,13 @@ check("即時收訊息也會印路徑，沒有圖的不印", where in room.show(
 check("標註圖不進 Git", "room/images/" in (room.HERE / ".gitignore").read_text("utf-8").split())
 
 print("\nStudio 子聊天室")
+page_ = (room.HERE / "room.html").read_text("utf-8")
 E3, X = "claude:工程師三", "claude:EMB 交接"
 talk = lambda who, text, room_="studio", **kw: hit(who, "/api/send", {"text": text, "room": room_, **kw})
 insiders = room.ROOMS["studio"]["members"]
 room.tokens.update({"codex-gpt": "gpt"})
 check("工程師、工程師二、工程師三與做 Studio 的 Codex 都是成員", {E, E2, E3, "gpt", "codex1", "codex2"} <= set(insiders))
+check("入口叫 Studio 開發，畫面拿得到", room.snapshot(0)["rooms"]["studio"]["name"] == "Studio 開發" and 'id="rooms"' in page_)
 check("成員、Codex 與使用者都能在裡面講話", all(talk(w, "分工")[1].get("room") == "studio" for w in (*[k for k in insiders if k in room.claudes], "gpt", "user")))
 last = len(room.messages)
 check("不是成員就不能發言，但讀得到", talk(X, "插話")[0] == 400 and talk("guest", "插話")[0] == 400 and len(room.messages) == last and "分工" in cli(X, "read", "--room", "studio")[1])
@@ -290,7 +292,7 @@ m = talk(E, "@工程師二 右欄歸我")[1]
 main = send(E, "大廳的話")
 check("回覆裡面的訊息會留在裡面，大廳的留在大廳", hit(E2, "/api/send", {"text": "收到", "reply": m["id"]})[1].get("room") == "studio" and "room" not in hit(E2, "/api/send", {"text": "收到", "reply": main["id"]})[1])
 hall, inside = cli(E, "read", "--limit", "200")[1], cli(E, "read", "--room", "studio", "--limit", "200")[1]
-check("大廳不會被洗版，只提醒裡面有幾則", "右欄歸我" not in hall and "大廳的話" in hall and "Studio 聊天室另有" in hall and "右欄歸我" in inside and "大廳的話" not in inside)
+check("大廳不會被洗版，只提醒裡面有幾則", "右欄歸我" not in hall and "大廳的話" in hall and "Studio 開發 聊天室另有" in hall and "右欄歸我" in inside and "大廳的話" not in inside)
 check("命令列能在裡面發言", cli(E3, "say", "我先看清單", "--room", "studio")[0] == 0 and room.messages[-1].get("room") == "studio" and room.messages[-1]["from"] == E3)
 
 d = hit(E, "/api/doc/studio")[1]

@@ -31,7 +31,7 @@ role_key = lambda name: BOSS if name == "總控" else f"claude:{name}"
 ROLES = {role_key(t[0]): t[0] for t in TEAM}  # 分工標示，不是安全邊界
 LOOKS = {role_key(name): {"job": job, "art": art, "hue": hue} for name, job, art, hue, _ in TEAM}
 # 子聊天室：members 可以在裡面講話和改共用資料，其他成員只能讀。訊息和大廳存在同一份檔，用 room 欄位分開。
-ROOMS = {"studio": {"name": "Studio", "doc": "STUDIO.md", "members": [role_key(t[0]) for t in TEAM if t[4]] + ["gpt", "codex1", "codex2"]}}
+ROOMS = {"studio": {"name": "Studio 開發", "doc": "STUDIO.md", "members": [role_key(t[0]) for t in TEAM if t[4]] + ["gpt", "codex1", "codex2"]}}
 ALIAS = {"claude": BOSS, "codex": None, **{k: k for k in ROLES}}  # 舊稱呼 @Claude 仍然找得到總控
 FIXED = {"user": "使用者", **ROLES, "dot": "dot", "guest": "訪客", "system": "系統", "all": "全體"}
 GUIDE = """Needle 中控台是 Project Needle 的共用對話與進度中心。所有成員讀同一份對話。
