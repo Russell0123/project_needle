@@ -1,0 +1,123 @@
+"""太短的針：只看匯出後的 DST，只提醒，不改針路，也不寫進 audit.json。
+
+分三類：固定針（段首段尾來回的鎖針）、填針換行、其他。只有「其他」一有就提醒；
+填針換行幾乎每件都有，占該件落針超過 FILL_SHARE 才提醒。統計依據見 PRODUCTION.md。
+"""
+
+import math
+from pathlib import Path
+
+from dst_audit import records
+from studio_geometry import inside, rails_for, sample
+
+LIMIT_MM = 0.3
+FILL_SHARE = 0.1  # 既有範例最多 4.6%
+FILLS = ("fill", "contour", "circular", "ripple")
+SLACK = 0.15  # DST 只有 0.1 mm 一格，再留一點誤差
+
+
+def is_lock(pts):
+    """五個落點走過去再原路回來：a b c b a。"""
+    return len(pts) == 5 and pts[1] != pts[2] and math.dist(pts[0], pts[4]) <= 1 and math.dist(pts[1], pts[3]) <= 1
+
+
+def landings(raw):
+    """每筆落針 (色段, 指令, 到達點, 長度 mm, 是否固定針)。剛跳過來的第一針不算長度。"""
+    block, run, out = 0, [], []
+
+    def close():
+        pts = [p for _, p, _ in run]
+        tied = set()
+        if is_lock(pts[:5]):
+            tied.update(range(5))
+        if is_lock(pts[-5:]):
+            tied.update(range(len(pts) - 4, len(pts)))
+        for j, (n, p, mm) in enumerate(run):
+            out.append((block, n, p, mm if j else None, j in tied))
+        run.clear()
+
+    for n, kind, a, b in records(raw):
+        if kind == "stitch":
+            run.append((n, b, math.dist(a, b) / 10))
+            continue
+        close()
+        block += kind == "change"
+    close()
+    return out
+
+
+def shape(obj):
+    """回傳函式：某點離這件的針路範圍多遠（mm），在範圍內是 0。"""
+    kind, pts = obj["kind"], obj["points"]
+    if kind == "satin":
+        a, b = rails_for(obj)
+        line, closed, reach = a + b[::-1], True, SLACK
+    elif kind in FILLS:
+        line, closed, reach = pts, True, SLACK
+    else:
+        line, closed = sample(pts, obj.get("smooth", False)), False
+        reach = SLACK + obj["params"].get("width", 0) / 2
+    pairs = list(zip(line, line[1:] + line[:1] if closed else line[1:]))
+
+    def away(p):
+        if closed and inside(p, line):
+            return 0
+        best = math.inf
+        for (x, y), (u, v) in pairs:
+            dx, dy = u - x, v - y
+            size = dx * dx + dy * dy
+            t = min(1, max(0, ((p[0] - x) * dx + (p[1] - y) * dy) / size)) if size else 0
+            best = min(best, math.hypot(p[0] - x - t * dx, p[1] - y - t * dy))
+        return max(0, best - reach)
+
+    return away
+
+
+def owners(points, objects):
+    """同色相連的幾件依序縫，替每個落點找出可能是哪一件；分不出來就都列。"""
+    aways = [shape(o) for o in objects]
+    cost = [[f(p) for f in aways] for p in points]
+    n, k = len(points), len(objects)
+    head, tail = [None] * n, [None] * n
+    for i in range(n):
+        head[i] = [cost[i][j] + (min(head[i - 1][: j + 1]) if i else 0) for j in range(k)]
+    for i in reversed(range(n)):
+        tail[i] = [cost[i][j] + (min(tail[i + 1][j:]) if i < n - 1 else 0) for j in range(k)]
+    best = min(head[-1])
+    return [tuple(j for j in range(k) if head[i][j] + tail[i][j] - cost[i][j] <= best + 1e-6) for i in range(n)]
+
+
+def find(doc, folder, center=None):
+    """center 是 DST 零點在畫布上的位置；不知道時，同色相連的幾件不硬分。"""
+    objects = doc["objects"]
+    groups = []
+    for i, o in enumerate(objects):
+        if not i or o["color"].upper() != objects[i - 1]["color"].upper():
+            groups.append([])
+        groups[-1].append(i)
+    rows = landings((Path(folder) / "design.dst").read_bytes())
+    result = dict(warnings=[], fill=0, lock=0)
+    for b, group in enumerate(groups):
+        mine = [r for r in rows if r[0] == b]
+        if len(group) > 1 and center:
+            points = [(x / 10 + center[0], y / 10 + center[1]) for _, _, (x, y), _, _ in mine]
+            who = [tuple(group[j] for j in s) for s in owners(points, [objects[i] for i in group])]
+        else:
+            who = [tuple(group)] * len(mine)
+        for key in sorted(set(who)):
+            own = [r for r, w in zip(mine, who) if w == key]
+            short = [r for r in own if r[3] is not None and r[3] < LIMIT_MM - 1e-9]
+            result["lock"] += sum(r[4] for r in short)
+            short = [r for r in short if not r[4]]
+            if any(objects[i]["kind"] in FILLS for i in key) and len(short) <= len(own) * FILL_SHARE:
+                result["fill"] += len(short)
+            elif short:
+                result["warnings"].append(dict(
+                    objects=[i + 1 for i in key], count=len(short),
+                    shortest_mm=round(min(r[3] for r in short), 2), records=[r[1] for r in short]))
+    return result
+
+
+def text(item):
+    who = " 或 ".join(map(str, item["objects"]))
+    return f"第 {who} 件有 {item['count']} 針太短，最短 {item['shortest_mm']:g} mm"
