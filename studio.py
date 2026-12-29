@@ -18,7 +18,9 @@ import ruler
 import production
 from machine_panel import paint_marks
 from thread_plan import LABELS
-from studio_geometry import sample, initial_rungs, spacing_mm, center_length, add_rung, pair_rungs
+from tkinter import ttk
+import hole_ops
+from studio_geometry import holes, sample, initial_rungs, spacing_mm, center_length, add_rung, pair_rungs
 from route_audit import summary, limit_warning
 import short_stitch
 from copy import deepcopy
@@ -58,6 +60,8 @@ class Studio(Workspace, tk.Tk):
     editing = "選取"  # 沒在畫圖時的工具：選取或節點
     last_pen = "pen"  # 上次的畫法：pen 一般、satin 平包針、manual 逐針
     last_line, last_face = "run", "fill"  # 一般畫法畫出線、色塊時用的針法，換過就沿用
+    ring_count = 0  # 現在這件有幾個洞
+    hole_at = None  # 選中第幾個洞，從 1 算；只有一個洞時不必點
     thread_open = False  # 右欄的線材資料有沒有展開
     warned = frozenset()  # 有提醒的物件，清單標黃色
     at_start = False  # 滑鼠正停在可以封閉的第一點上
@@ -140,6 +144,9 @@ class Studio(Workspace, tk.Tk):
             self.remove_node()
         elif self.rung is not None:
             self.edit_rungs("delete")
+        elif self.hole_at and self.editing == "節點" and not self.parts:
+            self.hole(True)
+            self.spare = True  # 再按一次 Delete 不能變成刪整件
         elif self.spare:
             self.tell("沒有選中點或方向線。要刪整件，請先點物件或空白處，再按 Delete。")
         else:
@@ -595,18 +602,75 @@ class Studio(Workspace, tk.Tk):
         ):
             self.tell("先選取填針物件")
             return
+        rings = holes(self.doc["objects"][self.index])
         if remove:
-            self.change("hole", points=[])
+            number = self.picked_hole()
+            if number is None:
+                self.tell("先點一個洞" if rings else "這一件沒有洞")
+            elif self.change("delete_hole", hole=number):
+                self.tell(f"已刪洞 {number}" + ("，其他洞不變。" if len(rings) > 1 else "。") + "Ctrl+Z 可回來。")
+        elif len(rings) >= 20:
+            self.tell("最多 20 個洞")
         else:
             self.start("hole")
-            self.tell("在填針區內逐點繪製孔洞，至少三點。完成後會取代原孔洞。")
+            self.tell("在色塊裡點三點以上，完成後加成新的洞。")
+
+    def picked_hole(self):
+        """選中第幾個洞；沒選就是 None。"""
+        if not 0 <= self.index < len(self.doc["objects"]):
+            return None
+        count = len(holes(self.doc["objects"][self.index]))
+        return 1 if count == 1 else self.hole_at if self.hole_at and self.hole_at <= count else None
+
+    def pick_hole(self, number):
+        self.hole_at = number
+        self.show_holes()
+        self.update_state()
+        self.draw()
+
+    def show_holes(self):
+        """右欄的洞編號跟著畫布選的走。"""
+        obj = self.doc["objects"][self.index] if 0 <= self.index < len(self.doc["objects"]) else {}
+        count, picked = len(holes(obj)) if obj else 0, self.picked_hole()
+        if count > 6:
+            self.hole_box.set(f"洞 {picked}" if picked else "選一個洞")
+        else:
+            for n in range(1, count+1):
+                self.mark(f"洞 {n}", n == picked)
+
+    def hole_section(self, obj):
+        count = len(holes(obj))
+        if not count:
+            return
+
+        def pick(number):
+            self.edit_nodes()
+            self.pick_node(None)
+            self.pick_hole(number)
+            self.tell(f"已選洞 {number}。「刪除洞」只刪這一個。")
+
+        if count > 6:
+            row = self.line(self.panel)
+            tk.Label(row, text="洞", bg="white", fg=NAVY).pack(side="left")
+            box = self.hole_box = ttk.Combobox(row, state="readonly", width=9,
+                                               values=[f"洞 {n}" for n in range(1, count+1)])
+            box.pack(side="right")
+            box.bind("<<ComboboxSelected>>", lambda e: pick(box.current()+1))
+            return
+        for n in range(1, count+1):
+            if n % 3 == 1:
+                row = self.line(self.panel)
+            self.button(row, f"洞 {n}", lambda number=n: pick(number), look="choice")
 
     def finish(self, closed=False):
         if self.mode and self.mode != "satin" and self.shortfall():
             self.tell(self.shortfall())
         elif self.mode == "hole":
-            if self.change("hole", points=self.draft):
+            if self.change("add_hole", points=self.draft):
                 self.reset()
+                number = len(holes(self.doc["objects"][self.index]))
+                self.pick_hole(number)
+                self.tell(f"已加洞 {number}。拖曳白點可調整。")
         elif self.mode:
             points = self.draft
             extra = {}
@@ -877,6 +941,22 @@ class Studio(Workspace, tk.Tk):
         if want:
             self.tell("在邊線上點一下就加一點，加完可直接拖。Esc 結束。")
 
+    def press_hole(self, p, node, tags):
+        """節點工具：點洞的邊、洞裡或洞上的點，都算選那個洞。"""
+        if self.editing != "節點" or self.adding or self.index < 0:
+            return
+        obj = self.doc["objects"][self.index]
+        if node is not None:
+            number = nodes.split(obj, node)[0] or None
+        elif any(t.startswith("obj") and t != f"obj{self.index}" or t.startswith(("rung", "line")) for t in tags):
+            number = None
+        else:
+            number = hole_ops.pick(obj, p, 4/self.scale)
+        if number != self.hole_at:
+            self.pick_hole(number)
+        if number and node is None:
+            self.tell(f"已選洞 {number}。Delete 或「刪除洞」只刪這一個。")
+
     def pick_node(self, node):
         self.node = node
         if node is not None:
@@ -904,9 +984,6 @@ class Studio(Workspace, tk.Tk):
         far, ring, pos, side = nodes.locate(obj, (x, y))
         if far * self.scale > 8:
             self.tell("請點在選取物件的邊線上。Esc 結束加點。")
-            return
-        if ring and "holes" in obj:
-            self.tell("多個洞的邊還不能加點，外圈可以。")
             return
         if not self.change("insert", pos=pos, hole=ring):
             return
@@ -1036,6 +1113,7 @@ class Studio(Workspace, tk.Tk):
                     parent, text=text.replace("底針", "") if together else text, variable=v, bg="white")
                 box.pack(side="left")
                 self.note(box, key)
+            self.hole_section(obj)
             actions = tk.Frame(self.panel, bg="white")
             actions.pack(anchor="w", pady=2)
 
@@ -1059,9 +1137,13 @@ class Studio(Workspace, tk.Tk):
             self.thread_section(thread)
         shown = len(self.doc["objects"]), self.index  # 這兩個都沒變，就是同一件
         count = len(obj.get("rungs", [])) if self.index >= 0 else 0
-        points = len(obj["points"]) + len(obj.get("hole", [])) if self.index >= 0 else 0
+        points = len(obj["points"]) + sum(map(len, holes(obj))) if self.index >= 0 else 0
         if shown != self.shown or points != self.node_count:
             self.node = None
+        rings = len(holes(obj)) if self.index >= 0 else 0
+        if shown != self.shown or rings != self.ring_count:
+            self.hole_at = None
+        self.ring_count = rings
         self.node_count = points
         if shown != self.shown:  # 換物件才回頂端，改同一件時留在原地
             self.inspector.yview_moveto(0)
@@ -1073,6 +1155,7 @@ class Studio(Workspace, tk.Tk):
             self.rung_number.set(str((self.rung or 0)+1))
             self.rung_number.trace_add("write", self.type_rung)
         self.shown, self.rung_count = shown, count
+        self.show_holes()
         self.initial = self.values()
         if self.index >= 0:
             self.paint_color()
@@ -1296,6 +1379,7 @@ class Studio(Workspace, tk.Tk):
         if not self.apply():
             return
         node = next((int(t[4:]) for t in tags if t.startswith("node")), None)
+        self.press_hole(p, node, tags)
         if self.adding and self.index >= 0 and not any(t.startswith(("node", "rung")) for t in tags):
             return self.insert_node(e)
         if node != self.node:
@@ -1365,13 +1449,8 @@ class Studio(Workspace, tk.Tk):
             if self.drag_from and max(abs(e.x-self.drag_from[0]), abs(e.y-self.drag_from[1])) < 4:
                 self.draw()  # 只是點一下，不算移動
                 return
-            n = len(self.doc["objects"][self.index]["points"])
-            moved = self.change(
-                "node",
-                node=node - n if node >= n else node,
-                hole=node >= n,
-                point=self.point(e),
-            )
+            ring, k = nodes.split(self.doc["objects"][self.index], node)
+            moved = self.change("node", node=k, hole=ring, point=self.point(e))
             self.draw()
             if moved and center and "centerline" not in self.doc["objects"][self.index]:
                 self.tell("已變回一般平包針：兩側可各自調整，不能再一次改寬度。Ctrl+Z 可回來。")
@@ -1493,19 +1572,17 @@ class Studio(Workspace, tk.Tk):
         ):
             pts = o["points"][:]
             chosen = i == (len(self.doc["objects"]) if self.mode else self.index)
-            hole = o.get("hole", [])[:]
+            rings = [r[:] for r in holes(o)]
             if chosen and ghost and not isinstance(self.drag, tuple):
-                if self.drag < len(pts):
-                    pts[self.drag] = ghost
-                else:
-                    hole[self.drag - len(pts)] = ghost
+                ring, k = nodes.split(o, self.drag)
+                (rings[ring-1] if ring else pts)[k] = ghost
 
             def screen(points):
                 return [self.screen(x, y) for x, y in points]
 
             if chosen:
                 if self.mode or self.editing == "節點" and not self.panning:  # 選取工具不顯示可拖的點
-                    handles = screen(pts + hole)
+                    handles = screen(sum(rings, pts))
                 if self.mode == "satin":
                     self.satin_input.paint(c, self.screen)
                     continue
@@ -1516,12 +1593,17 @@ class Studio(Workspace, tk.Tk):
                 c.create_line(*screen(pts + [pts[0]]), width=2, **kw)
             elif o["kind"] in FILL_METHODS and len(pts) > 2:
                 xy = screen(pts)
-                if hole:
-                    inner = screen(hole)
-                    xy = xy + [xy[0]] + inner + [inner[0]]
-                    c.create_line(*inner, inner[0], fill=col, tags=f"obj{i}")
+                start = xy[0]
+                for ring in rings:  # 每個洞都從外圈第一點連過去再回來，面才會空出洞
+                    inner = screen(ring)
+                    xy = xy + [start] + inner + [inner[0]]
                 c.create_polygon(*xy, stipple="gray50", **kw)
                 c.create_line(*screen(pts + [pts[0]]), fill=col, tags=f"obj{i}")
+                picked = self.picked_hole() if chosen and handles and not self.mode else None
+                for n, ring in enumerate(rings, 1):
+                    lit = n == picked
+                    c.create_line(*screen(ring + ring[:1]), fill="#ff7a00" if lit else col, width=3 if lit else 1,
+                                  tags=(f"obj{i}", f"hole{n}"))
             elif o["kind"] == "satin" and len(pts) >= 4 and not len(pts) % 2:
                 n = len(pts) // 2
                 poly = sample(pts[:n], smooth) + sample(pts[n:], smooth)[::-1]

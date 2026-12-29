@@ -15,6 +15,7 @@ import production
 import ruler
 import theme
 from studio_core import CLOSED
+from studio_geometry import holes
 from theme import INK
 
 KIND_TIPS = {
@@ -134,10 +135,12 @@ class Workspace:
             return "左右點的平包針沒有中心線，不能改成線"
         if label == "刪點":
             return "看針路時不能刪點，按 Esc 回去編輯" if self.parts else "先用節點工具點一個點"
-        if label == "移除孔洞" and obj.get("holes"):
-            return "這一件有好幾個洞，還不能在這裡移除"
+        if label == "移除孔洞" and holes(obj):
+            return "先點一個洞"
+        if label == "畫孔洞" and len(holes(obj)) >= 20:
+            return "最多 20 個洞"
         return {"上移": "已經是第一件", "下移": "已經是最後一件", "曲線／折線": "手動針點不能改成曲線",
-                "畫孔洞": "只有色塊能加洞（波紋不行）", "移除孔洞": "這一件沒有孔洞",
+                "畫孔洞": "只有色塊能加洞（波紋不行）", "移除孔洞": "這一件沒有洞",
                 "產生外框": "只有平包針和填針可以產生外框"}.get(label, "現在不能用")
 
     def layout(self, kinds, closed):
@@ -244,7 +247,7 @@ class Workspace:
         box = group("節點", "節點")
         self.button(box, "加點", self.add_points, look="flat", min_text="結束　Esc")
         self.button(box, "曲線／折線", self.smooth, look="flat", text="改成曲線")
-        self.button(box, "畫孔洞", self.hole, look="flat", text="畫洞（取代現有）")
+        self.button(box, "畫孔洞", self.hole, look="flat", text="新增洞")
         from outline_panel import panel as outline_panel
 
         self.button(box, "產生外框", lambda: outline_panel(self), look="flat", text="產生外框…")
@@ -565,12 +568,12 @@ class Workspace:
             "復原": count and not self.busy, "完成": drawing and enough, "取消": drawing,
             "上移": selected and self.index > 0, "下移": selected and self.index+1 < len(objects),
             "刪除": selected, "曲線／折線": selected and obj["kind"] != "manual",
-            "畫孔洞": obj.get("kind") in HOLED or drawing and (
+            "畫孔洞": obj.get("kind") in HOLED and len(holes(obj)) < 20 or drawing and (
                 self.mode in ("hole", "fill") or 0 <= self.index < len(objects)
                 and objects[self.index]["kind"] in HOLED),
             "加點": selected, "刪點": selected and self.node is not None and not self.parts,
             "產生外框": obj.get("kind") in outline.SOURCES,
-            "移除孔洞": bool(obj.get("hole")), "起收針與移動": selected,
+            "移除孔洞": selected and self.picked_hole() is not None, "起收針與移動": selected,
             "儲存預設": selected, "套用預設": selected,
             # 畫圖中也能按，會先問要完成還是取消
             "重算預覽": ready or drawing, "匯出 DST": ready or drawing,
