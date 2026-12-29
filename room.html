@@ -151,6 +151,10 @@ dialog menu{display:flex;gap:10px;justify-content:flex-end;padding:0;margin:4px 
 #tabs .num{position:absolute;top:2px;left:calc(50% + 7px);min-width:20px;padding:0 5px;border-radius:10px;background:#c5cbdb;color:#1a2036;font:13px/20px var(--num);text-align:center}#tabs .num.you{background:#ffc14d}
 #fresh{align-self:center;flex:none;margin:0 0 8px;padding:5px 16px;border-radius:16px;background:var(--ink);color:var(--sheet);font:14px/1.5 var(--round)}
 body[data-tab=board] #talk,body:not([data-tab=board]) #board{display:none}
+/* 子聊天室：同一頁裡切換，各自的訊息、草稿與位置 */
+#rooms{flex:none;display:flex;gap:4px;align-items:center;padding:8px 32px;border-bottom:1px solid var(--edge)}#rooms button{font:15px/1.4 var(--round);padding:4px 14px;border-radius:9px 9px 3px 9px;color:var(--soft)}#rooms button:hover{background:var(--wash)}#rooms [aria-pressed=true]{background:var(--denim);color:#fff}
+#rooms .num{display:inline-block;margin-left:6px;min-width:20px;padding:0 5px;border-radius:10px;background:#c5cbdb;color:#1a2036;font:13px/20px var(--num);text-align:center}#rooms .num.you{background:#ffc14d}
+#doc{flex:none;padding:8px 32px;border-bottom:1px solid var(--edge);background:var(--cloth);color:var(--ink)}#doc>summary{font:15px/1.5 var(--round)}#doc>.text{max-width:800px;max-height:38dvh;overflow:auto;overflow-wrap:anywhere}
 /* 優先順序與選單 */
 .rank{display:inline-block;min-width:22px;padding:0 6px;margin-left:6px;border-radius:11px;background:#e0a84f;color:#1a2036;font:14px/22px var(--num);text-align:center;vertical-align:1px}
 .dots{position:relative;z-index:1;min-width:28px;height:26px;margin:-3px -4px -3px 2px;border-radius:7px;color:var(--soft);font:700 16px/1 sans-serif;vertical-align:middle}.dots:hover{background:var(--wash);color:var(--ink)}
@@ -168,12 +172,12 @@ body{grid-template:auto minmax(0,1fr) auto/344px minmax(0,1fr)}#top h1{font-size
 #top{grid-area:1/1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px 8px}#top h1{padding:0}
 #usage{padding:0;border:0;flex:1;max-width:260px;grid-template-columns:1fr 1fr;gap:14px}.fuel{gap:3px 6px;grid-template-columns:minmax(0,1fr) auto}.fuel h2{font-size:13px;grid-column:1}.fuel .when,.fuel .week{display:none}.fuel b{font-size:15px;min-width:0;grid-area:1/2}.fuel .bar{grid-column:1/-1;height:8px}
 #people{grid-area:2/1;padding:8px 10px 12px;border-top:2px dashed var(--gold)}#talk,#board{grid-area:2/2}#board{--up:-22px;padding:22px 24px}
-#log{padding:20px 24px 4px}#who{padding:14px 24px}form#say{margin:0 20px 16px}}
+#log{padding:20px 24px 4px}#rooms,#doc{padding-inline:24px}#who{padding:14px 24px}form#say{margin:0 20px 16px}}
 @media(max-width:759px){
 body{grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr)}#pin{grid-area:2/1;padding:9px 14px;font-size:16px}#tabs{grid-area:4/1;gap:4px}#tabs button{flex:1;min-width:0;padding-inline:4px}#tabs [data-go=people]{display:grid}
 #people,#talk,#board{grid-area:3/1;border-left:0}#people{padding:8px 12px}#board{--up:-18px;padding:18px 14px}
 body:not([data-tab=people]) #people,body[data-tab=people] :is(#talk,#board){display:none}
-#log{padding:16px 14px 4px}form#say{margin:0 10px 10px}.head .reply{opacity:1}#who{padding:12px 14px}
+#log{padding:16px 14px 4px}#rooms,#doc{padding-inline:12px}form#say{margin:0 10px 10px}.head .reply{opacity:1}#who{padding:12px 14px}
 .msg{padding-left:54px}.tools{flex-wrap:nowrap}#tags{overflow-x:auto;white-space:nowrap;scrollbar-width:none}
 #who .in{grid-template-columns:60px minmax(0,1fr) auto;gap:2px 12px}#who .in>.av{width:60px;height:60px}
 #strip:not(:empty){display:flex;gap:6px;padding:8px 12px;overflow-x:auto;flex:none;--under:var(--denim)}#strip .av{width:42px;height:42px}#strip button{font-size:13px;line-height:1.3;width:58px;flex:none;border-radius:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#strip .av{margin:0 auto 2px}#strip span{writing-mode:vertical-rl;font-size:13px;color:var(--soft);text-align:center;flex:none}}
@@ -188,6 +192,8 @@ body:not([data-tab=people]) #people,body[data-tab=people] :is(#talk,#board){disp
 <p id="pin" hidden></p>
 <main id="talk">
   <nav id="strip" class="denim" aria-label="成員"></nav>
+  <nav id="rooms" aria-label="聊天室" hidden></nav>
+  <details id="doc" hidden><summary>共用資料</summary><div class="text"></div></details>
   <section id="who" aria-label="這位成員" hidden></section>
   <div id="log" aria-live="polite"></div>
   <button type="button" id="fresh" hidden></button>
@@ -210,7 +216,7 @@ body:not([data-tab=people]) #people,body[data-tab=people] :is(#talk,#board){disp
 <script>
 const TOKEN="__TOKEN__",$=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)];
 let after=0,S={},cache={},reply=null,all=new Map();
-let focus=null,partner={};
+let focus=null,partner={},room=""; // room 空的是大廳
 // 頭像：每人一種動物。S 是一塊緞面繡，c 是圓，e 是橢圓
 const e=(x,y,a,b=a)=>`M${x-a} ${y}a${a} ${b} 0 1 0 ${2*a} 0a${a} ${b} 0 1 0 ${-2*a} 0z`,P=(d,k="f")=>`<path class="${k}" d="${d}"/>${k==="d"||k==="k"?"":`<path class="s" d="${d}"/>`}`;
 const around=(n,R,f)=>[...Array(n)].map((_,i)=>f(32+R*Math.cos(i/n*6.2832),34+R*Math.sin(i/n*6.2832))).join("");
@@ -237,7 +243,8 @@ const zoo={ // [圖, 眼睛高度, 眼距]
   spool:[P("M18 14H46V21H18zM18 43H46V50H18z","l")+P("M21 21H43V43H21z")],
   cloth:[P("M16 18H48V46H16z","l")]};
 const pool=["hedgehog","cat","frog","rabbit","pig","elephant","mouse","fox","koala"],threads=[88,222,138,285,30,195,112,60,325];
-const known={claude:["lion",14],"claude:聯絡窗口":["bird",52],"claude:督導":["owl",306],"claude:工程師":["beaver",258],"claude:工程師二":["fox",195],"claude:EMB 交接":["sheep",345],gpt:["bear",168],dot:["ladybug",25],user:["button"],system:["spool"],guest:["cloth"],all:["cloth"]};
+// Claude 成員的頭像、線色與工作說明由伺服器的 TEAM 給，這裡只留其他人
+const known={claude:["lion",14],gpt:["bear",168],dot:["ladybug",25],user:["button"],system:["spool"],guest:["cloth"],all:["cloth"]};
 function look(k,by,id){if(by)return known[k]=[pool[id%9],look(by)[1]];if(known[k])return known[k];const n=/^codex\d/.test(k)?k.slice(5)-1:[...k].reduce((a,c)=>a*7+c.charCodeAt(0)>>>0,5)%9;return known[k]=[pool[n%9],(threads[n%9]+47*Math.floor(n/9))%360]}
 const hue=k=>{const[a,h]=look(k);if(h===undefined)return k;if(!$(`#h${a}${h}`))document.head.insertAdjacentHTML("beforeend",`<style id="h${a}${h}">.h${a}${h}{--h:${h}}</style>`);return`th h${a}${h}`};
 const badge={stuck:"M50 45v7M50 55.5v.2",wait:"M46.5 46v9M53.5 46v9",review:"M50 45.5v6l4 2",stale:"M47 47q3-4 6 0q0 2.5-3 4M50 55.5v.2"};
@@ -247,7 +254,7 @@ function face(k,state="",mini){const[a]=look(k),[art,y,dx,r=2.3]=zoo[a],shut=["i
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const name=k=>k==="user"?"你":S.names?.[k]||k.replace("claude:","");
 const api=async(path,body)=>{const r=await fetch(path,{method:body?"POST":"GET",headers:{"X-Room-Token":TOKEN},body:body&&JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.error);return d};
-const put=(el,key,html)=>{if(cache[key]!==html){cache[key]=html;const w=el.contains(document.activeElement)&&["who","stop","menu"].map(k=>document.activeElement.dataset[k]);el.innerHTML=html;if(w&&w.some(Boolean))$$("[data-who],[data-stop],[data-menu]",el).find(b=>["who","stop","menu"].every((k,i)=>b.dataset[k]===w[i]))?.focus();return true}};
+const put=(el,key,html)=>{if(cache[key]!==html){cache[key]=html;const w=el.contains(document.activeElement)&&["who","stop","menu","room"].map(k=>document.activeElement.dataset[k]);el.innerHTML=html;if(w&&w.some(x=>x!==undefined))$$("[data-who],[data-stop],[data-menu],[data-room]",el).find(b=>["who","stop","menu","room"].every((k,i)=>b.dataset[k]===w[i]))?.focus();return true}};
 function inline(s){return s.split(/(`[^`]+`)/).map(p=>{
   if(/^`[^`]+`$/.test(p))return`<code>${esc(p.slice(1,-1))}</code>`;
   p=esc(p).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>').replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
@@ -265,10 +272,10 @@ function md(src){
   return out.join("")}
 function steps(m){ // 過程收在一起，不洗版
   let box=$(`#steps${m.task||0}`);const last=$("#log").lastElementChild;
-  if(!m.task)box=last?.classList.contains("steps")&&last.dataset.from===m.from?last.querySelector("details"):null;
+  if(!m.task)box=last?.classList.contains("steps")&&last.dataset.from===m.from&&last.dataset.room===(m.room||"")?last.querySelector("details"):null;
   const job=m.task&&$(`#m${m.task}`);
   if(!box&&job){job.insertAdjacentHTML("beforeend",`<details id="steps${m.task}"><summary></summary><div class="text"></div></details>`);box=$(`#steps${m.task}`)}
-  if(!box){const d=document.createElement("div");d.className=`msg steps ${hue(m.from)}`;d.dataset.from=m.from;d.dataset.to="[]";d.innerHTML=`${face(m.from)}<details${m.task?` id="steps${m.task}"`:""}><summary></summary><div class="text"></div></details>`;$("#log").append(d);sift(d);box=$("details",d)}
+  if(!box){const d=document.createElement("div");d.className=`msg steps ${hue(m.from)}`;d.dataset.from=m.from;d.dataset.room=m.room||"";d.dataset.to="[]";d.innerHTML=`${face(m.from)}<details${m.task?` id="steps${m.task}"`:""}><summary></summary><div class="text"></div></details>`;$("#log").append(d);sift(d);box=$("details",d)}
   $(".text",box).insertAdjacentHTML("beforeend",`<p>${inline(m.text)}</p>`);$("summary",box).textContent=`${name(m.from)} 的過程 ${$$("p",box).length} 則`}
 const plain=s=>s.replace(/`?codex\/integration`?/g,"整合版").replace(/`?codex\/(\d\d)[\w-]*`?/g,(_,l)=>`${lineName(l).replace(/^\d+\s*/,"")}的修改`).replace(/`main`/g,"正式版").replace(/（?`?\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b`?）?/g,"").replace(/([\u4e00-\u9fff，。：；]) +(?=[\u4e00-\u9fff])/g,"$1").replace(/的修改 /g,"的修改");
 function first(s,max=90){ // 第一句結論；不留半截的粗體或程式碼
@@ -276,13 +283,16 @@ function first(s,max=90){ // 第一句結論；不留半截的粗體或程式碼
   let cutAt=s.search(/[。；！？]/);s=cutAt>5?s.slice(0,cutAt+1):s;if(s.length>max)s=s.slice(0,max)+"…";
   s=s.replace(/；$/,"。");for(const q of["**","`"])if((s.split(q).length-1)%2)s+=q;return s}
 const unread=[],atEnd=()=>{const l=$("#log");return l.scrollHeight-l.scrollTop-l.clientHeight<90},onTalk=()=>document.body.dataset.tab==="talk"||document.body.dataset.tab==="people"&&innerWidth>759;
-function fresh(){if(onTalk()&&atEnd())unread.length=0;const n=unread.length,you=unread.some(i=>all.get(i).to.includes("user")),b=$("#tabs .num");b.hidden=!n;b.textContent=n>99?"99+":n;b.classList.toggle("you",you);
-  $("[data-go=talk]").setAttribute("aria-label",n?`對話，${n} 則新訊息`:"對話");const f=$("#fresh");f.hidden=!n;f.textContent=`${n} 則新訊息，點這裡看`}
+const unreadIn=r=>unread.filter(i=>(all.get(i).room||"")===r),forYou=l=>l.some(i=>all.get(i).to.includes("user"));
+function readHere(){const l=unreadIn(room);unread.splice(0,unread.length,...unread.filter(i=>!l.includes(i)))}
+function drawRooms(){const l=Object.entries(S.rooms||{}),nav=$("#rooms");nav.hidden=!l.length;put(nav,"rooms",[["",{name:"大廳"}],...l].map(([k,r])=>{const u=unreadIn(k);return`<button type="button" data-room="${esc(k)}" aria-pressed="${k===room}">${esc(r.name)}${u.length?`<span class="num ${forYou(u)?"you":""}" title="${u.length} 則新訊息">${u.length}</span>`:""}</button>`}).join(""))}
+function fresh(){if(onTalk()&&atEnd())readHere();const n=unread.length,you=forYou(unread),b=$("#tabs .num");drawRooms();b.hidden=!n;b.textContent=n>99?"99+":n;b.classList.toggle("you",you);
+  $("[data-go=talk]").setAttribute("aria-label",n?`對話，${n} 則新訊息`:"對話");const f=$("#fresh"),here=unreadIn(room).length;f.hidden=!here;f.textContent=`${here} 則新訊息，點這裡看`}
 function add(m){
   all.set(m.id,m);if(m.kind==="progress")return steps(m);
   const d=document.createElement("article"),q=all.get(m.reply);d.className=`msg ${hue(m.from)}`;d.id=`m${m.id}`;
   let text=m.text;if(m.title)text=text.replace(/^@\S+\s*/,"");
-  d.dataset.from=m.from;d.dataset.to=JSON.stringify(m.to);if(m.from!=="system"&&m.to.length)for(const k of[m.from,...m.to])partner[k]=m;
+  d.dataset.from=m.from;d.dataset.room=m.room||"";d.dataset.to=JSON.stringify(m.to);if(m.from!=="system"&&m.to.length)for(const k of[m.from,...m.to])partner[k]=m;
   d.innerHTML=`${face(m.from)}<div class="head"><b>${esc(name(m.from))}</b><span>對</span>${(m.to.length?m.to:["all"]).map(k=>`<b class="${hue(k)}">${esc(name(k))}</b>`).join("<span>、</span>")}<time title="第 ${m.id} 則">${m.at.slice(5,16).replace("-","/")}</time><span class="seen"></span>${m.from==="system"?"":'<button class="quiet reply">回覆</button>'}</div>`+
     (q?`<button class="quote" data-to="${q.id}">${esc(name(q.from))}：${esc((q.title||q.text).slice(0,60))}</button>`:"")+
     (m.title?`<h3 class="job">${esc(m.title)}</h3>`:"")+(m.from!=="user"&&m.from!=="system"&&(m.title||text.length>140)?`${m.title?"":`<div class="text brief">${md(first(text))}</div>`}<div class="text" hidden>${md(text)}</div><button class="more">看全文</button>`:`<div class="text">${md(text)}</div>`)+(m.context?`<details><summary>附帶的上下文</summary><div class="text">${md(m.context)}</div></details>`:"");
@@ -372,9 +382,10 @@ const cur=g=>(g&&g.steps||[]).find(s=>!s.done)?.text||"";
 function chat(k,by){const m=partner[k];if(!m)return"";const mine=m.from===k,o=mine?m.to:[m.from];if(o.length===1&&o[0]===by)return"";
   return`${mine?"剛對 ":"剛收到 "}${o.map(x=>`<b class="${hue(x)}">${esc(name(x))}</b>`).join("、")}${mine?" 說話":" 的話"}`}
 const related=(d,k)=>d.dataset.from===k||JSON.parse(d.dataset.to).includes(k);
-const sift=d=>{d.hidden=!!focus&&!related(d,focus)};
+const sift=d=>{d.hidden=(d.dataset.room||"")!==room||!!focus&&!related(d,focus)};
+const reveal=id=>{const m=all.get(+id);if(!m)return;if((m.room||"")!==room)enterRoom(m.room||"");if($(`#m${id}`)?.hidden&&focus)pick(focus)};
 function pick(k){focus=focus===k?null:k;$$("#log .msg").forEach(sift);if(focus)go("talk");$("#who").scrollTop=0;draw();$("#log").scrollTop=1e9;fresh()}
-const jobs={claude:"派工、驗收","claude:聯絡窗口":"回你的訊息","claude:督導":"盯各線方向","claude:工程師":"寫程式","claude:工程師二":"改中控台","claude:EMB 交接":"把設計交給 Wilcom"},can={read:"只能讀，不能改檔",write:"可讀，也可改自己的工作資料夾",install:"可讀、可改檔、可連網安裝工具"};
+const can={read:"只能讀，不能改檔",write:"可讀，也可改自己的工作資料夾",install:"可讀、可改檔、可連網安裝工具"};
 function detail(p){
   const k=p.key,g=p.goal,seen=S.seen[k],full=S.full?.[k]??seen,left=S.last-seen,orders=[...all.values()].filter(m=>m.kind!=="progress"&&["user","claude"].includes(m.from)&&(m.to.includes(k)||m.to.includes("all"))),
     now=p.a&&(all.get(p.a.task)||orders.at(-1)),task=p.a&&orders.filter(m=>m.context).at(-1),c=task?.context||"",
@@ -383,11 +394,12 @@ function detail(p){
     ["派工附帶",p.claude?"目標與檢查項":task?`${esc(got.join("、")||"有附")} <button class="link" data-ctx="${task.id}">看內容</button>`:"還沒派過工"],
     ...(p.claude?[["資料夾與權限","由它自己的 Claude 視窗決定，這裡看不到"]]:[...(p.a.folder?[["工作資料夾",esc(p.a.folder)]]:[]),[p.a.busy?"這次可以":"上次可以",now?can[now.mode]||"只能讀，不能改檔":"還沒派過工"]])];
   const st={stale:`可能已停，${dur(p.upd||0)}沒有回報`,stuck:"卡住",review:`已交件，${waitText(p.waits)}`,wait:"在等你",work:p.time<60?"工作中，剛開始":`工作中，做了 ${dur(p.time)}`,stall:`${dur(p.quiet)}沒動靜`,idle:"待命",off:"離線，訊息會留著"}[p.state];
-  return`<div class="in">${face(k,p.state)}<h2>${esc(p.name)}<small>${esc(p.claude?jobs[k]||"Claude":"Codex"+(p.a.line?"，負責 "+lineName(p.a.line):""))}</small></h2><button class="quiet" data-who="${esc(k)}">看全部對話</button>
+  return`<div class="in">${face(k,p.state)}<h2>${esc(p.name)}<small>${esc(p.claude?S.looks?.[k]?.job||"Claude":"Codex"+(p.a.line?"，負責 "+lineName(p.a.line):""))}</small></h2><button class="quiet" data-who="${esc(k)}">看全部對話</button>
     ${led(p)}<p>${st}</p>${p.claude&&away(p)?`<p>${esc(away(p))}，訊息會留著</p>`:""}${g||p.what?`<p>${inline(g?.goal||p.what)}</p>`:""}${p.text?`<p>${inline(p.text)}</p>`:""}
     <dl>${facts.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>${g?`<ol>${g.steps.map(s=>`<li class="${s.done?"done":s.text===cur(g)?"cur":""}">${inline(s.text)}</li>`).join("")}</ol>`:""}${crewOf(k)}</div>`}
 const lineName=l=>(S.board.match(new RegExp(`^\\| (${l}[^|]*?) \\|`,"m"))||[,l])[1];
 function draw(){
+  drawRooms();
   put($("#usage"),"use",["Claude","Codex"].map(k=>fuel(k,S.usage[k])).join(""));
   const all_=crewNow(),btn=(p,x="")=>`<button class="pick" data-who="${esc(p.key)}" aria-pressed="${focus===p.key}">${esc(p.name)}${x}</button>`,on=p=>focus===p.key?"on":"";
   const busy=all_.filter(p=>p.state==="work"),needs=all_.filter(p=>p.state==="wait");
@@ -402,16 +414,20 @@ function draw(){
   document.title=needs.length?`等你：${needs[0].name}`:busy.length?`Needle，${busy.length} 人工作中`:"Needle";
   const sel=all_.find(p=>p.key===focus);$("#who").hidden=!sel;$("#who").className=sel?hue(sel.key):"";if(sel)put($("#who"),"who",detail(sel));
   put($("#strip"),"strip",sel?"":[["工作中",["work"]],["等你",["wait"]],["卡住",["stuck"]],["等驗收",["review"]],["可能已停",["stale"]],["待命",["idle"]]].map(([w,s])=>[w,all_.filter(p=>s.includes(p.state))]).filter(([,l])=>l.length).map(([w,l])=>`<span>${w}</span>${l.map(p=>`<button data-who="${esc(p.key)}" title="${esc(p.name)}">${face(p.key,p.state)}${esc(p.name)}</button>`).join("")}`).join(""));
-  $(".none-yet")?.remove();if(sel&&!$$("#log .msg").some(d=>!d.hidden))$("#log").insertAdjacentHTML("beforeend",`<p class="empty none-yet">還沒有和${esc(sel.name)}有關的對話</p>`);
+  $(".none-yet")?.remove();if((sel||room)&&!$$("#log .msg").some(d=>!d.hidden))$("#log").insertAdjacentHTML("beforeend",`<p class="empty none-yet">${sel?`還沒有和${esc(sel.name)}有關的對話`:"這裡還沒有對話。做 Studio 的人在這裡分工，不會洗到大廳"}</p>`);
+  loadDoc();
   const def=all_.find(p=>p.key===(S.default||"claude"));box.placeholder=`直接說就是給${def?.name||"Claude"}${def?.claude&&away(def)?`（${away(def)}，訊息會留著）`:""}`;
   const B=S.board,rows=B.split("\n").filter(l=>l.startsWith("|")).slice(2).map(l=>l.replace(/^\||\|\s*$/g,"").split("|").map(c=>c.trim()));
   const at=document.activeElement?.closest?.("#lines summary")?.parentNode.dataset.k;if(put($("#lines"),"lines",tree(rows))&&at)$(`#lines [data-k="${at}"]>summary`)?.focus();
   const{need:asks,held}=asksOf(B),stuck=all_.filter(p=>p.state==="stuck");
   const ask0=asks[0]||(needs[0]?`${needs[0].name}：${needs[0].text}`:""),pin=$("#pin");pin.hidden=false;pin.className=ask0?"need":"";put(pin,"pin",`${face("user")}<span>${ask0?inline(plain(ask0)):`目前不用你處理${stuck.length?`，${stuck.length} 人卡住`:""}${busy[0]?`${stuck.length?"。":"："}${esc(busy[0].name)}正在${inline(first(busy[0].goal?.goal||busy[0].text,40)).replace(/^正在/,"")}`:stuck.length?"":"，也沒有人在工作"}`}</span>`);
   const rest=[...asks.slice(1),...held];$("#ask").hidden=!rest.length;$("#ask h2").textContent=asks.length>1?"其他等你的事":"先放著，不急";put($("#ask ol"),"ask",rest.map(a=>`<li>${inline(plain(a))}</li>`).join(""));
-  const sig=all_.map(p=>p.key+p.name).join();if(cache.tags!==sig){cache.tags=sig;$("#tags").innerHTML=all_.map(p=>`<button type="button" class="tag ${hue(p.key)}" data-at="${esc(p.name)}">@${esc(p.name)}</button>`).join("")}
+  const can_=all_.filter(p=>!room||S.rooms[room].members.includes(p.key)),sig=room+can_.map(p=>p.key+p.name).join();if(cache.tags!==sig){cache.tags=sig;$("#tags").innerHTML=can_.map(p=>`<button type="button" class="tag ${hue(p.key)}" data-at="${esc(p.name)}">@${esc(p.name)}</button>`).join("")}
   updateSeen(all_);
   marks()}
+let docHas="";
+async function loadDoc(){const el=$("#doc"),r=S.rooms?.[room];el.hidden=!r;if(!r)return;const want=room+r.doc;if(docHas===want)return;docHas=want;
+  try{const d=await api(`/api/doc/${room}`);if(docHas===want)$(".text",el).innerHTML=md(d.text||"還沒有內容")}catch{docHas=""}}
 const visibleHeads=new Set();
 const seenObserver=new IntersectionObserver(entries=>{
   for(const e of entries)if(e.isIntersecting)visibleHeads.add(e.target);else visibleHeads.delete(e.target);
@@ -424,29 +440,33 @@ function updateSeen(all_){
 let timer=0;
 async function poll(){
   timer=0;
-  try{const r=await api(`/api/messages?after=${after}`),log=$("#log"),end=onTalk()&&atEnd(),begin=!after;S=r;
-    if(r.messages.length)$(".empty")?.remove();for(const m of r.messages)if(m.id>after){add(m);after=m.id;if(!begin&&!end&&m.kind!=="progress"&&m.from!=="user")unread.push(m.id)}
-    if(!after&&!$(".empty"))log.innerHTML='<p class="empty">還沒有對話</p>';draw();if(begin)spot.talk=1e9;if(r.messages.length&&(end||begin))log.scrollTop=log.scrollHeight;fresh();fail(say,"",true)}
+  try{const r=await api(`/api/messages?after=${after}`),log=$("#log"),end=onTalk()&&atEnd(),begin=!after;S=r;for(const k in r.looks)known[k]=[r.looks[k].art,r.looks[k].hue];if(room&&!r.rooms?.[room])room="";
+    if(r.messages.length)$(".empty")?.remove();for(const m of r.messages)if(m.id>after){add(m);after=m.id;if(!begin&&!(end&&(m.room||"")===room)&&m.kind!=="progress"&&m.from!=="user")unread.push(m.id)}
+    if(!after&&!$(".empty"))log.innerHTML='<p class="empty">還沒有對話</p>';draw();if(begin)spot[spotOf("talk")]=1e9;if(r.messages.length&&(end||begin))log.scrollTop=log.scrollHeight;fresh();fail(say,"",true)}
   catch(e){if(/身分不符/.test(e.message)&&!box.value)return location.reload();fail(say,/fetch/i.test(e.message)?"中控台沒有回應。執行 Start-Room.cmd 重新開啟":e.message,true)}
   timer=setTimeout(poll,1000)}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&timer){clearTimeout(timer);poll()}});
 // 換頁前記下捲到哪裡，回來時放回原位
-const spot={talk:1e9,board:0,people:0},pane={talk:$("#log"),board:$("#board"),people:$("#people")},keep=(k,v)=>{try{v===undefined?0:sessionStorage.setItem(k,v);return sessionStorage.getItem(k)||""}catch{return""}};
-for(const k in pane)pane[k].addEventListener("scroll",()=>{if(pane[k].clientHeight)spot[k]=pane[k].scrollTop;if(k==="talk")fresh()},{passive:true});
-function go(tab){closeMenu();document.body.dataset.tab=tab;keep("tab",tab);$$("#tabs button").forEach(t=>{const on=t.dataset.go===tab;t.setAttribute("aria-selected",on);t.tabIndex=on?0:-1});if(S.board)draw();for(const k in pane)if(pane[k].clientHeight)pane[k].scrollTop=spot[k];fresh()}
+const spot={board:0,people:0},spotOf=k=>k==="talk"?"talk/"+room:k,pane={talk:$("#log"),board:$("#board"),people:$("#people")},keep=(k,v)=>{try{v===undefined?0:sessionStorage.setItem(k,v);return sessionStorage.getItem(k)||""}catch{return""}};
+for(const k in pane)pane[k].addEventListener("scroll",()=>{if(pane[k].clientHeight)spot[spotOf(k)]=pane[k].scrollTop;if(k==="talk")fresh()},{passive:true});
+function go(tab){closeMenu();document.body.dataset.tab=tab;keep("tab",tab);$$("#tabs button").forEach(t=>{const on=t.dataset.go===tab;t.setAttribute("aria-selected",on);t.tabIndex=on?0:-1});if(S.board)draw();for(const k in pane)if(pane[k].clientHeight)pane[k].scrollTop=spot[spotOf(k)]??1e9;fresh()}
+function enterRoom(r){if(r===room)return;const at=spot[r?"talk/"+r:"talk/"]??1e9;quote(null);room=r;keep("room",r);box.value=keep("draft"+r);$$("#log .msg").forEach(sift);draw();pane.talk.scrollTop=at;spot[spotOf("talk")]=pane.talk.scrollTop;fresh()}
+// 上方變高把對話擠短時，原本停在最底的就繼續停在最底；有沒看的訊息就不動
+let bottom=true;pane.talk.addEventListener("scroll",()=>{if(pane.talk.clientHeight)bottom=atEnd()},{passive:true});
+new ResizeObserver(()=>{if(bottom&&pane.talk.clientHeight&&!unreadIn(room).length)pane.talk.scrollTop=1e9}).observe(pane.talk);
 $("#tabs").onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d)return;const l=$$("#tabs button").filter(b=>b.offsetParent),b=l[(l.indexOf(document.activeElement)+d+l.length)%l.length];go(b.dataset.go);b.focus()};
-$("#fresh").onclick=()=>{const m=$(`#m${unread[0]}`);if(m?.hidden)pick(focus);unread.length=0;m?.scrollIntoView({block:"start"});fresh()};
+$("#fresh").onclick=()=>{const id=unreadIn(room)[0],m=$(`#m${id}`);reveal(id);readHere();m?.scrollIntoView({block:"start"});fresh()};
 const say=$("#say"),box=$("textarea"),check=$("#edit input");let sticky=false;
 function fail(form,text,conn){if(conn&&!text&&!sticky)return;const p=$(".err",form);p.textContent=text;p.hidden=!text;sticky=conn&&!!text}
 function atsOf(text,list){const l=[...list].sort((a,b)=>b.length-a.length),low=text.toLowerCase();return[...text.matchAll(/@/g)].map(m=>({at:m.index,name:l.find(n=>low.startsWith(n.toLowerCase(),m.index+1))})).filter(x=>x.name)}
 function dropAt(text,n,list){for(const x of atsOf(text,list).reverse())if(x.name===n)text=text.slice(0,x.at)+text.slice(x.at+1+n.length).replace(/^\s/,"");return text}
 const nameList=()=>Object.values(S.names||{}),has=n=>atsOf(box.value,nameList()).some(x=>x.name===n);
-function marks(){keep("draft",box.value);$$(".tag").forEach(b=>b.classList.toggle("on",has(b.dataset.at)));const c=(S.crew||[]).some(a=>has(a.name));$("#edit").hidden=!c;if(!c)check.checked=false}
+function marks(){keep("draft"+room,box.value);$$(".tag").forEach(b=>b.classList.toggle("on",has(b.dataset.at)));const c=(S.crew||[]).some(a=>has(a.name));$("#edit").hidden=!c;if(!c)check.checked=false}
 box.oninput=marks;box.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();say.requestSubmit()}};
 const quote=id=>{reply=id;$("#to").hidden=!id;if(id){const m=all.get(id);$("#to span").textContent=`回覆 ${name(m.from)}`;const n=S.names[m.from];if(m.from!=="user"&&m.from!=="system"&&!has(n))box.value=`@${n} ${box.value}`;box.focus();marks()}};
 $("#to button").onclick=()=>quote(null);
 say.onsubmit=async e=>{e.preventDefault();if(!box.value.trim())return;const b=$(".main",say);b.disabled=true;
-  try{const m=await api("/api/send",{text:box.value,mode:check.checked?"write":"read",reply});box.value="";quote(null);fail(say,"");if(focus&&m.from!==focus&&!m.to.includes(focus))pick(focus);$("#log").scrollTop=1e9;marks()}catch(x){fail(say,`沒有送出：${x.message}`)}b.disabled=false;box.focus()};
+  try{const m=await api("/api/send",{text:box.value,mode:check.checked?"write":"read",reply,room});box.value="";quote(null);fail(say,"");if(focus&&m.from!==focus&&!m.to.includes(focus))pick(focus);$("#log").scrollTop=1e9;marks()}catch(x){fail(say,`沒有送出：${x.message}`)}b.disabled=false;box.focus()};
 // 右鍵、⋯ 按鈕、鍵盤選單鍵都開同一個選單
 let from=null;
 function closeMenu(back){const m=$("#menu");if(m.hidden)return;m.hidden=true;if(back&&from)$$("[data-menu]").find(b=>b.offsetParent&&b.dataset.menu===from)?.focus()}
@@ -473,8 +493,9 @@ document.onclick=e=>{const mb=e.target.closest("[data-menu]");if(mb){e.preventDe
   if(b.id==="span"){zoomAll=!zoomAll;draw()}
   if(b.dataset.go)go(b.dataset.go);
   if(b.dataset.who)pick(b.dataset.who);
-  if(b.dataset.ctx){const d=$$(`#m${b.dataset.ctx} details`).find(d=>!d.id);if(d){d.open=true;d.scrollIntoView({block:"start"})}}
-  if(b.dataset.to){const d=$(`#m${b.dataset.to}`);if(d?.hidden)pick(focus);d?.scrollIntoView({block:"center"})}
+  if(b.dataset.room!==undefined&&b.closest("#rooms"))enterRoom(b.dataset.room);
+  if(b.dataset.ctx){reveal(b.dataset.ctx);const d=$$(`#m${b.dataset.ctx} details`).find(d=>!d.id);if(d){d.open=true;d.scrollIntoView({block:"start"})}}
+  if(b.dataset.to){const d=$(`#m${b.dataset.to}`);reveal(b.dataset.to);d?.scrollIntoView({block:"center"})}
   if(b.classList.contains("reply"))quote(+b.closest(".msg").id.slice(1));
   if(b.classList.contains("more")){const f=b.previousElementSibling,s=f.previousElementSibling;f.hidden=!f.hidden;if(s?.classList.contains("brief"))s.hidden=!f.hidden;b.textContent=f.hidden?"看全文":"收起"}};
 document.addEventListener("keydown",e=>{if(e.repeat&&e.target.dataset?.stop&&/^(Enter| )$/.test(e.key))e.preventDefault();if(e.key==="Escape"&&armed){armed=null;draw()}});
@@ -482,7 +503,7 @@ const join=$("#join"),jf=$("form",join);
 $("#no").onclick=()=>join.close();
 $("#add").onclick=async()=>{jf.reset();fail(jf,"");jf.line.innerHTML='<option value="">不限</option>'+$$("#lines .ln").map(d=>`<option value="${esc(d.dataset.name.split(" ")[0])}">${esc(d.dataset.name)}</option>`).join("");join.showModal();
   try{jf.thread.innerHTML='<option value="">開新會話</option>'+(await api("/api/sessions")).map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}catch(x){fail(jf,`讀不到現有會話：${x.message}`)}};
-box.value=keep("draft");go(["talk","board","people"].find(t=>t===keep("tab"))||"talk");
+room=keep("room");box.value=keep("draft"+room);go(["talk","board","people"].find(t=>t===keep("tab"))||"talk");
 jf.onsubmit=async e=>{e.preventDefault();try{await api("/api/agents",{name:jf.name.value,line:jf.line.value,thread:jf.thread.value});join.close()}catch(x){fail(jf,x.message)}};
 poll();
 </script>
