@@ -1,6 +1,6 @@
 """檢查中控台的身分與權限。用暫存資料夾自開一個伺服器，不碰正式對話，也不呼叫 Codex。
 用法：python room_check.py（系統暫存資料夾不能寫時，用 ROOM_CHECK_DIR 指定一個能寫的）"""
-import json, os, shutil, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+import base64, io, json, os, shutil, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -35,9 +35,9 @@ def check(what, ok):
     print(("通過  " if ok else "失敗  ") + what)
 
 
-def hit(who, path, body=None, token=None, host=None):
+def hit(who, path, body=None, token=None, host=None, kind="application/json"):
     token = token if token is not None else next((t for t, k in room.tokens.items() if k == who), "")
-    req = urllib.request.Request(f"http://127.0.0.1:{PORT}{path}", None if body is None else json.dumps(body).encode() if body else b"", {"X-Room-Token": token, **({"Host": host} if host else {})})
+    req = urllib.request.Request(f"http://127.0.0.1:{PORT}{path}", None if body is None else json.dumps(body).encode() if body else b"", {"X-Room-Token": token, "Content-Type": kind, **({"Host": host} if host else {})})
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
             return r.status, json.load(r)
@@ -57,8 +57,8 @@ for _ in range(100):
     time.sleep(0.05)
 time.sleep(0.3)
 line = room.board_rows()[0][0].split()[0]
-B, W, D, E = "claude", "claude:聯絡窗口", "claude:督導", "claude:工程師"
-others = [W, D, E, "claude:EMB 交接"]
+B, W, D, E, E2 = "claude", "claude:聯絡窗口", "claude:督導", "claude:工程師", "claude:工程師二"
+others = [W, D, E, E2, "claude:EMB 交接"]
 goal = {"line": line, "goal": "測試", "steps": ["一", "二"]}
 task = {"to": "GPT", "title": "t", "text": "x", **goal}
 
@@ -120,6 +120,8 @@ check("@督導 給督導", send("user", "@督導 你好")["to"] == [D])
 check("@EMB 交接 給 EMB 交接", send("user", "@EMB 交接 你好")["to"] == ["claude:EMB 交接"])
 check("舊稱呼 @Claude 給總控", send("user", "@Claude 你好")["to"] == [B] and send("user", "@總控 你好")["to"] == [B])
 check("@claude:督導 給督導，不會誤給總控", send("user", "@claude:督導 你好")["to"] == [D])
+check("@工程師二 只給工程師二，@工程師 只給工程師", send("user", "@工程師二 你好")["to"] == [E2] and send("user", "@工程師 你好")["to"] == [E])
+check("兩個工程師一起點名，各收一次", send("user", "@工程師二 @工程師 你好")["to"] == [E2, E])
 check("督導發言記在督導名下，要不到寫入權限", (lambda m: m["from"] == D and m["mode"] == "read")(send(D, "@總控 回報", mode="write")))
 for who in [*others, "guest"]:
     send(who, "@GPT 開工")
@@ -150,6 +152,111 @@ g = hit(B, "/api/goal", {**goal, "who": "GPT"})[1]
 check("檢查項沒做完，不能標待驗收", hit(B, "/api/goal/check", {"goal": g["id"], "state": "待驗收"})[0] == 400)
 rows = room.goals(); rows[-1]["state"] = "待驗收"; room.save_goals(rows)
 check("舊資料裡沒做完的待驗收，讀出來是卡住", room.goals()[-1]["state"] == "卡住" and look("gpt")["state"] in ("stuck", "work"))
+
+print("\n等驗收與卡住")
+
+
+def handed(*steps, said=None, latest=True):
+    """設一個目標（文字, 有沒有勾），然後交件。"""
+    g = hit(B, "/api/goal", {**goal, "who": "GPT", "steps": [t for t, _ in steps]})[1]
+    hit(B, "/api/goal/check", {"goal": g["id"], "done": [i for i, (_, ok) in enumerate(steps, 1) if ok]})
+    room.crew["gpt"].update(report=said and {"state": said, "text": "少權限", "since": 1, "at": 1}, report_latest=latest, busy=False)
+    room.finish_goal(room.crew["gpt"], next(x for x in room.goals() if x["id"] == g["id"]))
+    return next(x for x in room.snapshot(0)["goals"] if x["id"] == g["id"])
+
+
+who_waits = lambda g: [w["who"] for w in g["waits"]]
+OUT = ("總控外部重跑通過", False)
+until = time.time() + 6
+while room.crew["gpt"]["busy"] and time.time() < until:
+    time.sleep(0.05)
+h = handed(("做完", True), OUT)
+check("只剩總控重跑，是等驗收，也寫明等總控", h["state"] == "待驗收" and who_waits(h) == [B] and look("gpt")["state"] == "review" and look("gpt")["waits"][0]["who"] == B)
+check("只剩督導抽查，是等督導", who_waits(handed(("做完", True), ("督導抽查沒有編造", False))) == [D])
+check("只剩使用者試用，是等使用者", handed(("做完", True), ("使用者實際用過一次", False))["state"] == "等使用者" and look("gpt")["state"] == "wait")
+check("全部勾完，是等總控驗收", who_waits(handed(("做完", True))) == [B])
+check("自己還有沒做完的，仍是卡住", handed(("做完", False), OUT)["state"] == "卡住" and look("gpt")["state"] == "stuck")
+check("提到使用者但不是檢查動作，不算等別人", handed(("使用者的話所有成員都看得到", False))["state"] == "卡住")
+check("最後明說卡住，不會變成等驗收", handed(("做完", True), OUT, said="卡住")["state"] == "卡住")
+check("先卡住、後來做完，就是等驗收", handed(("做完", True), OUT, said="卡住", latest=False)["state"] == "待驗收" and look("gpt")["state"] == "review")
+h = handed(("做完", True), OUT)
+check("總控明說卡住，照總控的", hit(B, "/api/goal/check", {"goal": h["id"], "state": "卡住"})[0] == 200 and room.goals()[-1]["state"] == "卡住")
+rows = room.goals()
+rows[-1].pop("stuck")
+room.save_goals(rows)
+check("舊資料被誤標的卡住，讀出來是等驗收", room.goals()[-1]["state"] == "待驗收")
+hit(B, "/api/goal/check", {"goal": h["id"], "done": [2], "state": "完成"})
+check("驗收完就回到待命", look("gpt")["state"] == "idle")
+
+print("\n優先順序")
+order = lambda: [p["key"] for p in hit("user", "/api/messages?after=999999999")[1]["priority"]]
+rank = lambda who, key, to=0, **kw: hit(who, "/api/priority", {"key": key, "to": to, **kw})
+g1, g2 = handed(("做", False)), handed(("做完", True), OUT)
+k1, k2 = f"goal:{g1['id']}", f"goal:{g2['id']}"
+check("可以標順序，也能插到前面", all(rank("user", k, n)[0] == 200 for k, n in ((k1, 1), ("gpt", 2), (k2, 1))) and order() == [k2, k1, "gpt"])
+check("改順序與取消", rank("user", "gpt", 1)[0] == 200 and order() == ["gpt", k2, k1] and rank("user", k2, 0)[0] == 200 and order() == ["gpt", k1])
+last, jobs = len(room.messages), len(ran)
+code, got = rank("user", k2, run=True)
+m = room.messages[-1]
+check("先執行排第 1；在等總控的，才由使用者通知總控", code == 200 and order()[0] == k2 and len(room.messages) == last + 1 and m["from"] == "user" and m["to"] == [B] and "在等總控驗收" in m["text"])
+check("重按先執行不重複通知", rank("user", k2, run=True)[1]["told"] is None and len(room.messages) == last + 1)
+rank("user", k1, run=True)
+time.sleep(0.2)
+check("沒有在等總控的，通知聯絡窗口，不打擾總控", room.messages[-1]["to"] == [W])
+check("先執行不會直接叫 Codex 開工，卡住的會寫明不是核准", len(ran) == jobs and "目前卡住" in room.messages[-1]["text"] and "不是核准" in room.messages[-1]["text"])
+h = handed(("做完", True), ("督導抽查沒有編造", False))
+rank("user", f"goal:{h['id']}", run=True)
+check("在等督導的，直接通知督導", room.messages[-1]["to"] == [D])
+rank("user", f"goal:{h['id']}", 0)
+check("聯絡窗口驗收也認得", who_waits(handed(("做完", True), ("聯絡窗口驗收", False))) == [W])
+check("只有使用者能按先執行", all(rank(w, k2, run=True)[0] == 400 for w in (B, *others, "guest")))
+check("其他成員與訪客不能改順序", all(rank(w, k2, 1)[0] == 400 for w in (*others, "guest")))
+check("亂寫的對象與順序被拒絕", rank("user", "goal:9999", 1)[0] == 400 and rank("user", "nobody", 1)[0] == 400 and rank("user", k1, -1)[0] == 400)
+check("順序有存檔，重開讀得到", [p["key"] for p in json.loads(room.STATE.read_text("utf-8"))["priority"]] == order())
+check("總控看狀態時列得出順序", "使用者標的優先順序\n1. 目標" in cli("", "status")[1])
+hit(B, "/api/goal/check", {"goal": g2["id"], "done": [2], "state": "完成"})
+check("做完的任務自動退出順序", k2 not in order())
+
+print("\n標註圖")
+from PIL import Image
+
+
+def png(kind="PNG", size=(60, 40), **kw):
+    b = io.BytesIO()
+    Image.new("RGB", size, "red").save(b, kind, **kw)
+    return base64.b64encode(b.getvalue()).decode()
+
+
+note = {"note": "@GPT 這裡歪了", "selection": "第 3 件", "version": "v1", "key": "a" * 32, "png": png()}
+mark_ = lambda who="user", **b: hit(who, "/api/annotation", {**note, **b})
+last, jobs = len(room.messages), len(ran)
+one, two = mark_(), mark_()
+m = room.messages[-1]
+check("使用者能送標註，重送只收一筆", one[0] == 200 and one == two and len(room.messages) == last + 1 and m["from"] == "user" and m["to"] == [B])
+check("檔名由伺服器產生，圖存在 images", m["image"] != "a" * 32 + ".png" and [p.name for p in (DATA / "images").iterdir()] == [m["image"]])
+time.sleep(0.2)
+check("標註裡寫 @GPT 也不會讓 Codex 開工", len(ran) == jobs)
+
+
+def picture(who, name=m["image"]):
+    token = next(t for t, k in room.tokens.items() if k == who)
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{PORT}/api/images/{name}", headers={"X-Room-Token": token}), timeout=10) as r:
+            return r.status
+    except urllib.error.HTTPError as exc:
+        return exc.code
+
+
+room.tokens["codex-check"] = "gpt"
+check("只有使用者頁面讀得到圖，Codex 與其他人都不行", picture("user") == 200 and all(picture(w) == 403 for w in ("gpt", "guest", B, *others)))
+check("其他人不能冒用使用者送標註", all(mark_(w, key="b" * 32)[0] == 403 for w in ("gpt", "guest", B, *others)))
+room.tokens.pop("codex-check")
+check("不能用路徑跳出圖片資料夾", picture("user", "../state.json") == 404 and picture("user", "..%2Fstate.json") == 404)
+check("不是 PNG、壞圖、缺說明、亂寫編號都被拒絕", all(mark_(key="c" * 32, **b)[0] == 400 for b in ({"png": png("JPEG")}, {"png": "Zm9v"}, {"note": " "}, {"note": "x" * 501})) and mark_(key="../x")[0] == 400)
+check("不是 JSON 或別的主機名稱被拒絕", hit("user", "/api/annotation", note, kind="text/plain")[0] == 415 and hit("user", "/api/annotation", note, host="evil.example")[0] == 403)
+check("像素太多被拒絕", mark_(key="d" * 32, png=png(size=(6000, 4001)))[0] == 400)
+check("被拒絕的都沒有留下檔案或訊息", len(list((DATA / "images").iterdir())) == 1 and len(room.messages) == last + 1)
+check("標註圖不進 Git", "room/images/" in (room.HERE / ".gitignore").read_text("utf-8").split())
 
 print("\nsubagent")
 sub = lambda who, **b: hit(who, "/api/sub", b)[0]
@@ -202,7 +309,7 @@ check("無等待回報交件仍卡住", room.finish_goal(a, g)["state"] == "卡�
 
 print("\n畫面文字與停止確認")
 page = (room.HERE / "room.html").read_text("utf-8")
-js = page[page.index("// 進度板「等使用者」"):page.index("// 每個人現在的樣子。")] + next(x for x in page.splitlines() if x.startswith("const ago=")) + r"""
+js = page[page.index("// 進度板「等使用者」"):page.index("// 優先順序：伺服器給的一串")] + page[page.index("function atsOf("):page.index("const nameList=")] + next(x for x in page.splitlines() if x.startswith("const ago=")) + r"""
 const T=new Date(2026,11,29,5,0).getTime(),t=(h,m)=>new Date(2026,11,29,h,m).getTime(),out=[],ok=(n,x)=>out.push([n,!!x]);
 const B=s=>asksOf("# 板\n\n## 等使用者\n\n"+s+"\n\n## 已知限制\n\n1. 別的\n"),off={online:false,gone:7200,text:"省額度暫停巡查，07:04 恢復",upd:3600};
 ok("板上寫沒有事，不算在等使用者",B("1. 目前沒有要你做的事。\n2. 已暫緩：試用。").need.length===0&&B("1. 目前沒有要你做的事。\n2. 已暫緩：試用。").held.length===1);
@@ -217,7 +324,17 @@ ok("連按兩下不算確認",!askStop("gpt:1",1200));
 ok("別人的停止不會被順便確認",!askStop("codex1:2",2000)&&!sure("gpt:1",2000));
 ok("再按一次才送出，送出後恢復",askStop("codex1:2",3000)&&!sure("codex1:2",3000));
 ok("5 秒沒確認就恢復，之後要重新按兩次",!askStop("gpt:1",10000)&&!sure("gpt:1",15000)&&!askStop("gpt:1",15000));
+const N=["工程師","工程師二","GPT","GPT2"],n_=t=>atsOf(t,N).map(x=>x.name).join();
+ok("打 @工程師二 不會亮成 @工程師",n_("@工程師二 好")==="工程師二"&&n_("@工程師 好")==="工程師"&&n_("@gpt2")==="GPT2");
+ok("取消 @工程師 不會切壞 @工程師二",dropAt("@工程師二 @工程師 好","工程師",N)==="@工程師二 好");
+ok("換頁後各自回到原本位置，草稿不動",(()=>{
+  const document={body:{dataset:{tab:"talk"}}},mk=k=>({addEventListener(_,f){this.f=f},get clientHeight(){return document.body.dataset.tab===k?500:0},scrollTop:0});
+  const E={"#log":mk("talk"),"#board":mk("board"),"#people":mk("people")},$=q=>E[q],$$=()=>[],S={},closeMenu=()=>{},draw=()=>{},fresh=()=>{},box={value:"草稿"};
+  __PAGES__
+  const roll=(q,v)=>{E[q].scrollTop=v;E[q].f()};roll("#log",700);go("board");E["#log"].scrollTop=0;roll("#board",150);go("talk");E["#board"].scrollTop=0;
+  const a=E["#log"].scrollTop;go("board");return a===700&&E["#board"].scrollTop===150&&box.value==="草稿"})());
 console.log(JSON.stringify(out))"""
+js = js.replace("__PAGES__", page[page.index("const spot="):page.index('\n$("#tabs").onkeydown')])
 if node := shutil.which("node"):
     p = subprocess.run([node, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     check("畫面程式跑得起來", p.returncode == 0)
@@ -228,6 +345,9 @@ if node := shutil.which("node"):
 else:
     check("找不到 node，畫面文字與停止確認沒驗到", False)
 check("停止按鈕只走確認這條路", page.count('"/api/stop"') == 1 and 'if(askStop(id))api("/api/stop"' in page)
+tabs = page[page.index('<nav id="tabs"'):page.index("</nav>", page.index('<nav id="tabs"'))]
+check("最下方分頁有圖示也有文字", all(f"</svg>{w}" in tabs for w in ("成員", "對話", "進度")) and "body[data-tab=board] #talk,body:not([data-tab=board]) #board{display:none}" in page)
+check("每個 Claude 身分都有自己的頭像", all(f'"{k}":["' in page for k in room.ROLES if k != B))
 check("不再只寫「離線」", "（離線" not in page)
 
 print(f"\n{'全部通過' if not failed else f'{failed} 項失敗'}")
