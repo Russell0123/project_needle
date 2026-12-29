@@ -59,6 +59,7 @@ class Lookup(unittest.TestCase):
         app.doc = {"objects": [{"kind": "run"}]}
         app.temp.name = str(self.root)
         app.preview = lambda done: Studio.preview(app, done)
+        app.calculate = lambda doc, folder: Studio.calculate(app, doc, folder)
 
         def submit(fn, *args):
             job = Future()
