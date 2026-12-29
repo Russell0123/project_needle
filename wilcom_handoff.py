@@ -12,7 +12,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from studio_core import CLOSED, FILL_METHODS, KINDS, validate
-from studio_geometry import area2, path, rails_for, sample, simple, spacing_mm
+from studio_geometry import holes, area2, path, rails_for, sample, simple, spacing_mm
 from thread_plan import LABELS
 
 DOCS = "https://docs.wilcom.com/embroiderystudio/28/en/ProductHelp/"
@@ -83,8 +83,8 @@ def outline(o):
         d = path(p[:n], smooth) + " L" + path(p[n:][::-1], smooth)[1:] + " Z"
     elif k in CLOSED:
         d = path(ring(p)) + " Z"
-        if o.get("hole"):
-            h = ring(o["hole"])
+        for inner in holes(o):
+            h = ring(inner)
             d += " " + path(h[::-1] if area2(h) * area2(ring(p)) > 0 else h) + " Z"
     else:
         width = num(o["params"]["width"]) if k == "zigzag" else "0.25"
@@ -150,7 +150,7 @@ def row(i, o):
         doubled(o),
         "" if length is None else num(length),
         num(q["angle"]) if "angle" in q else "",
-        under, "", "1" if o.get("hole") else "0", extras(o),
+        under, "", str(len(holes(o))), extras(o),
         "、".join(MEASURE.get(k, ())),
     )))
 
@@ -181,7 +181,7 @@ def doubled(o):
 def seen(o):
     k = o["kind"]
     if k in CLOSED or k == "satin":
-        return "封閉填色形" + ("，中間 1 個孔，孔內無色" if o.get("hole") else "")
+        return "封閉填色形" + (f"，中間 {len(holes(o))} 個孔，孔內無色" if holes(o) else "")
     return "開放線條" + ("，粗線" if k == "zigzag" else "")
 
 
