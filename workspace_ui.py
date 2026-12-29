@@ -156,6 +156,8 @@ class Workspace:
         def pressed(event):
             self.tip.place_forget()
             self.spare = False  # 在清單點物件，就是要選整件
+            if self.parts:
+                self.node = self.rung = None
 
         self.rows.bind("<ButtonPress>", pressed)
         actions = tk.Frame(side, bg="white")
@@ -418,7 +420,8 @@ class Workspace:
     def select_layer_object(self, target):
         if target is not None and self.ready():
             self.index = target
-            self.parts = None
+            self.parts = self.node = self.rung = None  # 點物件就是選整件
+            self.spare = False
             self.refresh()
         else:
             self.layers()

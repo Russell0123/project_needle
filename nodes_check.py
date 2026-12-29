@@ -81,6 +81,20 @@ def fill_check():
     print("通過  填針外圈與孔洞：每條邊都能加，最少 3 點，起收針跟著走")
 
 
+def ring_check():
+    """「哪一圈」要能指向第幾個洞，單洞和多洞同一套。"""
+    a, b = [[10, 10], [16, 10], [16, 16], [10, 16]], [[30, 30], [36, 30], [36, 36], [30, 36]]
+    obj = dict(kind="fill", points=[[5, 5], [45, 5], [45, 45], [5, 45]], holes=[a, b])
+    assert [nodes.split(obj, n) for n in (3, 4, 11)] == [(0, 3), (1, 0), (2, 3)]
+    assert all(nodes.join(obj, *nodes.split(obj, n)) == n for n in range(12))
+    assert nodes.label(obj, 9) == "孔洞 2 第 2 點" and nodes.locate(obj, [33, 30.1])[1:] == (2, 0.5, 0)
+    nodes.insert(obj, 0.5, 2)
+    assert obj["holes"] == [a, [b[0], [33, 30], *b[1:]]] and len(obj["points"]) == 4
+    nodes.remove(obj, 0, 1)
+    assert obj["holes"][0] == a[1:] and len(obj["holes"][1]) == 5 and "hole" not in obj
+    print("通過  加刪點可以指定第幾個洞")
+
+
 def satin_check():
     doc = execute(BAR, "rungs", lines=[[[9, y], [19, y+1]] for y in (10, 22, 40)])
     doc = execute(doc, "commands", settings=dict(start=2, end=8))
@@ -208,6 +222,27 @@ def window_check():
         app.buttons["刪點"].invoke()
         assert "1 條方向線也移除了" in app.status["text"], app.status["text"]
         app.undo()
+        # 看針路時按 Delete、復原後再按 Delete，都不能刪到整件
+        with patch("studio.render_preview", return_value=([("#223344", [(-1, 0), (1, 0)])], (25, 25))):
+            for spot, name in (((14, 30), "rung"), ((10, 25), "node")):
+                click(app, *spot)
+                assert getattr(app, name) is not None
+                app.buttons["重算預覽"].invoke()
+                while app.busy:
+                    app.update()
+                assert app.parts
+                key()
+                assert app.doc == two and app.parts and "看針路時不能刪" in app.status["text"]
+                app.reset()
+                key()
+                assert app.doc == two and "請先點物件" in app.status["text"]
+                click(app, 14, 20)
+        click(app, 14, 30)
+        key()
+        app.undo()
+        assert app.doc == two
+        key()
+        assert app.doc == two and "已刪" not in app.status["text"], app.status["text"]
         click(app, 14, 20)
         assert app.node is None and app.rung is None
         key()
@@ -293,6 +328,7 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     simple_check()
     fill_check()
+    ring_check()
     satin_check()
     random_check()
     if "--no-gui" not in sys.argv:

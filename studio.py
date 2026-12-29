@@ -170,14 +170,17 @@ class Studio(Workspace, tk.Tk):
         if event.widget.winfo_class() in ("Entry", "TEntry", "TCombobox", "Text",
                                          "Spinbox", "TSpinbox"):
             return
-        if event.keysym == "Delete" and self.node is not None and not (self.mode or self.parts):
+        if event.keysym == "Delete" and self.parts and (self.node, self.rung) != (None, None):
+            self.tell("看針路時不能刪點或方向線，請按 Esc 回去再選一次。要刪整件，請先點物件。")
+            return "break"
+        if event.keysym == "Delete" and self.node is not None and not self.mode:
             self.remove_node()
             return "break"
-        if event.keysym == "Delete" and self.rung is not None and not (self.mode or self.parts):
+        if event.keysym == "Delete" and self.rung is not None and not self.mode:
             self.edit_rungs("delete")
             return "break"
         if event.keysym == "Delete" and self.spare and not self.mode:
-            self.tell("剛才那個已刪。要刪整件，請先點物件或空白處，再按 Delete。")
+            self.tell("沒有選中點或方向線。要刪整件，請先點物件或空白處，再按 Delete。")
             return "break"
         self.buttons["刪除" if event.keysym == "Delete" else "播放"].invoke()
         return "break"
@@ -247,7 +250,9 @@ class Studio(Workspace, tk.Tk):
         if self.mode and self.draft:
             self.history.append(self.snapshot())
             self.future.clear()
-        self.mode = self.parts = self.drag = self.node = None
+        if self.parts and (self.node, self.rung) != (None, None):
+            self.spare = True  # 本來選的是點或線，回到編輯後別讓 Delete 刪掉整件
+        self.mode = self.parts = self.drag = self.node = self.rung = None
         self.draft = []
         self.add_points(False)
         self.draw()
@@ -795,22 +800,23 @@ class Studio(Workspace, tk.Tk):
     def insert_node(self, e):
         obj = self.doc["objects"][self.index]
         x, y = 25 + (e.x-self.cx)/self.scale, 25 + (e.y-self.cy)/self.scale
-        far, hole, pos, side = nodes.locate(obj, (x, y))
+        far, ring, pos, side = nodes.locate(obj, (x, y))
         if far * self.scale > 8:
             self.tell("請點在選取物件的邊線上。Esc 結束加點。")
             return
-        if not self.change("insert", pos=pos, hole=hole):
+        if ring and "holes" in obj:
+            self.tell("多個洞的邊還不能加點，外圈可以。")
             return
-        node = int(pos) + 1
-        if hole:
-            node += len(obj["points"])
-        elif side:  # 點在右側就抓右邊那一點
+        if not self.change("insert", pos=pos, hole=ring):
+            return
+        node = nodes.join(obj, ring, int(pos) + 1)
+        if side:  # 點在右側就抓右邊那一點
             node += len(self.doc["objects"][self.index]["points"]) // 2
         self.drag, self.drag_from = node, (e.x, e.y)
         self.pick_node(node)
         new = self.doc["objects"][self.index]
         text = f"已加{'一對點' if new['kind'] == 'satin' else '一點'}（{nodes.label(new, node)}）。"
-        if new.get("smooth") and not hole:
+        if new.get("smooth") and not ring:
             text += f"曲線跟著微調，最多移動 {nodes.drift(obj, new):.1f} mm。"
         self.after_nodes(obj, text)
 
@@ -821,8 +827,9 @@ class Studio(Workspace, tk.Tk):
             self.tell("先點一個白點，再刪點")
             return
         obj = self.doc["objects"][self.index]
-        n, node = len(obj["points"]), self.node
-        if self.change("remove", node=node-n if node >= n else node, hole=node >= n):
+        node = self.node
+        ring, k = nodes.split(obj, node)
+        if self.change("remove", node=k, hole=ring):
             self.pick_node(None)
             self.spare = True
             self.after_nodes(obj, f"已刪{nodes.label(obj, node)}。")
