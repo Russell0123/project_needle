@@ -1,4 +1,7 @@
-"""畫好的物件加點、刪點。平包針一律左右一對，方向線與起收針跟著走。"""
+"""畫好的物件加點、刪點。平包針一律左右一對，方向線與起收針跟著走。
+
+「哪一圈」一律用數字：0 是外圈，1 起是第幾個洞（True 等於 1）。
+"""
 
 import math
 
@@ -7,11 +10,31 @@ from studio_geometry import sample
 NEAR = 0.4  # mm；離隔壁的點比這更近就不加
 
 
+def loops(obj):
+    """每個洞；單洞存在 hole，多洞存在 holes。"""
+    return obj.get("holes") or ([obj["hole"]] if obj.get("hole") else [])
+
+
+def split(obj, node):
+    """畫面上的第幾個白點 → (哪一圈, 那一圈的第幾點)。"""
+    for ring, line in enumerate([obj["points"], *loops(obj)]):
+        if node < len(line):
+            return ring, node
+        node -= len(line)
+    raise ValueError("沒有這個點")
+
+
+def join(obj, ring, k):
+    """split 的反向。"""
+    return k + sum(map(len, [obj["points"], *loops(obj)][:ring]))
+
+
 def label(obj, node):
-    """給人看的名稱；node 超過 points 就是孔洞的點。"""
+    """給人看的名稱。"""
     n = len(obj["points"])
-    if node >= n:
-        return f"孔洞第 {node-n+1} 點"
+    ring, k = split(obj, node)
+    if ring:
+        return f"孔洞{f' {ring} ' if len(loops(obj)) > 1 else ''}第 {k+1} 點"
     if obj["kind"] == "satin":
         k = node % (n//2) + 1
         return f"左 {k}／右 {k}"
@@ -20,7 +43,7 @@ def label(obj, node):
 
 def tracks(obj, hole=False):
     """要一起改的點列；平包針是左右兩列，其他只有一列。"""
-    pts = obj["hole"] if hole else obj["points"]
+    pts = loops(obj)[hole-1] if hole else obj["points"]
     if obj["kind"] == "satin":
         n = len(pts)//2
         return [pts[:n], pts[n:]]
@@ -48,9 +71,9 @@ def at(row, smooth, pos):
 
 
 def locate(obj, point):
-    """離 point 最近的邊線：(距離 mm, 是不是孔洞, 位置, 第幾側)。"""
+    """離 point 最近的邊線：(距離 mm, 哪一圈, 位置, 第幾側)。"""
     best = None
-    for hole in (False, True) if obj.get("hole") else (False,):
+    for hole in range(1 + len(loops(obj))):
         rows = tracks(obj, hole)
         ring = shut(obj, rows)[1] or hole
         for side, row in enumerate(rows):
@@ -130,9 +153,14 @@ def carry(obj, before, after, smooth, was, moves):
 def store(obj, hole, rows, index):
     """寫回點列；index 把舊編號換成新編號，None 表示那一點沒了。"""
     old = len(tracks(obj, hole)[0])
-    obj["hole" if hole else "points"] = [p for row in rows for p in row]
+    line = [p for row in rows for p in row]
     if hole:
+        if "holes" in obj:
+            obj["holes"][hole-1] = line
+        else:
+            obj["hole"] = line
         return
+    obj["points"] = line
     commands = dict(obj.get("commands", {}))
     for key in ("start", "end"):
         if key in commands:
