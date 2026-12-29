@@ -115,6 +115,7 @@ def drawing(app):
     assert len(app.draft) == 2
     key(app, "<Escape>")
     assert not app.draft and not app.mode and app.current_tool() == "鋼筆"
+    assert app.status["text"] == app.PEN_HINT, "還在鋼筆，提示也要是鋼筆的"
     key(app, "<Escape>")
     assert app.current_tool() == "選取"
     # 只有 1 點完成不了，要說原因
@@ -252,7 +253,36 @@ def swapping(app):
     print("通過  線和色塊換針法，點不變、一步復原、設定還在，不能換會說原因")
 
 
-STEPS = dict(drawing=drawing, others=others, swapping=swapping)
+def band(app):
+    """中心線草稿取消後改了設定，復原和重做都要帶回原本的寬度和平滑。"""
+    fresh(app)
+    box = app.satin_input
+    app.start("satin")
+    box.order.set("center")
+    for p in LINE:
+        tap(app, p)
+    box.width.set("4.5")
+    box.smooth.set(False)
+    app.update()
+    key(app, "<Escape>")
+    box.width.set("2")
+    box.smooth.set(True)
+    app.undo()
+    app.update()
+    now = lambda: (app.draft, box.order.get(), box.width.get(), box.smooth.get())
+    assert now() == (LINE, "center", "4.5", False), now()
+    assert box.center["width"] == 4.5, "畫面上的色帶也要是原本的寬度"
+    app.undo()
+    app.redo()
+    assert now() == (LINE, "center", "4.5", False), now()
+    key(app, "<Return>")
+    assert app.doc["objects"][0]["centerline"]["width"] == 4.5 and not app.doc["objects"][0].get("smooth")
+    box.width.set("3")
+    box.smooth.set(True)
+    box.order.set("pairs")
+
+
+STEPS = dict(band=band, drawing=drawing, others=others, swapping=swapping)
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")

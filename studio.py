@@ -307,7 +307,10 @@ class Studio(Workspace, tk.Tk):
         self.draft = []
         self.add_points(False)
         self.draw()
-        self.tell("點物件來選取，點兩下改節點。")
+        if self.editing == "鋼筆":
+            self.tell(self.pen_hint())
+        else:
+            self.tell("點物件來選取，點兩下改節點。")
 
     def update_doc(self, doc, i):
         self.clear_warning()
@@ -340,10 +343,11 @@ class Studio(Workspace, tk.Tk):
         return (self.doc, self.index, self.mode, self.draft[:],
                 self.values() if self.pending() else None,
                 self.satin_input.order.get() if self.mode == "satin" else None,
-                self.mode == "satin" and self.split_draft.get())
+                self.mode == "satin" and self.split_draft.get(),
+                (self.satin_input.width.get(), self.satin_input.smooth.get()) if self.mode == "satin" else None)
 
     def restore(self, doc, index, mode=None, draft=None, fields=None, order=None,
-                split=False):
+                split=False, band=None):
         self.restoring = True
         try:
             self.load_photo(doc["reference"])
@@ -353,6 +357,9 @@ class Studio(Workspace, tk.Tk):
                 self.panning, self.editing = False, "節點" if mode == "hole" else "鋼筆"
             if order:
                 self.satin_input.order.set(order)
+            if band:  # 中心線的寬度和平滑
+                self.satin_input.width.set(band[0])
+                self.satin_input.smooth.set(band[1])
             for key, value in (fields or {}).items():
                 self.vars[key].set(value)
             self.draw()
@@ -574,6 +581,10 @@ class Studio(Workspace, tk.Tk):
 
     PEN_HINT = "點一下加一點。點回第一點變成色塊，按 Enter 完成線條。"
 
+    def pen_hint(self):
+        return {"pen": self.PEN_HINT, "manual": "每點一下就是一針，請避開過近或過長的針距。"}.get(
+            self.last_pen, "點一下開始畫平包針。")
+
     def pen(self, name):
         """選畫法。還沒點之前右欄照常可用，點下第一點才開始畫。"""
         if name == self.mode or name == "satin":
@@ -584,7 +595,7 @@ class Studio(Workspace, tk.Tk):
         self.reset()
         self.panning, self.editing, self.last_pen = False, "鋼筆", name
         self.draw()
-        self.tell(self.PEN_HINT if name == "pen" else "每點一下就是一針，請避開過近或過長的針距。")
+        self.tell(self.pen_hint())
 
     def closes(self, e):
         """這一下是不是點回第一點。按住 Shift 不吸附。"""
