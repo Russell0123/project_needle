@@ -1,6 +1,6 @@
 # Project Needle
 
-以 Ink/Stitch 既有排針能力為核心，把圖稿做成可編輯的刺繡物件；最終驗收是指定 Wilcom 版本能開啟 EMB、選物件、改針距、重算並另存。DST 是獨立的試繡路徑。Windows、實繡、EMB 不互相代替。
+以 Ink/Stitch 既有排針能力為核心，把圖稿做成可編輯的刺繡物件；最終驗收是指定 Wilcom 版本能開啟 EMB、選物件、改針距、重算並另存。廠商要 EMB，所以 EMB 通過後才找廠商試繡；DST 只供核對針路。Windows、實繡、EMB 不互相代替。
 
 [企劃總綱：初階與終極目標](PROJECT.md) · [素材清冊](docs/MATERIALS.md) · [每次修改的協作規則](docs/HANDOFF.md)
 
