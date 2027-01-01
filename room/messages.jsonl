@@ -668,3 +668,6 @@
 {"id": 668, "at": "2027-01-01 19:00:53", "from": "gpt", "to": [], "mode": "read", "kind": "progress", "text": "我會先清點樣本和可配對的 DST／TBF，再檢查 Contents 的結構。DesignDocument 只記長度與 SHA-256。", "task": 665}
 {"id": 669, "at": "2027-01-01 19:00:54", "from": "codex1", "to": [], "mode": "read", "kind": "progress", "text": "我先清點本機對照檔和可用解碼器，再做逐針比對與四案驗收。全程離線，不讀 EMB 設計串流。", "task": 666}
 {"id": 670, "at": "2027-01-01 19:00:57", "from": "codex2", "to": [], "mode": "read", "kind": "progress", "text": "我先核對 Studio 的針法、參數和既有設計，再做中介格式與往返測試。這輪只驗資料能否完整保留，不寫 EMB，也不碰受保護的設計內容。", "task": 667}
+{"id": 671, "at": "2027-01-01 19:01:34", "from": "codex2", "to": [], "mode": "read", "kind": "progress", "text": "已確認 Studio 有九種針法。驗證器會省略部分預設參數，所以中介格式會保留原始欄位和值，並在 JSON 序列化後比對，避免往返時默默丟掉選項。", "task": 667}
+{"id": 672, "at": "2027-01-01 19:01:57", "from": "codex1", "to": [], "mode": "read", "kind": "progress", "text": "143 份對照檔共形成 1,981 組配對。`spiralbox` 的 Wilcom DST 和 TBF 尺寸、色段都相同，卻相差一針，逐針按編號比對全部錯位。我會分開列出尺寸合格和逐針吻合的清單。", "task": 666}
+{"id": 673, "at": "2027-01-01 19:02:02", "from": "gpt", "to": [], "mode": "read", "kind": "progress", "text": "15 份清冊已通過檢查。關鍵發現是 random1、random3 六組同版本配對，解壓後每組都只差 5 個位元組，而且都落在疑似時間欄位。我會用 DST／TBF 實際落針驗證兩者是否確實不同。", "task": 665}
