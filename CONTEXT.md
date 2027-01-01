@@ -5,6 +5,8 @@
 把圖稿做成刺繡製版檔。主線是產出 Wilcom 能開啟、選物件、改針距、重算、另存的 EMB。
 **廠商要 EMB（使用者一開始就說明，2027-01-01 重申）。沒有 EMB 就不能找廠商試繡；DST 只供自己核對針路。**
 **舊版 EMB 都要能輸出（2027-01-01，廠商沒說版本）。** Wilcom 試用只能存最新版，不夠；路線比較見 `codex/integration` 的 `workstreams/04-emb/README.md`。
+**自己寫出 EMB 是企劃主目標（使用者 2027-01-01 重申），不可劃掉。** 路線：複刻 Ink/Stitch 功能 → 用 Wilcom 存出 EMB → 多檔交叉比對 → 自己寫出同格式。新版設計內容疑似加密，先找沒加密的舊版樣本；詳見 integration 的 `workstreams/04-emb/README.md`。
+
 順序固定：功能做齊 → 電腦上測到沒錯 → EMB 存出並測過 → 最後才真的試繡。不可說「只差試繡」或「給圖就能試繡」。
 完整企劃見 `codex/integration` 的 `PROJECT.md`（`main` 還是舊版，寫成用 DST 試繡，不可照用）。
 
