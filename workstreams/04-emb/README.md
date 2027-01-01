@@ -1,5 +1,9 @@
 # 04 可編輯 EMB 互通
 
+## #666 排針（beec667）
+
+在 format/ 用 emb_reference.py 比對 PES、DST、TBF、EXP，emb_conformance.py 核對四個自製物件案例。各自執行同名 _check.py，應攔下錯誤輸入。判準與限制見 format/FORMAT.md。
+
 **接受標準**：目標 Wilcom 重開 EMB 後，可以選個別物件、改輪廓或針距、重算、另存並重開。只成功預覽、選針點或重建針跡不算原生無損。
 
 - 先讀 [EMB 首日驗收](../../docs/emb-interop/README.md)。共用物件由 Studio／Ink/Stitch 提供；本線不自行重做排針。目前首選 SVG → Wilcom 轉刺繡物件 → 存 EMB。
