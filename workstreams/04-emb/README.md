@@ -34,9 +34,30 @@ Recycle Design 2025/e4 兩份官方檔仍未取得，版本比較待做。另一
 | Truesizer 網頁版 | [可選較早版本](https://help.wilcom.com/portal/en/kb/wilcom-international/wilcom-truesizer/finalize-designs/articles/export-files)，沒列最早到哪 | 要帳號並上傳設計；另有 14 天試用，試用限制未知 |
 | Embroidery Web API | [e2 到 Digital Edition](https://help.wilcom.com/portal/en/kb/wilcom-international/embroidery-web-api/ewa-design-recipe/articles/output) | 商用雲端服務，費用與申請未查 |
 | e4.1 加 Legacy EMB Element | [e1.8、e1.5、e1、ES2006](https://s3-us-west-2.amazonaws.com/files.wilcomamerica.com/e4/WilcomEmbroideryStudio_4.1_ReleaseNotes.pdf) | 舊產品，能否取得授權未知 |
-| 自己寫 EMB | 沒找到能寫 EMB 的開源工具 | 格式不公開，不列入計畫 |
+| **自己寫 EMB（企劃主目標）** | 未定；先從沒加密的舊版試 | 見下節，可行性未證實 |
 
 建議測法：桌面試用轉成最新版 EMB → Truesizer 另存舊版 → 逐版重開驗證。先看 Truesizer 選單實際列出哪些版本。[官方說 2026 可開 e4.5 以後的檔](https://wilcom.com/resources/blog/embroiderystudio-e45-end-of-support)，更舊的未保證，所以不能只交一份最舊版。另存舊版可能把不支援的針法簡化，每版都要重看。
+
+## 自己寫 EMB｜企劃主目標（2027-01-01 使用者重申）
+
+路線由使用者一開始定下：先複刻 Ink/Stitch 的功能 → 用 Wilcom 實際存出 EMB → 多份檔案交叉比對 → 自己寫出同格式的檔。上表其他路線只是備案，不能取代它。
+
+已看到的事實（唯讀檢查本機 617 份 EMB）：
+
+- 外殼是 OLE2；縮圖可解壓，設計名稱等屬性可讀。
+- 設計內容在 `DesignDocument`。617 份全部接近亂數（抽看三份約 7.99 bits/byte），也不是一般 zlib。
+- [公開的格式整理](https://github.com/broideryfab/embroidery-ksy/tree/main/formats/wilcom_emb)同樣停在這一塊。[Melco](https://melco.zendesk.com/hc/en-us/articles/360018337572-Supported-File-Types) 說新版有專屬加密，可能要存成 1.8 或更舊才讀得到。
+
+推論：單靠比對檔案，解不開加密的新版；沒加密的舊版才適合比對。舊版是否真的沒加密、新版 Wilcom 是否肯開我們寫的舊版，都未驗。
+
+關卡，依序：
+
+1. 取得合法的 1.8 或更舊的樣本，確認設計內容不是亂數。
+2. 同一個簡單圖形每次只改一項（尺寸、行距、顏色），比對差異，讀懂格式。
+3. 寫出一個矩形，在 Wilcom 開啟、選取、改行距、重存、重開。
+4. 過了才擴充到其他針法與版本。
+
+界線：不破解加密、不使用網路流傳的金鑰、不反編譯 Wilcom。[訂閱條款](https://wilcom.com/terms-and-conditions/embroiderystudio)禁止對軟體做逆向工程；比對自己存出的檔案是否也受限，未確認。
 
 ## C2｜舊版輸出與可編輯性分開驗收
 
