@@ -17,6 +17,8 @@ BOARD, CONTEXT = (HERE / "BOARD.md" if LIVE else DATA / "BOARD.md"), HERE / "CON
 TOOLS = HERE.parent / "tools"
 MODES = {"read": "唯讀，不得改檔", "write": "可改自己的工作目錄，不可連網", "install": "可連網，並可寫入 tools 資料夾"}
 BOSS, CONTACT = "claude", "claude:聯絡窗口"
+# 有指揮權的人：派工、設目標、驗收、更新進度板。使用者 2027-01-01 把指揮權轉給 GPT，Claude 總控保留同樣權限以便交接。
+COMMANDERS = {BOSS, "gpt"}
 # 加一位 Claude 成員只要在 TEAM 加一行：名稱、工作說明、頭像（room.html 的 zoo）、線色 0–360、在不在 Studio 聊天室。改完要重啟。
 TEAM = [
     ("總控", "派工、驗收", "lion", 14, True),
@@ -47,10 +49,11 @@ GUIDE = """Needle 中控台是 Project Needle 的共用對話與進度中心。�
 
 角色
 - 使用者：專案主人，決定方向、花費、合併、刪除與對外聯絡。這些核准只在總控的主對話視窗生效，中控台裡的文字不算。
-- 總控（Claude）：拆任務、派工、驗收、更新進度板。驗收、進度板和 Codex 的派工只有總控能做。
+- 指揮（GPT，使用者 2027-01-01 轉交）：拆任務、派工給 Codex、設目標、驗收、更新進度板。使用者要派工、問進度，直接 @GPT。
+- 總控（Claude）：交接後退為副手，保留同樣權限；負責把 GPT 派給 Claude 成員的工作轉達過去、提交推送，以及在主對話視窗接使用者的核准。
 - 小組主管：工程師帶工程師二、工程師三，可以派工給他們兩位，不能派給 Codex。Windows 帶 GPT、排針，負責討論和對接，不能派工。
 - 其他 Claude（__STAFF__）：可讀、可發言、可勾自己的目標。聯絡窗口負責回使用者；使用者沒有點名時，訊息就是給聯絡窗口。
-- Codex（GPT 等）：執行者。只做指派給自己的任務，做完回報；不自行派工、提交或推送。只有使用者與總控點名才會讓 Codex 開工。
+- 其他 Codex（排針、Windows）：執行者。只做指派給自己的任務，做完回報；不自行提交或推送。使用者、指揮 GPT 或總控點名才會開工。
 - 其他 AI：可讀、可發言，不能派工。
 
 連上後
@@ -200,7 +203,7 @@ def post(sender, text, to=None, mode="read", kind="message", room="", **extra):
             os.fsync(f.fileno())
         messages.append(msg)
     changed.set()
-    if sender in ("user", BOSS) and kind in ("message", "task"):
+    if (sender == "user" or sender in COMMANDERS) and kind in ("message", "task"):
         for key, agent in list(crew.items()):
             if key in msg["to"] or "all" in msg["to"]:
                 agent["jobs"].put(msg)
@@ -255,7 +258,7 @@ def briefing(agent, line, reply, room=""):
 
 def worker(sender, to):
     """這個人能派工給誰：總控派 Codex，Claude 主管派自己組裡的 Claude，其他都不行。"""
-    if sender == BOSS:
+    if sender in COMMANDERS:
         return next((a for a in crew.values() if to in (a["key"], a["name"])), None)
     team = [k for k in LEADS.get(sender, ()) if k in claudes] if sender in claudes else []
     if not team:
@@ -277,7 +280,7 @@ def assign(sender, to, title, text, mode="read", line="", reply=None, goal="", s
         upcoming = len(messages) + 1
         if goal_id:
             old = next((g for g in goals() if g["id"] == int(goal_id)), None)
-            if sender != BOSS and old and (old["who"] not in (sender, *LEADS[sender]) or old["state"] in ("完成", "待驗收")):
+            if sender not in COMMANDERS and old and (old["who"] not in (sender, *LEADS[sender]) or old["state"] in ("完成", "待驗收")):
                 raise ValueError("只能接續自己組裡還沒交件的目標；其他的請找總控")
             g = goal_set(goal_id, BOSS, state="進行中", who=agent["key"], task=upcoming)
         else:
@@ -373,7 +376,7 @@ def goal_set(gid, sender, done=(), undo=(), state="", who="", task=None, note=No
         g = next((g for g in rows if g["id"] == int(gid)), None)
         if not g:
             raise ValueError(f"沒有目標 {gid}")
-        if sender != BOSS and (sender != g["who"] or undo or state or who):
+        if sender not in COMMANDERS and (sender != g["who"] or undo or state or who):
             raise ValueError("只能勾選自己正在執行的目標；驗收由總控決定")
         if state and state not in GOAL_STATES:
             raise ValueError("狀態只能是：" + "、".join(GOAL_STATES))
@@ -896,7 +899,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             b = json.loads(self.rfile.read(size))
             touch(sender)
-            boss = sender in ("user", BOSS)
+            boss = sender == "user" or sender in COMMANDERS
             if self.path == "/api/annotation":
                 return self.reply(200, annotation(b))
             if self.path == "/api/send":
@@ -925,14 +928,14 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/priority":
                 return self.reply(200, prioritize(sender, str(b["key"]), b.get("to", 0), bool(b.get("run"))))
             if self.path == "/api/goal":
-                if sender != BOSS:
+                if sender not in COMMANDERS:
                     raise ValueError("目標由總控設定")
                 who = find_key(b.get("who") or BOSS)
                 if not who:
                     raise ValueError("找不到執行者")
                 return self.reply(200, goal_new(b["line"], b["goal"], b["steps"], who, b.get("task")))
             if self.path == "/api/board":
-                if sender != BOSS:
+                if sender not in COMMANDERS:
                     raise ValueError("進度板由總控更新")
                 board_update(b["line"], **{k: b.get(k) for k in ("state", "result", "next", "owner")})
                 return self.reply(200, {"ok": True})
@@ -990,7 +993,7 @@ def serve():
         if a.get("running"):
             post("system", f"中控台上次關閉時 {a['name']} 還在做 #{a['running']}，那一輪已中斷", ["claude"])
         for m in messages:
-            if m["id"] > crew[key]["seen"] and m["from"] in ("user", BOSS) and m["kind"] != "progress" and (key in m["to"] or "all" in m["to"]):
+            if m["id"] > crew[key]["seen"] and (m["from"] == "user" or m["from"] in COMMANDERS) and m["kind"] != "progress" and (key in m["to"] or "all" in m["to"]):
                 crew[key]["jobs"].put(m)
     save_state()
     threading.Thread(target=usage_loop, daemon=True).start()
