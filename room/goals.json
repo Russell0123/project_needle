@@ -1947,5 +1947,83 @@
   "since": "2027-01-01 18:50:23",
   "at": "2027-01-01 18:50:53",
   "note": "已整理三個對照實驗、五個工作包、替代路線與試用啟動條件。樣本未取得，門檻為建議值。"
+ },
+ {
+  "id": 65,
+  "line": "04",
+  "goal": "讀懂 EMB 的 Contents：欄位和已知答案對得上",
+  "who": "gpt",
+  "state": "進行中",
+  "steps": [
+   {
+    "text": "寫出 inventory.csv 與檢查",
+    "done": false
+   },
+   {
+    "text": "說明 Contents 各段是什麼，寫進 FORMAT.md",
+    "done": false
+   },
+   {
+    "text": "和 DST/TBF 落針對照，列出誤差數字",
+    "done": false
+   }
+  ],
+  "tasks": [
+   665
+  ],
+  "since": "2027-01-01 19:00:46",
+  "at": "2027-01-01 19:00:46"
+ },
+ {
+  "id": 66,
+  "line": "04",
+  "goal": "EMB 研究用的對照組與驗收框架可以直接用",
+  "who": "codex1",
+  "state": "進行中",
+  "steps": [
+   {
+    "text": "emb_reference.py 與可靠對照組清單",
+    "done": false
+   },
+   {
+    "text": "emb_conformance.py 四案預期值",
+    "done": false
+   },
+   {
+    "text": "改壞任一數值都被抓到",
+    "done": false
+   }
+  ],
+  "tasks": [
+   666
+  ],
+  "since": "2027-01-01 19:00:46",
+  "at": "2027-01-01 19:00:46"
+ },
+ {
+  "id": 67,
+  "line": "04",
+  "goal": "Studio 設計能無損轉成 EMB 物件清單再轉回",
+  "who": "codex2",
+  "state": "進行中",
+  "steps": [
+   {
+    "text": "每種針法往返相同",
+    "done": false
+   },
+   {
+    "text": "37 份既有設計往返不遺失",
+    "done": false
+   },
+   {
+    "text": "列出對不上 EMB 的項目",
+    "done": false
+   }
+  ],
+  "tasks": [
+   667
+  ],
+  "since": "2027-01-01 19:00:47",
+  "at": "2027-01-01 19:00:47"
  }
 ]
