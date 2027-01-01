@@ -14,7 +14,7 @@
 ## 下一步
 1. 使用者驗收，照 work/accept/驗收清單.md。
 2. 使用者同意後，總控才併進正式版。
-3. EMB 只剩在 Wilcom 裡實際操作，步驟在 docs/REMAINING.md。
+3. 廠商要 EMB，目前還存不出來；要在 Wilcom 裡實際轉換並測過，步驟在 docs/REMAINING.md。EMB 通過前不找廠商試繡。
 
 ## 已定決策
 - 同一個檔一次只有一人改；要改別人的檔先在這裡講。
