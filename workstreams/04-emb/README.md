@@ -23,6 +23,21 @@
 
 Recycle Design 2025/e4 兩份官方檔仍未取得，版本比較待做。另一路按既有單物件步驟驗 Wilcom 單選、改距、重新計算、另存再開；試用未動。
 
+## 舊版 EMB｜必要條件（2027-01-01）
+
+廠商沒說版本，使用者要求各舊版都能輸出。以下只查官方文件，**全部未實測**。舊版存的檔，新版通常能開；新版存的檔，舊版會拒開。
+
+| 路線 | 文件寫能存到 | 限制 |
+| --- | --- | --- |
+| 本機 EmbroideryStudio 2027 試用 | [只有最新版](https://docs.wilcom.com/embroiderystudio/29/en/downloads/ReleaseNotes.pdf) | 14 天；不能單獨滿足條件 |
+| EmbroideryStudio 正式授權 | [2026 的 28.2 起最低 e4.5.1](https://docs.wilcom.com/embroiderystudio/28/en/OnlineHelp/Release/rn-28-updates/rn-28-updates-9.htm)；2027 推定相同 | 要付費 |
+| Truesizer 網頁版 | [可選較早版本](https://help.wilcom.com/portal/en/kb/wilcom-international/wilcom-truesizer/finalize-designs/articles/export-files)，沒列最早到哪 | 要帳號並上傳設計；另有 14 天試用，試用限制未知 |
+| Embroidery Web API | [e2 到 Digital Edition](https://help.wilcom.com/portal/en/kb/wilcom-international/embroidery-web-api/ewa-design-recipe/articles/output) | 商用雲端服務，費用與申請未查 |
+| e4.1 加 Legacy EMB Element | [e1.8、e1.5、e1、ES2006](https://s3-us-west-2.amazonaws.com/files.wilcomamerica.com/e4/WilcomEmbroideryStudio_4.1_ReleaseNotes.pdf) | 舊產品，能否取得授權未知 |
+| 自己寫 EMB | 沒找到能寫 EMB 的開源工具 | 格式不公開，不列入計畫 |
+
+建議測法：桌面試用轉成最新版 EMB → Truesizer 另存舊版 → 逐版重開驗證。先看 Truesizer 選單實際列出哪些版本。[官方說 2026 可開 e4.5 以後的檔](https://wilcom.com/resources/blog/embroiderystudio-e45-end-of-support)，更舊的未保證，所以不能只交一份最舊版。另存舊版可能把不支援的針法簡化，每版都要重看。
+
 ## C2｜舊版輸出與可編輯性分開驗收
 
 兩條測試可獨立開始，C2b 不需等 Recycle 商用樣本下載。
