@@ -49,3 +49,7 @@ Test-Path 應為 True。變數只在當前 PowerShell 及其子程序有效，�
 ### Studio 自動尋找 Ink/Stitch
 
 一般直接雙擊 Start-Studio.cmd 即可。重算時依序查找 INKSTITCH_CLI、PATH、`%APPDATA%\inkscape\extensions\inkstitch\bin`，最後從專案逐層往上找 `tools\inkscape-profile\extensions\inkstitch\bin\inkstitch.exe`。最後一種會在本程序補上缺少的 INKSCAPE_PROFILE_DIR。只使用可信任的專案和工具目錄。上方 PowerShell 設定僅供手動指定位置。Check-Needle 未涵蓋全部自動搜尋位置，請以實際重算結果為準。
+
+## 打包成執行檔
+
+雙擊 `Build-Exe.cmd`，產出 `dist\NeedleStudio\NeedleStudio.exe`。第一次會建 `.build` 並從 PyPI 下載 PyInstaller 與 Studio 套件。exe 要和 `_internal` 放在一起。重算仍需另裝 Inkscape 與 Ink/Stitch，找法同上。發布版見 GitHub Releases。

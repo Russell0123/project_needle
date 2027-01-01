@@ -16,3 +16,7 @@ models/
 !example/**/*.webm
 
 .studio/
+
+# Build-Exe.cmd output
+/.build/
+/dist/
