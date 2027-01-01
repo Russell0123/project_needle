@@ -651,3 +651,4 @@
 {"id": 651, "at": "2026-12-30 13:38:27", "from": "system", "to": ["claude"], "mode": "read", "kind": "message", "text": "GPT 已停止，#646 可能只做到一半", "reply": 646}
 {"id": 652, "at": "2026-12-30 13:38:27", "from": "system", "to": ["claude"], "mode": "read", "kind": "message", "text": "排針 已停止，#647 可能只做到一半", "reply": 647}
 {"id": 653, "at": "2026-12-30 13:38:27", "from": "system", "to": ["claude"], "mode": "read", "kind": "message", "text": "Windows 已停止，#648 可能只做到一半", "reply": 648}
+{"id": 654, "at": "2027-01-01 16:57:09", "from": "system", "to": ["claude"], "mode": "read", "kind": "message", "text": "GitHub 同步失敗，會自動重試：Command '['git', '-C', '%USERPROFILE%\\\\Documents\\\\needle-handoff\\\\control', 'push', '-q', '-u', 'origin', 'control']' returned non-zero exit status 128."}
