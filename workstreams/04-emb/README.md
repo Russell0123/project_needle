@@ -73,3 +73,7 @@ Recycle Design 2025/e4 兩份官方檔仍未取得，版本比較待做。另一
 | C2b：SVG 轉成刺繡物件 | [EmbroideryStudio 格式表](https://docs.wilcom.com/embroiderystudio/28/en/ProductHelp/Setup/machine-files/machine-files-17.htm)列可讀 SVG；[物件轉換說明](https://docs.wilcom.com/embroiderystudio/28/en/ProductHelp/Automatic/automatic/automatic-7.htm)明列選取向量後用 Convert，結果套用 Wilcom 當前針法和物件屬性。用固定 30 × 20 mm 矩形，確認為單一填針物件，明確把行距由 0.40 改為 0.50 mm，再儲存、關閉、重開。 | 重開後仍能選單一物件、見到行距 0.50 mm 並回改重算。SVG 上的 Ink/Stitch 設定若未自動帶入，記為「輪廓經轉換可編輯」，不宣稱無損。 |
 
 [EmbroideryStudio 試用條件](https://docs.wilcom.com/embroiderystudio/28/en/OnlineHelp/Release/rn-28-intro/rn-28-intro-11.htm)只讓另存最新版；不拿桌面試用測 C2a 的舊版寫出。[Truesizer 產品頁](https://wilcom.com/workspace/truesizer)列獨立試用入口，Library FAQ 的 e4.5 限制不直接套到獨立 Truesizer；獨立版實際選單、最早版本、帳號可用性未確認。Truesizer 不取代 C2b 的物件改針距。這輪未填表、未上傳檔案、未啟用試用。官方 [Recycle 2025/e4](https://wilcom.com/resources/blog/free-download-recycle-design)連結留作比照，兩份實檔尚未取得。
+
+### #667 Windows｜物件中介格式（beec667）
+負責 format/emb_model.py 與 emb_model_check.py。根目錄執行 `python -B workstreams/04-emb/format/emb_model_check.py`，比對九種針法、37 份設計與刪欄反例。
+Windows 檢查 3/3 通過，欄位與限制見 format/FORMAT.md。下一步由總控與 04 讀取器協調，真 EMB 未驗。
